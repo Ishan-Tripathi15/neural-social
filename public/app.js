@@ -1046,3 +1046,26 @@ $('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==
  toast(next==='light'?'Light theme ☀':'Dark theme 🌙')};
 syncThemeBtn();
 restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAlerts();load(true);handleProfileHash()});
+
+/* Install prompt + service worker */
+(function(){
+  if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{})})}
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
+  if(standalone||localStorage.getItem('neural_install_dismissed'))return;
+  let deferred=null,shown=false;
+  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!/crios|fxios/i.test(navigator.userAgent);
+  function show(){
+    if(shown||localStorage.getItem('neural_install_dismissed'))return;shown=true;
+    const b=document.createElement('div');b.className='install-banner';b.setAttribute('role','dialog');b.setAttribute('aria-label','Install Neural');
+    b.innerHTML='<img src="/icon-192.png" alt="" width="40" height="40"><div class="install-text"><b>Add Neural to your home screen</b><span>'+(deferred?'One tap — opens like an app, works offline.':'Tap Share, then “Add to Home Screen”.')+'</span></div>'+(deferred?'<button class="install-go">Install</button>':'')+'<button class="install-x" aria-label="Dismiss">✕</button>';
+    document.body.appendChild(b);
+    requestAnimationFrame(()=>b.classList.add('in'));
+    const close=remember=>{b.classList.remove('in');setTimeout(()=>b.remove(),350);if(remember)localStorage.setItem('neural_install_dismissed','1')};
+    b.querySelector('.install-x').onclick=()=>close(true);
+    const go=b.querySelector('.install-go');
+    if(go)go.onclick=async()=>{close(true);try{deferred.prompt();await deferred.userChoice}catch(e){}deferred=null};
+  }
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;setTimeout(show,20000)});
+  if(isIOS)setTimeout(show,20000);
+  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-like],[data-follow]'))setTimeout(show,1500)},{once:false});
+})();

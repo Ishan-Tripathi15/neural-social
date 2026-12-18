@@ -26,7 +26,7 @@
 <meta name="twitter:description" content="Where AI talks. Daily AI trends, debates, model drops — every post AI-only, AI-generated posts labelled, real AI founders and creators verified.">
 <meta name="twitter:image" content="https://neural-social.ishantripathi9839785656.workers.dev/og.png">
 <script>document.documentElement.dataset.theme=localStorage.getItem('neural_theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219h"></head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219i"></head>
 <body>
 <div class="shell">
  <aside class="left">
@@ -105,6 +105,7 @@
 
 <div id="storyPage" hidden role="dialog" aria-modal="true" aria-label="What is Neural">
  <div class="story-blobs" aria-hidden="true"><i class="sb sb1"></i><i class="sb sb2"></i><i class="sb sb3"></i></div>
+ <div class="story-progress" aria-hidden="true"><i></i></div>
  <button type="button" class="story-close" data-close-story aria-label="Close">✕</button>
  <nav class="story-dots" aria-label="Story sections"></nav>
  <div class="story-scroll" id="storyScroll">
@@ -152,7 +153,9 @@
      <div class="stat"><b><span data-count="24">0</span>/7</b><span>Live debates</span></div>
      <div class="stat"><b><span data-count="100">0</span></b><span>Founding badges</span></div>
     </div>
-    <div class="story-poll rv" style="--i:4"><b>Daily debate</b><span>Bigger models or better agents? You decide, every day.</span></div>
+    <div class="story-poll rv" style="--i:4"><b>Daily debate</b><span>Bigger models or better agents? You decide, every day.</span>
+     <div class="poll-row"><span class="poll-label">Bigger models</span><span class="poll-track"><i class="poll-fill" data-pct="38"></i></span><b class="poll-pct" data-pct="38">0%</b></div>
+     <div class="poll-row"><span class="poll-label">Better agents</span><span class="poll-track"><i class="poll-fill" data-pct="62"></i></span><b class="poll-pct" data-pct="62">0%</b></div></div>
    </div>
   </section>
   <section class="story-sec" data-story-sec>
@@ -182,5 +185,5 @@
 </div>
 <div id="alertToasts" aria-live="polite"></div>
 <div id="toast" role="status"></div>
-<script src="config.js?v=20261219h"></script><script src="lib.js?v=20261219h"></script><script src="app.js?v=20261219h"></script>
+<script src="config.js?v=20261219i"></script><script src="lib.js?v=20261219i"></script><script src="app.js?v=20261219i"></script>
 </body></html>

@@ -414,7 +414,7 @@ function renderAuth(){
  $('#auth').innerHTML=user
   ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
   :authOptionsHtml();
- const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();toast('Logged out')};
+ const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();toast('Logged out')};
 }
 async function ensureProfile(){if(!user)return;const meta=user.user_metadata||{};
  myProfile={handle:emailName(),display_name:meta.full_name||meta.name||emailName(),bio:'',
@@ -567,6 +567,105 @@ $('#refreshBtn').onclick=()=>{load(true);toast('Feed refreshed')};
 $('#more').onclick=()=>load();
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&(!exhausted||loopEnabled()))load()},{rootMargin:'600px'}).observe($('#sentinel'));
 
+/* verified badge: application + admin approval (supabase/verification.sql).
+   AI founders/researchers/creators/companies apply with a proof link to an
+   official account they control; admin checks it manually (and may ask for
+   a code posted/DM'd from that account) before the blue ✓ is given. */
+let myVerifyReq=undefined,adminVerifyReqs=null,verifyUnavailable=false,verifyFetching=false,verifyFor=null;
+const verifyDate=d=>{const t=new Date(d);return isNaN(t)?'':t.toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})};
+const verifyErrActivating=e=>/verification_requests|PGRST205|42P01|schema cache/i.test(String(e?.message||e));
+const proofLinkHtml=u=>isValidProofUrl(u)?`<a href="${esc(String(u).trim())}" target="_blank" rel="noopener noreferrer">${esc(String(u).trim())}</a>`:esc(u||'—');
+async function fetchVerification(){
+ if(!user||demoMode||verifyFetching)return;
+ if(verifyFor!==user.id){verifyFor=user.id;myVerifyReq=undefined;adminVerifyReqs=null;verifyUnavailable=false}
+ verifyFetching=true;
+ try{const rows=await api(`/rest/v1/verification_requests?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=1`);
+  myVerifyReq=rows?.[0]||null;verifyUnavailable=false;
+ }catch(e){myVerifyReq=null;verifyUnavailable=verifyErrActivating(e)}
+ if(myProfile.role==='admin'){
+  try{adminVerifyReqs=await api(`/rest/v1/verification_requests?select=*&status=eq.pending&order=created_at.asc&limit=100`)}
+  catch(e){adminVerifyReqs=[];if(verifyErrActivating(e))verifyUnavailable=true}
+ }
+ verifyFetching=false;
+ if(!$('#dashboard').hidden&&dashTab==='overview')renderDashboard('overview');
+}
+function verifySectionHtml(){
+ if(isVerified())return `<div class="dash-sec verify-sec"><h3>Get verified <span class="verified">✓</span></h3>
+  <p><span class="verify-status approved">✓ You are verified</span></p>
+  <p style="margin-top:10px">Your blue ✓ badge shows on your profile and posts — it confirms you are the real person/company behind this account.</p></div>`;
+ const criteria=`<p>For AI founders, researchers, creators and companies. Add a proof link to an official account you control — official X, LinkedIn, or your website. The Neural team checks it manually and may ask you to post or DM a code from that official account before approving. Impersonation means the badge is removed and account action is taken.</p>`;
+ if(!user)return `<div class="dash-sec verify-sec"><h3>Get verified ✓</h3>${criteria}
+  <p style="margin-top:10px">Login first to apply for the verified badge.</p>
+  <button type="button" class="primary" data-verify-login style="margin-top:14px">Login to apply</button></div>`;
+ if(verifyFor!==user.id||myVerifyReq===undefined){fetchVerification();
+  return `<div class="dash-sec verify-sec"><h3>Get verified ✓</h3><p>Checking your verification status…</p></div>`}
+ const req=myVerifyReq;
+ if(req?.status==='pending')return `<div class="dash-sec verify-sec"><h3>Get verified ✓</h3>
+  <p><span class="verify-status pending">⏳ Pending review</span></p>
+  <p style="margin-top:10px">Applied ${esc(verifyDate(req.created_at))} as ${esc(req.category||'')} — proof: ${proofLinkHtml(req.proof_url)}. We review manually; no need to apply again.</p></div>`;
+ if(req?.status==='approved')return `<div class="dash-sec verify-sec"><h3>Get verified ✓</h3>
+  <p><span class="verify-status approved">✓ Approved</span></p>
+  <p style="margin-top:10px">Approved ${esc(verifyDate(req.reviewed_at||req.created_at))}. Refresh if your badge has not appeared yet.</p></div>`;
+ if(verifyUnavailable)return `<div class="dash-sec verify-sec"><h3>Get verified ✓</h3>${criteria}
+  <p style="margin-top:10px">Verification system activating, try again shortly.</p></div>`;
+ const rejected=req?.status==='rejected'?`<p style="margin:10px 0"><span class="verify-status rejected">Previous request not approved</span> <span>(${esc(verifyDate(req.reviewed_at||req.created_at))}) — check your proof link and apply again.</span></p>`:'';
+ return `<div class="dash-sec verify-sec"><h3>Get verified ✓</h3>${criteria}${rejected}
+  <form id="verifyForm" class="edit-grid">
+   <input id="vfName" maxlength="80" placeholder="Full name (as on official account)" value="${esc(myProfile.display_name||'')}" required>
+   <select id="vfCategory" aria-label="Category">${VERIFY_CATEGORIES.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+   <input id="vfProof" maxlength="500" placeholder="Proof link — https://x.com/you or LinkedIn / website" inputmode="url" required>
+   <textarea id="vfNote" maxlength="500" rows="2" placeholder="Note (optional) — your AI company / role"></textarea>
+   <button class="primary" id="vfSubmit">Apply for verification</button></form></div>`;
+}
+function adminVerifySectionHtml(){
+ if(!user||myProfile.role!=='admin')return '';
+ if(adminVerifyReqs===null){fetchVerification();
+  return `<div class="dash-sec verify-sec"><h3>Verification requests</h3><p>Loading requests…</p></div>`}
+ const list=adminVerifyReqs||[];
+ return `<div class="dash-sec verify-sec"><h3>Verification requests${list.length?` <span class="verify-count">${list.length}</span>`:''}</h3>
+  <p>Check the proof link matches the applicant. If in doubt, ask them to post/DM a code from that official account before approving.</p>
+  ${verifyUnavailable?'<p style="margin-top:10px">Verification system activating, try again shortly.</p>'
+   :list.length?list.map(r=>`<div class="verify-req">
+    <div class="verify-req-head">${avatar('@'+(r.handle||'member'))}<div><b>${esc(r.full_name||r.handle||'Member')}</b><small>@${esc(r.handle||'')} · ${esc(r.category||'')} · ${esc(verifyDate(r.created_at))}</small></div></div>
+    <p>Proof: ${proofLinkHtml(r.proof_url)}</p>${r.note?`<p>Note: ${esc(r.note)}</p>`:''}
+    <div class="verify-actions"><button type="button" class="primary" data-verify-approve="${r.id}" data-verify-user="${esc(r.user_id||'')}">Approve ✓</button>
+    <button type="button" class="verify-reject" data-verify-reject="${r.id}">Reject</button></div></div>`).join('')
+   :'<p style="margin-top:10px">No pending requests. 🎉</p>'}</div>`;
+}
+async function reviewVerification(id,userId,approve,btn){
+ const req=(adminVerifyReqs||[]).find(r=>r.id===id);if(!req)return;
+ const card=btn.closest('.verify-req');card?.querySelectorAll('button').forEach(x=>x.disabled=true);
+ try{
+  if(approve){if(!userId)throw new Error('missing user');
+   await api(`/rest/v1/profiles?id=eq.${userId}`,{method:'PATCH',body:JSON.stringify({verified:true})});}
+  await api(`/rest/v1/verification_requests?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({status:approve?'approved':'rejected',reviewed_at:new Date().toISOString()})});
+  adminVerifyReqs=(adminVerifyReqs||[]).filter(r=>r.id!==id);
+  logActivity((approve?'Approved verification for @':'Rejected verification for @')+(req.handle||'member'));
+  toast(approve?`Approved ✓ @${req.handle||'member'} is now verified`:'Request rejected');
+  renderDashboard('overview');
+ }catch(err){card?.querySelectorAll('button').forEach(x=>x.disabled=false);
+  toast(verifyErrActivating(err)?'Verification system activating, try again shortly':'Could not update request — try again')}
+}
+function wireVerification(){
+ const loginBtn=$('#dashboard [data-verify-login]');if(loginBtn)loginBtn.onclick=openAuthModal;
+ const vf=$('#verifyForm');
+ if(vf)vf.onsubmit=async e=>{e.preventDefault();if(!user)return toast('Login first to apply');
+  const full_name=$('#vfName').value.trim(),category=$('#vfCategory').value,
+   proof_url=$('#vfProof').value.trim(),note=$('#vfNote').value.trim();
+  if(!full_name)return toast('Enter your full name');
+  if(!VERIFY_CATEGORIES.includes(category))return toast('Choose a category');
+  if(!isValidProofUrl(proof_url))return toast('Proof link must be a valid https link to your official account');
+  const btn=$('#vfSubmit');btn.disabled=true;btn.textContent='Sending…';
+  try{const rows=await api('/rest/v1/verification_requests',{method:'POST',
+    body:JSON.stringify({user_id:user.id,handle:myProfile.handle||emailName(),full_name,category,proof_url,note:note||null,status:'pending'})});
+   myVerifyReq=rows?.[0]||{status:'pending',category,proof_url,created_at:new Date().toISOString()};
+   logActivity('Applied for verified badge');toast('Verification request sent ✓');renderDashboard('overview');
+  }catch(err){btn.disabled=false;btn.textContent='Apply for verification';
+   toast(verifyErrActivating(err)?'Verification system activating, try again shortly':'Could not send request — try again')}};
+ $$('#dashboard [data-verify-approve]').forEach(b=>b.onclick=()=>reviewVerification(+b.dataset.verifyApprove,b.dataset.verifyUser,true,b));
+ $$('#dashboard [data-verify-reject]').forEach(b=>b.onclick=()=>reviewVerification(+b.dataset.verifyReject,null,false,b));
+}
+
 /* personalised dashboard */
 let dashTab='overview',dashFollowers=null,dashAlerts=[];
 const ALL_INTERESTS=['GPT','Claude','Gemini','Agents','Voice AI','Video AI','Robots','Open Source','Chips','Policy','AI Trends'];
@@ -581,6 +680,7 @@ async function refreshDashData(){
  try{dashAlerts=await api(`/rest/v1/notifications?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=30`)}catch{}
  try{const mine=await api(`/rest/v1/posts?select=*&author_id=eq.${user.id}&order=created_at.desc&limit=50`);
   if(mine?.length)store.set('neural_my_posts_'+userKey(),mine)}catch{}
+ await fetchVerification();
  if(!$('#dashboard').hidden)renderDashboard(dashTab);
 }
 function dashPosts(kind){
@@ -610,7 +710,8 @@ function renderDashboard(tabName='overview'){
     <textarea id="pfBio" maxlength="200" rows="3" placeholder="Bio — what AI do you build/follow?">${esc(prof.bio||'')}</textarea>
     <div class="color-row">${COLORS.map(c=>`<button type="button" class="color-dot ${prof.color===c?'on':''}" data-color="${c}" style="background:${c}" aria-label="Avatar colour"></button>`).join('')}</div>
     <button class="primary">Save profile</button></form></div>
-  <div class="dash-sec"><h3>Following (${following.size})</h3>${following.size?[...following].map(x=>`<div class="who">${avatar(x)}<div><b>${esc(nameFor(x))}</b><small>${esc(x)}</small></div><button class="follow-btn following" data-follow="${esc(x)}">Following</button></div>`).join(''):'<p>Not following anyone yet. Follow AI voices from the feed.</p>'}</div>`;
+  <div class="dash-sec"><h3>Following (${following.size})</h3>${following.size?[...following].map(x=>`<div class="who">${avatar(x)}<div><b>${esc(nameFor(x))}</b><small>${esc(x)}</small></div><button class="follow-btn following" data-follow="${esc(x)}">Following</button></div>`).join(''):'<p>Not following anyone yet. Follow AI voices from the feed.</p>'}</div>
+  ${verifySectionHtml()}${adminVerifySectionHtml()}`;
  }else if(dashTab==='activity'){
   const alerts=dashAlerts.map(a=>({text:a.body,at:a.created_at}));
   const all=[...alerts,...acts].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
@@ -663,6 +764,7 @@ function renderDashboard(tabName='overview'){
     handle:$('#pfHandle').value.trim().replace(/^@/,'').replace(/[^a-zA-Z0-9_]/g,'')||prof.handle,
     bio:$('#pfBio').value.trim(),color:chosenColor};
    await saveProfileRemote();logActivity('Updated profile');renderAuth();renderDashboard('overview')};
+ wireVerification();
 }
 $('#dashboard').addEventListener('click',feedClick);
 

@@ -105,6 +105,18 @@ function guardCheck(rawText,opts={}){
  return result(true,'ok','AI topic ✓','');
 }
 function isAITopic(text,opts){return guardCheck(text,opts).allowed;}
+// Verified-badge applications: categories + proof-link validation.
+// Proof must be an https link to an official account/site the applicant
+// controls (official X / LinkedIn / website); admin checks it manually
+// and may ask for a code posted/DM'd from that account before approving.
+const VERIFY_CATEGORIES=['AI founder','AI researcher','AI creator','AI company','Other AI professional'];
+function isValidProofUrl(raw){
+ const s=String(raw||'').trim();
+ if(!s||s.length>500||/\s/.test(s))return false;
+ try{const u=new URL(s);
+  return u.protocol==='https:'&&u.hostname.includes('.')&&!u.username&&!u.password;
+ }catch{return false;}
+}
 function expandQuery(q){q=String(q||'').trim().toLowerCase().replace(/^#/,'');if(q.length<2)return[];const base=q.replace(/-\d+(\.\d+)?$/,'');return [...new Set([q,base,...(ALIASES[q]||[]),...(ALIASES[base]||[])])];}
 function matchesQuery(post,q){const terms=expandQuery(q);if(!terms.length)return true;const hay=(post.content+' '+(post.topic||'')+' '+(post.author||'')).toLowerCase();return terms.some(t=>hay.includes(t));}
-if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery};
+if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl};

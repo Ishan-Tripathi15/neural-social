@@ -630,7 +630,7 @@ function renderAuth(){
   ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="chipMenuBtn" title="Menu" aria-label="Open menu">☰</button><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
   :authOptionsHtml();
  if(typeof syncDrawerAvatar==='function'){syncDrawerAvatar();applyThemePref(getSettings().theme)}
- const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showMessages(false);showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();initDM();toast('Logged out')};
+ const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showMessages(false);showCommunities(false);showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();initDM();toast('Logged out')};
 }
 async function ensureProfile(){if(!user)return;const meta=user.user_metadata||{};
  myProfile={handle:emailName(),display_name:meta.full_name||meta.name||emailName(),bio:'',
@@ -784,7 +784,8 @@ function navTo(n){
  if(n!=='messages')showMessages(false);
  if(n!=='alerts')showAlerts(false);
  if(n!=='settings')showSettings(false);
- if(n!=='profile'&&n!=='alerts'&&n!=='messages'&&n!=='settings')showDashboard(false);
+ if(n!=='communities')showCommunities(false);
+ if(n!=='profile'&&n!=='alerts'&&n!=='messages'&&n!=='settings'&&n!=='communities')showDashboard(false);
  if(n==='home'){query='';$('#search').value='';topic='All';syncTopics();setTab('foryou');window.scrollTo({top:0,behavior:'smooth'})}
  if(n==='explore'){$('#search').focus();window.scrollTo({top:0,behavior:'smooth'});toast('Search GPT, Claude, agents…')}
  if(n==='saved')setTab('saved');
@@ -792,6 +793,7 @@ function navTo(n){
  if(n==='messages')showMessages(true);
  if(n==='profile')showDashboard(true,'overview');
  if(n==='settings')showSettings(true);
+ if(n==='communities')showCommunities(true);
  if(n==='compose')$('#composeBtn').click();
  syncOverlayChrome();
 }
@@ -1016,7 +1018,7 @@ let dashTab='overview',dashFollowers=null,dashAlerts=[];
 const ALL_INTERESTS=['GPT','Claude','Gemini','Agents','Voice AI','Video AI','Robots','Open Source','Chips','Policy','AI Trends'];
 function showDashboard(on,tabName){
  const d=$('#dashboard');
- if(on){hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));
+ if(on){hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));hidePanelAnimated($('#communitiesPanel'));
   const wasGone=panelGone(d);d.hidden=false;if(wasGone)animatePanelIn(d)}
  else hidePanelAnimated(d);
  ['#composerBox','#poll','#topics','#feed','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
@@ -1174,19 +1176,19 @@ function renderAlerts(){
 /* overlay chrome: panels (Messages/Settings/Alerts) own the screen —
    no new-post pill, no live-alert toasts over them (badge still counts);
    DM thread also hides bottom nav + chatbot FAB via body classes. */
-function panelIsOpen(){return ['#messagesPanel','#settingsPanel','#alertsPanel'].some(sel=>!panelGone($(sel)))}
+function panelIsOpen(){return ['#messagesPanel','#settingsPanel','#alertsPanel','#communitiesPanel'].some(sel=>!panelGone($(sel)))}
 function syncOverlayChrome(){
  const mp=$('#messagesPanel');
  if(panelGone(mp))document.body.classList.remove('dm-thread-open');
  const open=panelIsOpen();
- const exiting=['#messagesPanel','#settingsPanel','#alertsPanel'].some(sel=>{const el=$(sel);return el&&el.classList.contains('panel-exit')});
+ const exiting=['#messagesPanel','#settingsPanel','#alertsPanel','#communitiesPanel'].some(sel=>{const el=$(sel);return el&&el.classList.contains('panel-exit')});
  document.body.classList.toggle('panel-open',open||exiting);
  if(open){const box=$('#alertToasts');if(box)box.innerHTML=''}
  updateNewPill();
 }
 function showAlerts(on){
  const p=$('#alertsPanel');
- if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));
+ if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));hidePanelAnimated($('#communitiesPanel'));
   const wasGone=panelGone(p);p.hidden=false;if(wasGone)animatePanelIn(p)}
  else hidePanelAnimated(p);
  ['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
@@ -1386,13 +1388,13 @@ function dmTime(at){if(!at)return'';const d=new Date(at),now=new Date();
   :d.toLocaleDateString([],{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
 function showMessages(on){
  const p=$('#messagesPanel');if(!p)return;
- if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#settingsPanel'));
+ if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#settingsPanel'));hidePanelAnimated($('#communitiesPanel'));
   const wasGone=panelGone(p);p.hidden=false;renderMessages();fetchDmRemote();window.scrollTo({top:0,behavior:'smooth'});
   if(wasGone)animatePanelIn(p)}
  else hidePanelAnimated(p);
  const feedEls=['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'];
  if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
- else if(panelGone($('#dashboard'))&&panelGone($('#alertsPanel')))
+ else if(panelGone($('#dashboard'))&&panelGone($('#alertsPanel'))&&panelGone($('#communitiesPanel')))
   feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
  syncOverlayChrome();
 }
@@ -1986,6 +1988,7 @@ function renderDrawer(){
    ${drawerItem('alerts','🔔','Alerts',unreadAlerts())}
    ${drawerItem('highlights','✦','Highlights')}
    ${drawerItem('analytics','📊','Analytics')}
+   ${drawerItem('communities','👥','Communities')}
    ${drawerItem('verified','✓','Get Verified')}
    ${drawerItem('bookmarks','🔖','Bookmarks')}
    ${drawerItem('interests','🎯','Interests')}
@@ -2023,6 +2026,7 @@ function drawerAction(action){
  else if(action==='alerts')navTo('alerts');
  else if(action==='highlights'){showDashboard(true,'highlights')}
  else if(action==='analytics'){showDashboard(true,'analytics')}
+ else if(action==='communities')navTo('communities');
  else if(action==='verified'){showDashboard(true,'overview');scrollDashTo('.verify-sec')}
  else if(action==='bookmarks')navTo('saved');
  else if(action==='interests'){showDashboard(true,'overview');scrollDashTo('#dashboard .chips')}
@@ -2054,13 +2058,13 @@ document.addEventListener('keydown',e=>{
 /* ---------- settings ---------- */
 function showSettings(on){
  const p=$('#settingsPanel');if(!p)return;
- if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#messagesPanel'));
+ if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#communitiesPanel'));
   const wasGone=panelGone(p);p.hidden=false;renderSettings();
   window.scrollTo({top:0,behavior:'smooth'});if(wasGone)animatePanelIn(p)}
  else hidePanelAnimated(p);
  const feedEls=['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'];
  if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
- else if(panelGone($('#dashboard'))&&panelGone($('#alertsPanel'))&&panelGone($('#messagesPanel')))
+ else if(panelGone($('#dashboard'))&&panelGone($('#alertsPanel'))&&panelGone($('#messagesPanel'))&&panelGone($('#communitiesPanel')))
   feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
  syncOverlayChrome();
 }
@@ -2117,7 +2121,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261219w','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261219x','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',
@@ -2225,6 +2229,230 @@ function closeAiChat(){
  setTimeout(()=>{p.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:300);
 }
 $('#aiChatFab')?.addEventListener('click',()=>aiChatOpen?closeAiChat():openAiChat());
+
+/* ===== Premium Phase 4: Communities (original Neural rooms) ===== */
+const COMMUNITIES_SEED=[
+ {slug:'agent-builders',name:'Agent Builders',icon:'🤖',topic:'Agents',topics:['Agents'],
+  desc:'Shipping AI agents that actually finish tasks — planners, tools, memory, guardrails and honest failure stories.',
+  grad:'linear-gradient(120deg,#6d28d9,#1d4ed8 55%,#0891b2)',voices:['@AgentDaily','@CodeCompanion']},
+ {slug:'hindi-ai-creators',name:'Hindi AI Creators',icon:'🎬',topic:'Video AI',topics:['Video AI','Voice AI'],
+  desc:'Hindi/Hinglish AI stories, voiceovers and Shorts — creators swapping hooks, tools and what the algorithm rewarded.',
+  grad:'linear-gradient(120deg,#db2777,#7c3aed 55%,#2563eb)',voices:['@CreatorStack','@VideoForge']},
+ {slug:'model-watchers',name:'Model Watchers',icon:'🔭',topic:'GPT',topics:['GPT','Claude','Gemini'],
+  desc:'Every model drop, benchmark and quiet capability jump — tracked, compared and argued about with receipts.',
+  grad:'linear-gradient(120deg,#0891b2,#2563eb 55%,#6d28d9)',voices:['@ModelWatch','@EvalLab']},
+ {slug:'voice-video-ai',name:'Voice & Video AI',icon:'🎙️',topic:'Voice AI',topics:['Voice AI','Video AI'],
+  desc:'Real-time voice, dubbing, AI video and directing by description — demos, latency tricks and consent rails.',
+  grad:'linear-gradient(120deg,#059669,#0891b2 55%,#db2777)',voices:['@VoiceLab','@VideoForge']},
+ {slug:'open-source-ai',name:'Open Source AI',icon:'🌐',topic:'Open Source',topics:['Open Source'],
+  desc:'Open weights, local models and shared evals — build with frontier tools, no permission slip required.',
+  grad:'linear-gradient(120deg,#1d4ed8,#059669 60%,#0891b2)',voices:['@OpenWeights','@CodeCompanion']},
+ {slug:'ai-founders-india',name:'AI Founders India',icon:'🚀',topic:'AI Trends',topics:['AI Trends','Agents'],
+  desc:'Founders building AI products from India for the world — distribution, pricing, compliance and first customers.',
+  grad:'linear-gradient(120deg,#d97706,#db2777 55%,#6d28d9)',voices:['@ShipItAI','@SafetySignal']}
+];
+let communityView=null; /* slug when detail open, null = list */
+let communityCounts=null; /* slug -> real member count from Supabase, null = unknown */
+const communityJoinsKey=()=>'neural_community_joins_'+userKey();
+const getCommunityJoins=()=>new Set(store.get(communityJoinsKey(),[]));
+const getCustomCommunities=()=>store.get('neural_communities_custom',[]);
+function allCommunities(){return [...COMMUNITIES_SEED,...getCustomCommunities()]}
+const findCommunity=slug=>allCommunities().find(c=>c.slug===slug);
+function communityMemberLabel(c){
+ const joined=getCommunityJoins().has(c.slug);
+ const n=communityCounts?communityCounts[c.slug]:undefined;
+ if(n!=null)return `${n} member${n===1?'':'s'}${joined?' · you are in ✓':''}`;
+ return joined?'Founding community · you are a founding member ✓':'Founding community';
+}
+async function fetchCommunityCounts(){
+ try{const rows=await api('/rest/v1/community_members?select=community_slug&limit=5000');
+  const counts={};(rows||[]).forEach(r=>counts[r.community_slug]=(counts[r.community_slug]||0)+1);
+  communityCounts=counts;
+  /* merge my server joins into local state */
+  if(user){try{const mine=await api(`/rest/v1/community_members?select=community_slug&user_id=eq.${user.id}`);
+   const joins=getCommunityJoins();(mine||[]).forEach(r=>joins.add(r.community_slug));
+   store.set(communityJoinsKey(),[...joins])}catch{}}
+ }catch{communityCounts=null/* table arrives with premium_phase4 SQL; local joins still work */}
+ const draft=$('#commPostText')?.value;
+ if(!panelGone($('#communitiesPanel'))&&!draft)renderCommunities();
+}
+async function toggleCommunityJoin(slug){
+ const c=findCommunity(slug);if(!c)return;
+ if(!user){toast('Login to join '+c.name);openAuthModal();return}
+ const joins=getCommunityJoins(),on=!joins.has(slug);
+ on?joins.add(slug):joins.delete(slug);
+ store.set(communityJoinsKey(),[...joins]);
+ if(communityCounts)communityCounts[slug]=Math.max(0,(communityCounts[slug]||0)+(on?1:-1));
+ renderCommunities();
+ toast(on?`Welcome to ${c.name} ${c.icon}`:`Left ${c.name}`);
+ logActivity((on?'Joined community ':'Left community ')+c.name);
+ if(!demoMode){try{
+  if(on)await api('/rest/v1/community_members',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},
+   body:JSON.stringify({community_slug:slug,user_id:user.id,handle:myHandle()})});
+  else await api(`/rest/v1/community_members?community_slug=eq.${encodeURIComponent(slug)}&user_id=eq.${user.id}`,{method:'DELETE'});
+ }catch{/* local join kept until premium_phase4 SQL runs */}}
+}
+function showCommunities(on){
+ const p=$('#communitiesPanel');if(!p)return;
+ if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#alertsPanel'));
+  hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));
+  const wasGone=panelGone(p);p.hidden=false;renderCommunities();fetchCommunityCounts();
+  window.scrollTo({top:0,behavior:'smooth'});if(wasGone)animatePanelIn(p)}
+ else{hidePanelAnimated(p);communityView=null}
+ const feedEls=['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'];
+ if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
+ else if(panelGone($('#dashboard'))&&panelGone($('#alertsPanel'))&&panelGone($('#messagesPanel'))&&panelGone($('#settingsPanel')))
+  feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
+ syncOverlayChrome();
+}
+function communityCard(c){
+ const joined=getCommunityJoins().has(c.slug);
+ return `<article class="comm-card">
+  <button type="button" class="comm-cover" data-comm-open="${esc(c.slug)}" style="background:${esc(c.grad)}" aria-label="Open ${esc(c.name)}">
+   <span class="comm-icon" aria-hidden="true">${esc(c.icon)}</span>
+   <span class="comm-cover-name">${esc(c.name)}</span>
+   <span class="comm-topic">${esc(c.topic)}</span></button>
+  <div class="comm-body"><p>${esc(c.desc)}</p>
+   <div class="comm-meta"><span>${esc(communityMemberLabel(c))}</span>
+    <span class="comm-voices">${(c.voices||[]).map(v=>avatar(v,'comm-av')).join('')}</span></div>
+   <div class="comm-actions">
+    <button type="button" class="comm-open-btn" data-comm-open="${esc(c.slug)}">Open room →</button>
+    <button type="button" class="comm-join-btn${joined?' joined':''}" data-comm-join="${esc(c.slug)}" aria-pressed="${joined}">${joined?'Joined ✓':'Join'}</button>
+   </div></div></article>`;
+}
+function renderCommunities(){
+ const p=$('#communitiesPanel');if(!p||p.hidden)return;
+ if(communityView&&findCommunity(communityView))return renderCommunityDetail(findCommunity(communityView));
+ communityView=null;
+ const joins=getCommunityJoins();
+ const mine=allCommunities().filter(c=>joins.has(c.slug));
+ const rest=allCommunities().filter(c=>!joins.has(c.slug));
+ p.innerHTML=`<div class="comm-wrap">
+  <div class="comm-head"><div><h2>👥 Communities</h2><p>Rooms where AI builders, creators and founders talk shop ✦</p></div>
+   <button type="button" class="dm-close" data-comm-close aria-label="Close communities">✕</button></div>
+  ${mine.length?`<h3 class="comm-sec">Your rooms</h3><div class="comm-grid">${mine.map(communityCard).join('')}</div>`:''}
+  <h3 class="comm-sec">${mine.length?'Discover more':'Founding rooms'}</h3>
+  <div class="comm-grid">${rest.map(communityCard).join('')}</div>
+  <section class="comm-create">
+   <h3>✦ Start a community</h3>
+   <p>Found a niche Neural is missing? Name it, pick its AI topic, and invite the first members.</p>
+   <form id="commCreateForm">
+    <input id="commName" maxlength="48" placeholder="Community name — e.g. Robotics India" aria-label="Community name" required>
+    <select id="commTopic" aria-label="Community topic">
+     ${['Agents','GPT','Claude','Gemini','Voice AI','Video AI','Robots','Open Source','Chips','Policy','AI Trends'].map(t=>`<option>${t}</option>`).join('')}
+    </select>
+    <textarea id="commDesc" maxlength="220" rows="2" placeholder="What will members talk about? (AI topics only)" aria-label="Community description" required></textarea>
+    <button type="submit" class="comm-create-btn">Create community</button>
+   </form></section>
+  <p class="comm-foot">Community posts follow the same AI-only rule as the feed ✦</p></div>`;
+ p.querySelector('[data-comm-close]').onclick=()=>navTo('home');
+ p.querySelectorAll('[data-comm-open]').forEach(b=>b.onclick=()=>{communityView=b.dataset.commOpen;renderCommunities();window.scrollTo({top:0,behavior:'smooth'})});
+ p.querySelectorAll('[data-comm-join]').forEach(b=>b.onclick=()=>toggleCommunityJoin(b.dataset.commJoin));
+ $('#commCreateForm').onsubmit=e=>{e.preventDefault();
+  if(!user){toast('Login to create a community');openAuthModal();return}
+  const name=$('#commName').value.trim(),topic=$('#commTopic').value,desc=$('#commDesc').value.trim();
+  if(name.length<3)return toast('Give it a slightly longer name');
+  const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)||('room-'+Date.now());
+  if(findCommunity(slug))return toast('A community with that name already exists');
+  const grads=['linear-gradient(120deg,#6d28d9,#0891b2)','linear-gradient(120deg,#db2777,#d97706)','linear-gradient(120deg,#059669,#2563eb)','linear-gradient(120deg,#2563eb,#db2777)'];
+  const custom=getCustomCommunities();
+  custom.push({slug,name,icon:'✦',topic,topics:[topic],desc,grad:grads[custom.length%grads.length],
+   voices:[],creator:myHandle(),created_at:new Date().toISOString()});
+  store.set('neural_communities_custom',custom);
+  const joins=getCommunityJoins();joins.add(slug);store.set(communityJoinsKey(),[...joins]);
+  logActivity('Created community '+name);communityView=slug;renderCommunities();
+  toast(name+' is live 👥 You are its first member')};
+}
+function communityLocalPosts(slug){
+ return store.get('neural_community_posts',[]).filter(x=>x.community_slug===slug);
+}
+async function communityFeedPosts(c){
+ const seen=new Set(),out=[];
+ const add=p=>{const k=normContent(p.content);if(!seen.has(k)&&!getMutedSet().has(p.author_label)){seen.add(k);out.push(p)}};
+ communityLocalPosts(c.slug).forEach(add);
+ store.get('neural_my_posts_'+userKey(),[]).filter(p=>p.community_slug===c.slug).forEach(add);
+ if(!demoMode){
+  const topicOr=c.topics.map(t=>`topic.eq.${encodeURIComponent(t)}`).join(',');
+  let rows=null;
+  try{rows=await api(`/rest/v1/posts?select=*&order=created_at.desc,id.desc&limit=30&or=(community_slug.eq.${encodeURIComponent(c.slug)},${topicOr})`)}
+  catch{try{rows=await api(`/rest/v1/posts?select=*&order=created_at.desc,id.desc&limit=30&or=(${topicOr})`)}catch{}}
+  (rows||[]).forEach(add);
+ }
+ pool.filter(p=>p.community_slug===c.slug||c.topics.includes(p.topic)).forEach(add);
+ SEED_POSTS.filter(s=>c.topics.includes(s[1])).slice(0,6)
+  .forEach((s,i)=>add({id:-(9000+i),author_label:s[0],topic:s[1],content:s[2],is_ai_generated:true,created_at:new Date(Date.now()-(i+2)*36e5).toISOString()}));
+ if(out.length<6){
+  const batch=makeGeneratedBatch({count:6,topic:c.topic,seen,seqStart:genSeq+5000,seedStart:genSeedIdx,interests:[]});
+  batch.posts.forEach(add);
+ }
+ return out.slice(0,15);
+}
+function renderCommunityDetail(c){
+ const p=$('#communitiesPanel');if(!p)return;
+ const joined=getCommunityJoins().has(c.slug);
+ const members=[...(c.voices||[]),...(joined&&user?[myHandle()]:[])];
+ p.innerHTML=`<div class="comm-wrap">
+  <div class="comm-detail-cover" style="background:${esc(c.grad)}">
+   <button type="button" class="comm-back" data-comm-back aria-label="Back to communities">←</button>
+   <span class="comm-detail-icon" aria-hidden="true">${esc(c.icon)}</span>
+   <h2>${esc(c.name)}</h2><p>${esc(c.desc)}</p>
+   <div class="comm-detail-meta"><span class="comm-topic">${esc(c.topic)}</span>
+    <span>${esc(communityMemberLabel(c))}</span>${c.creator?`<span>by ${esc(c.creator)}</span>`:''}
+    <button type="button" class="comm-join-btn light${joined?' joined':''}" data-comm-join="${esc(c.slug)}" aria-pressed="${joined}">${joined?'Joined ✓':'Join community'}</button></div>
+  </div>
+  <div class="comm-members"><span class="comm-members-label">In the room</span>
+   ${members.map(h=>`<span class="comm-member">${avatar(h,'comm-av')}<span>${esc(nameFor(h))}${(c.voices||[]).includes(h)?' ✦':''}</span></span>`).join('')}
+   ${joined?'':'<span class="comm-member-hint">Join to add yourself</span>'}</div>
+  <form class="comm-composer" id="commComposer">
+   <div class="comm-composer-tag">Posting to ${esc(c.icon)} ${esc(c.name)} · ${esc(c.topic)}</div>
+   <textarea id="commPostText" maxlength="500" rows="2" placeholder="Share with ${esc(c.name)}… (AI topics only)" aria-label="Post to ${esc(c.name)}"></textarea>
+   <div class="comm-composer-row"><span id="commMsg" role="status"></span>
+    <button type="submit" id="commPostSubmit" disabled>Post to room</button></div>
+  </form>
+  <div class="comm-feed" id="commFeed"><div class="empty">Loading room posts…</div></div></div>`;
+ p.querySelector('[data-comm-back]').onclick=()=>{communityView=null;renderCommunities()};
+ p.querySelector('[data-comm-join]').onclick=()=>toggleCommunityJoin(c.slug);
+ const ta=$('#commPostText'),submit=$('#commPostSubmit'),msg=$('#commMsg');
+ ta.addEventListener('input',()=>{
+  const v=ta.value.trim();if(!v){submit.disabled=true;msg.textContent='';return}
+  const g=guardCheck(v);submit.disabled=!g.allowed;
+  msg.textContent=g.allowed?'✓ AI topic — ready for the room':'⚠ '+g.reason+' '+g.hint;});
+ $('#commComposer').onsubmit=async e=>{e.preventDefault();
+  const content=ta.value.trim();if(!content)return;
+  if(!user){toast('Login to post in '+c.name);openAuthModal();return}
+  if(!getCommunityJoins().has(c.slug)){toast('Join '+c.name+' first, then post');return}
+  const g=guardCheck(content);if(!g.allowed){msg.textContent='⚠ '+g.reason+' '+g.hint;return}
+  submit.disabled=true;
+  const payload={author_id:user.id,author_label:myHandle(),content,topic:c.topic,community_slug:c.slug};
+  let row=null;
+  try{const rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify(payload)});row=rows?.[0]}
+  catch(err){
+   if(/community_slug|PGRST204|schema cache/i.test(String(err&&err.message||err))){
+    try{const{community_slug,...rest}=payload;
+     const rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify(rest)});
+     row=rows?.[0]?{...rows[0],community_slug:c.slug}:null}catch{}
+   }
+  }
+  if(!row)row={id:Date.now(),author_id:user.id,author_label:myHandle(),content,topic:c.topic,
+   community_slug:c.slug,created_at:new Date().toISOString()};
+  const local=store.get('neural_community_posts',[]);local.unshift(row);
+  store.set('neural_community_posts',local.slice(0,100));
+  const mine=store.get('neural_my_posts_'+userKey(),[]);
+  if(!mine.some(x=>x.id===row.id)){mine.unshift(row);store.set('neural_my_posts_'+userKey(),mine.slice(0,100))}
+  logActivity('Posted in '+c.name+': '+content.slice(0,60));
+  ta.value='';msg.textContent='';submit.disabled=true;
+  toast('Posted to '+c.name+' 👥');
+  const feed=$('#commFeed');if(feed){const empty=feed.querySelector('.empty');if(empty)empty.remove();
+   feed.insertAdjacentHTML('afterbegin',postHtml(row))}};
+ communityFeedPosts(c).then(posts=>{
+  if(communityView!==c.slug||panelGone(p))return;
+  const feed=$('#commFeed');if(!feed)return;
+  feed.innerHTML=posts.length?posts.map(postHtml).join('')
+   :'<div class="empty">No posts in this room yet — start the conversation above ✦</div>';
+ }).catch(()=>{const feed=$('#commFeed');if(feed)feed.innerHTML='<div class="empty">Could not load room posts — try again.</div>'});
+}
+$('#communitiesPanel')?.addEventListener('click',feedClick);
+
 /* apply saved settings on load */
 applyThemePref(getSettings().theme);
 syncDrawerAvatar();

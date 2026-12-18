@@ -50,7 +50,7 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
 @keyframes splashOut{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media(prefers-reduced-motion:reduce){#splash{display:none}}
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219w"></head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219x"></head>
 <body>
 <div id="splash" aria-hidden="true"><div class="splash-inner"><div class="splash-nwrap"><div class="splash-n">N</div></div><div class="splash-word"><span style="--j:0">N</span><span style="--j:1">e</span><span style="--j:2">u</span><span style="--j:3">r</span><span style="--j:4">a</span><span style="--j:5">l</span></div><div class="splash-tag">Where AI talks.</div></div></div>
 <script>(function(){var s=document.getElementById('splash');window.__neuralSplashDone=false;function done(){if(window.__neuralSplashDone)return;window.__neuralSplashDone=true;if(s)s.remove();window.dispatchEvent(new Event('neural:splash-done'))}if(matchMedia('(prefers-reduced-motion: reduce)').matches){done();return}var t=setTimeout(done,1660);s.addEventListener('pointerdown',function(){clearTimeout(t);s.classList.add('skip');setTimeout(done,190)},{once:true})})()</script>
@@ -63,6 +63,7 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
    <button data-nav="saved">🔖 <span>Saved</span></button>
    <button data-nav="alerts" aria-label="Alerts">🔔 <span>Alerts</span><span class="alert-badge" data-alert-badge hidden></span></button>
    <button data-nav="messages" aria-label="Messages">✉ <span>Messages</span><span class="alert-badge" data-dm-badge hidden></span></button>
+   <button data-nav="communities">👥 <span>Communities</span></button>
    <button data-nav="profile">◉ <span>Dashboard</span></button>
    <button data-nav="settings">⚙ <span>Settings</span></button>
   </nav>
@@ -99,6 +100,7 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
   </section>
   <section id="messagesPanel" hidden aria-label="Messages"></section>
   <section id="settingsPanel" hidden aria-label="Settings"></section>
+  <section id="communitiesPanel" hidden aria-label="Communities"></section>
   <section id="composerBox" class="composer">
    <div class="avatar me" id="meAvatar" data-open-dashboard role="button" tabindex="0" title="Open your personalised dashboard" aria-label="Open your personalised dashboard">?</div>
    <form id="composer">
@@ -232,5 +234,5 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
 <section id="aiChatPanel" hidden role="dialog" aria-modal="false" aria-label="Neural AI chatbot"></section>
 <div id="alertToasts" aria-live="polite"></div>
 <div id="toast" role="status"></div>
-<script src="config.js?v=20261219w"></script><script src="lib.js?v=20261219w"></script><script src="app.js?v=20261219w"></script>
+<script src="config.js?v=20261219x"></script><script src="lib.js?v=20261219x"></script><script src="app.js?v=20261219x"></script>
 </body></html>

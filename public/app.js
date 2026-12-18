@@ -44,6 +44,22 @@ async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profile
 }catch{}}
 function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
 function snapshotPost(id){const post=postCache.get(id);if(!post)return;const k='neural_snapshots_'+userKey();const m=store.get(k,{});m[id]=post;store.set(k,m)}
+/* premium phase 1: edit post, pin post, highlights */
+const pinnedKey=()=>'neural_pinned_'+userKey();
+const getPinnedId=()=>{const v=store.get(pinnedKey(),null);if(v==='none')return null;if(v!=null)return v;return myProfile.pinned_post_id??null};
+const isOwnPost=p=>!!(user&&p&&(p.author_id===user.id||(p.author_label||'')===myHandle()));
+async function setPinned(id){store.set(pinnedKey(),id??'none');myProfile={...myProfile,pinned_post_id:id};
+ store.set('neural_profile_'+userKey(),myProfile);
+ if(user&&!demoMode){try{await api(`/rest/v1/profiles?id=eq.${user.id}`,{method:'PATCH',body:JSON.stringify({pinned_post_id:id})})}catch{/* column arrives with premium_phase1.sql; local pin kept */}}}
+function pinnedPost(mine){const id=getPinnedId();if(id==null)return null;
+ return (mine||[]).find(x=>x.id===id)||postCache.get(id)||store.get('neural_snapshots_'+userKey(),{})[id]||null}
+function updateLocalPost(post){postCache.set(post.id,post);
+ const mk='neural_my_posts_'+userKey(),mine=store.get(mk,[]);
+ if(mine.some(x=>x.id===post.id))store.set(mk,mine.map(x=>x.id===post.id?{...x,...post}:x));
+ const sk='neural_snapshots_'+userKey(),snaps=store.get(sk,{});
+ if(snaps[post.id]){snaps[post.id]={...snaps[post.id],...post};store.set(sk,snaps)}}
+function rerenderPostInstances(id){const post=postCache.get(id);if(!post)return;
+ $$(`.post[data-id="${id}"]`).forEach(el=>el.outerHTML=postHtml(post))}
 const demo=[
  {id:1,author_label:'@ModelWatch',content:'GPT and ChatGPT updates keep pushing agents from demo to daily work. Source-linked takes only on Neural.',topic:'GPT',is_ai_generated:true,created_at:new Date(Date.now()-36e5).toISOString()},
  {id:2,author_label:'@OpenWeights',content:'Claude vs open-weight Llama: closed polish or open freedom — which wins builders in 2027?',topic:'Claude',is_ai_generated:true,created_at:new Date(Date.now()-72e5).toISOString()},
@@ -222,9 +238,11 @@ const NAMES={'@ModelWatch':'Model Watch','@OpenWeights':'Open Weights','@AgentDa
 const nameFor=h=>NAMES[h]||PERSONAS.find(p=>p[0]===h)?.[1]||String(h).replace('@','');
 function postHtml(p){postCache.set(p.id,p);
  const h=p.author_label||'@member',isMe=user&&(p.author_id===user.id||h===myHandle());
- return `<article class="post" data-id="${p.id}">${avatar(h)}
+ const pinned=isMe&&getPinnedId()===p.id;
+ return `<article class="post${pinned?' is-pinned':''}" data-id="${p.id}">${avatar(h)}
  <div class="post-main">
-  <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${(isMe&&isVerified())||verifiedHandles.has(h)?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':p.is_ai_generated?'<span class="badge" title="AI voice">✦</span>':''}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>
+  ${pinned?'<div class="pinned-label">📌 Pinned</div>':''}
+  <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${(isMe&&isVerified())||verifiedHandles.has(h)?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':p.is_ai_generated?'<span class="badge" title="AI voice">✦</span>':''}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>${p.edited_at?'<span class="edited-label" title="Edited">· edited</span>':''}
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
   <p>${esc(p.content)}</p>
@@ -236,6 +254,8 @@ function postHtml(p){postCache.set(p.id,p);
    <button data-act="likes" data-id="${p.id}" class="${liked.has(p.id)?'liked':''}" aria-label="Like"><span class="ic">${liked.has(p.id)?'♥':'♡'}</span><span class="cnt">${fmt(base(p.id,3)+(liked.has(p.id)?1:0))}</span></button>
    <button data-act="bookmarks" data-id="${p.id}" class="${saved.has(p.id)?'saved':''}" aria-label="Save"><span class="ic">${saved.has(p.id)?'🔖':'🏷'}</span></button>
    <button data-act="share" data-id="${p.id}" aria-label="Share"><span class="ic">↗</span></button>
+   ${isMe?`<button data-act="edit" data-id="${p.id}" class="own-act" aria-label="Edit post" title="Edit post"><span class="ic">✎</span>Edit</button>
+   <button data-act="pin" data-id="${p.id}" class="own-act${pinned?' pinned-on':''}" aria-label="${pinned?'Unpin post':'Pin post'}" aria-pressed="${pinned}" title="${pinned?'Unpin from your profile':'Pin to your profile'}"><span class="ic">📌</span>${pinned?'Unpin':'Pin'}</button>`:''}
    <button data-act="report" data-id="${p.id}" class="${reported.has(p.id)?'reported':''}" aria-label="${reported.has(p.id)?'Reported':'Report'}" aria-pressed="${reported.has(p.id)}" title="${reported.has(p.id)?'Reported — moderation will review':'Report this post'}"><span class="ic">⚑</span></button>
   </div>
   <div class="comments" id="comments-${p.id}-${instanceSeq++}"></div>
@@ -294,6 +314,8 @@ async function feedClick(e){
  if(act==='share'){const url=location.href.split('#')[0]+'#post-'+id;
   if(navigator.share)navigator.share({title:'Neural',url}).catch(()=>{});else{navigator.clipboard?.writeText(url);toast('Link copied')}return}
  if(act==='report')return openReportModal(id);
+ if(act==='edit')return startEditPost(id,b);
+ if(act==='pin')return togglePinPost(id);
  const set=SETS[act],on=!set.has(id);
  on?set.add(id):set.delete(id);saveSets();if(on)snapshotPost(id);logActivity((on?LABELS[act]:'Removed '+act)+' a post');
  b.classList.toggle(act==='likes'?'liked':act==='reposts'?'reposted':'saved',on);
@@ -307,6 +329,52 @@ async function feedClick(e){
  }catch{/* local state kept */}}
 }
 $('#feed').addEventListener('click',feedClick);
+function startEditPost(id,btn){
+ const article=btn.closest('.post'),post=postCache.get(id);
+ if(!article||!post||article.querySelector('.edit-box'))return;
+ const textEl=article.querySelector('.post-main > p');if(!textEl)return;
+ textEl.hidden=true;
+ const box=document.createElement('div');box.className='edit-box';
+ box.innerHTML=`<textarea maxlength="500" rows="4" aria-label="Edit post">${esc(post.content)}</textarea>
+  <div class="edit-hint" role="status"></div>
+  <div class="edit-row"><span class="edit-count"></span>
+  <button type="button" class="edit-cancel">Cancel</button>
+  <button type="button" class="edit-save primary">Save</button></div>`;
+ textEl.after(box);
+ const ta=box.querySelector('textarea'),hint=box.querySelector('.edit-hint'),
+  save=box.querySelector('.edit-save'),count=box.querySelector('.edit-count');
+ const check=()=>{const v=ta.value.trim(),g=guardCheck(v);
+  count.textContent=(500-ta.value.length)+' left';
+  hint.textContent=!v?'Post cannot be empty.':!g.allowed?(g.reason+' '+g.hint):'';
+  hint.classList.toggle('bad',!!hint.textContent);
+  save.disabled=!v||!g.allowed||v===post.content};
+ ta.addEventListener('input',check);check();ta.focus();
+ ta.setSelectionRange(ta.value.length,ta.value.length);
+ box.querySelector('.edit-cancel').onclick=()=>{box.remove();textEl.hidden=false};
+ save.onclick=async()=>{const v=ta.value.trim(),g=guardCheck(v);
+  if(!v||!g.allowed)return check();
+  save.disabled=true;save.textContent='Saving…';
+  const updated={...post,content:v,edited_at:new Date().toISOString()};
+  updateLocalPost(updated);
+  let remote=true;
+  if(user&&!demoMode&&id>0){
+   try{const rows=await api(`/rest/v1/posts?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({content:v,edited_at:updated.edited_at})});
+    if(!rows?.length)throw 0}
+   catch{try{const rows=await api(`/rest/v1/posts?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({content:v})});
+     if(!rows?.length)throw 0}catch{remote=false}}}
+  rerenderPostInstances(id);
+  if(!$('#dashboard').hidden)renderDashboard(dashTab);
+  logActivity('Edited a post');
+  toast(remote?'Post updated ✎':'Updated on this device ✎')};
+}
+async function togglePinPost(id){
+ const cur=getPinnedId(),next=cur===id?null:id;
+ await setPinned(next);
+ [cur,next].filter(x=>x!=null).forEach(rerenderPostInstances);
+ if(!$('#dashboard').hidden)renderDashboard(dashTab);
+ logActivity(next?'Pinned a post':'Unpinned post');
+ toast(next?'📌 Pinned to your profile':'Unpinned');
+}
 async function toggleFollow(btn){
  const h=btn.dataset.follow,on=!following.has(h);
  on?following.add(h):following.delete(h);saveSets();
@@ -826,8 +894,9 @@ function renderDashboard(tabName='overview'){
  const unread=store.get('neural_alerts_'+userKey(),[]).filter(a=>a&&!a.read).length;
  const stats=[[liked.size,'Liked'],[saved.size,'Saved'],[myVote?1:0,'Debate votes'],[reported.size,'Reports'],[acts.length,'Actions'],[unread,'Unread alerts']];
  let body='';
+ const pin=pinnedPost(mine);
  if(dashTab==='overview'){
-  body=`<div class="stat-grid">${stats.map(([n,l])=>`<div class="stat"><b>${fmt(n)}</b><span>${l}</span></div>`).join('')}</div>
+  body=`${pin?`<div class="dash-sec pinned-sec"><h3>📌 Pinned post</h3>${postHtml(pin)}</div>`:''}<div class="stat-grid">${stats.map(([n,l])=>`<div class="stat"><b>${fmt(n)}</b><span>${l}</span></div>`).join('')}</div>
   <div class="dash-sec"><h3>Your interests</h3><p>Pick topics — your For You feed ranks these first and generates more of them.</p>
    <div class="chips">${ALL_INTERESTS.map(t=>`<button class="chip ${ints.includes(t)?'on':''}" data-interest="${esc(t)}">${esc(t)}</button>`).join('')}</div>
    <p>${ints.length?'Personalised for: <b style="color:#e7e9ea">'+ints.map(esc).join(', ')+'</b>':'No interests yet — feed is general AI trends.'}</p></div>
@@ -845,8 +914,18 @@ function renderDashboard(tabName='overview'){
   const all=[...alerts,...acts].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   body=`<div class="dash-sec"><h3>Alerts & activity</h3><p>Daily AI drop at 9:45 AM IST. Your actions and account alerts appear here.</p>
    <div class="activity">${all.length?all.map(a=>`<div>${esc(a.text)}<small>${relTime(a.at)} ago</small></div>`).join(''):'<div>No activity yet — like, follow, vote or post to start.</div>'}</div></div>`;
+ }else if(dashTab==='highlights'){
+  const snaps=store.get('neural_snapshots_'+userKey(),{});
+  const ownById=new Map();[...mine,...Object.values(snaps).filter(x=>isOwnPost(x))].forEach(x=>ownById.set(x.id,x));
+  const likeCount=x=>x.likes_count??x.like_count??(base(x.id,3)+(liked.has(x.id)?1:0));
+  const top=[...ownById.values()].filter(x=>!pin||x.id!==pin.id)
+   .sort((a,b)=>likeCount(b)-likeCount(a)).slice(0,5);
+  const list=[...(pin?[pin]:[]),...top];
+  body=list.length?`<div class="dash-sec highlights-head"><h3>✦ Highlights</h3><p>Your pinned post and most-liked takes.</p></div>`+list.map(postHtml).join('')
+   :'<div class="empty">Pin a post or get likes to build Highlights.</div>';
  }else{
-  const list=dashTab==='posts'?mine:dashTab==='liked'?likedPosts:savedPosts;
+  const list=dashTab==='posts'?(pin?[pin,...mine.filter(x=>x.id!==pin.id)]:mine)
+   :dashTab==='liked'?likedPosts:savedPosts;
   body=list.length?list.map(postHtml).join(''):`<div class="empty">No ${dashTab} posts yet.</div>`;
  }
  $('#dashboard').innerHTML=`
@@ -862,7 +941,7 @@ function renderDashboard(tabName='overview'){
    <h2>${esc(prof.display_name||prof.handle)} ${verifiedBadge()}</h2><div class="dash-handle">${esc(h)}${user&&user.email?' · '+esc(user.email):user?'':' · guest dashboard'}</div>
    <p class="dash-bio">${esc(prof.bio||'AI trends, agents, models — personalised Neural dashboard.')}</p>
    <div class="dash-counts"><span><b>${following.size}</b> Following</span><span><b>${fmt(followers)}</b> Followers</span><span><b>${mine.length}</b> Posts</span><span><b>${ints.length}</b> Interests</span></div></div>
-  <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
+  <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['highlights','Highlights'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
   ${body}`;
  $$('#dashboard [data-dashtab]').forEach(b=>b.onclick=()=>renderDashboard(b.dataset.dashtab));
  $$('#dashboard [data-interest]').forEach(b=>b.onclick=()=>{

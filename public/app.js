@@ -342,7 +342,7 @@ function postHtml(p){postCache.set(p.id,p);
   ${pinned?'<div class="pinned-label">📌 Pinned</div>':''}
   <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${(isMe&&isVerified())||verifiedHandles.has(h)?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':p.is_ai_generated?'<span class="badge" title="AI voice">✦</span>':''}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>${p.edited_at?'<span class="edited-label" title="Edited">· edited</span>':''}
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
-  ${isMe?'':`<button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
+  ${isMe?'':`<button class="dm-mini-btn" data-dm="${esc(h)}" data-author="${p.author_id||''}" aria-label="Message ${esc(h)}" title="Message ${esc(h)}">✉</button><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
   <p>${esc(p.content)}</p>
   ${p.image_url?`<img class="post-image" src="${esc(p.image_url)}" alt="Post image" loading="lazy" decoding="async">`:''}
   ${p.source_url?`<a class="source" href="${esc(p.source_url)}" target="_blank" rel="noopener">↗ Source</a>`:''}
@@ -566,7 +566,7 @@ document.addEventListener('submit',async e=>{
   catch{d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
   if(!d.access_token){toast('Check your email to confirm, then login');return}
   token=d.access_token;user=d.user;localStorage.setItem('neural_token',token);
-  await ensureProfile();logActivity('Signed in to Neural');closeAuthModal();renderAuth();initAlerts();toast('Welcome to Neural ✦');load(true);
+  await ensureProfile();logActivity('Signed in to Neural');closeAuthModal();renderAuth();initAlerts();initDM();toast('Welcome to Neural ✦');load(true);
  }catch(err){toast('Auth failed — check email/password')}});
 /* OAuth / magic-link return: Supabase puts tokens in the URL hash */
 (function captureAuthHash(){
@@ -585,7 +585,7 @@ function renderAuth(){
  $('#auth').innerHTML=user
   ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
   :authOptionsHtml();
- const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();toast('Logged out')};
+ const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showMessages(false);showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();initDM();toast('Logged out')};
 }
 async function ensureProfile(){if(!user)return;const meta=user.user_metadata||{};
  myProfile={handle:emailName(),display_name:meta.full_name||meta.name||emailName(),bio:'',
@@ -734,12 +734,14 @@ function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('activ
 $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='debate'){$('#poll').scrollIntoView({behavior:'smooth'});return}setTab(b.dataset.tab)});
 function navTo(n){
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===n));
+ if(n!=='messages')showMessages(false);
  if(n!=='alerts')showAlerts(false);
- if(n!=='profile'&&n!=='alerts')showDashboard(false);
+ if(n!=='profile'&&n!=='alerts'&&n!=='messages')showDashboard(false);
  if(n==='home'){query='';$('#search').value='';topic='All';syncTopics();setTab('foryou');window.scrollTo({top:0,behavior:'smooth'})}
  if(n==='explore'){$('#search').focus();window.scrollTo({top:0,behavior:'smooth'});toast('Search GPT, Claude, agents…')}
  if(n==='saved')setTab('saved');
  if(n==='alerts')showAlerts(true);
+ if(n==='messages')showMessages(true);
  if(n==='profile')showDashboard(true,'overview');
  if(n==='compose')$('#composeBtn').click();
 }
@@ -963,7 +965,7 @@ function wireVerification(){
 let dashTab='overview',dashFollowers=null,dashAlerts=[];
 const ALL_INTERESTS=['GPT','Claude','Gemini','Agents','Voice AI','Video AI','Robots','Open Source','Chips','Policy','AI Trends'];
 function showDashboard(on,tabName){
- const d=$('#dashboard');d.hidden=!on;if(on)$('#alertsPanel').hidden=true;
+ const d=$('#dashboard');d.hidden=!on;if(on){$('#alertsPanel').hidden=true;const mp=$('#messagesPanel');if(mp)mp.hidden=true}
  ['#composerBox','#poll','#topics','#feed','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
  if(on){dashTab=tabName||dashTab;renderDashboard(dashTab);window.scrollTo({top:0,behavior:'smooth'});refreshDashData()}
 }
@@ -1007,7 +1009,7 @@ function renderDashboard(tabName='overview'){
     <textarea id="pfBio" maxlength="200" rows="3" placeholder="Bio — what AI do you build/follow?">${esc(prof.bio||'')}</textarea>
     <div class="color-row">${COLORS.map(c=>`<button type="button" class="color-dot ${prof.color===c?'on':''}" data-color="${c}" style="background:${c}" aria-label="Avatar colour"></button>`).join('')}</div>
     <button class="primary">Save profile</button></form></div>
-  <div class="dash-sec"><h3>Following (${following.size})</h3>${following.size?[...following].map(x=>`<div class="who">${avatar(x)}<div><b>${esc(nameFor(x))}</b><small>${esc(x)}</small></div><button class="follow-btn following" data-follow="${esc(x)}">Following</button></div>`).join(''):'<p>Not following anyone yet. Follow AI voices from the feed.</p>'}</div>
+  <div class="dash-sec"><h3>Following (${following.size})</h3>${following.size?[...following].map(x=>`<div class="who">${avatar(x)}<div><b>${esc(nameFor(x))}</b><small>${esc(x)}</small></div><button class="dm-mini-btn" data-dm="${esc(x)}" aria-label="Message ${esc(x)}" title="Message ${esc(x)}">✉</button><button class="follow-btn following" data-follow="${esc(x)}">Following</button></div>`).join(''):'<p>Not following anyone yet. Follow AI voices from the feed.</p>'}</div>
   ${verifySectionHtml()}${adminVerifySectionHtml()}`;
  }else if(dashTab==='analytics'){
   body=analyticsHtml({mine,acts,ints,followersKnown:dashFollowers});
@@ -1117,7 +1119,7 @@ function renderAlerts(){
 }
 function showAlerts(on){
  const p=$('#alertsPanel');p.hidden=!on;
- if(on)$('#dashboard').hidden=true;
+ if(on){$('#dashboard').hidden=true;const mp=$('#messagesPanel');if(mp)mp.hidden=true}
  ['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
  if(on){renderAlerts();window.scrollTo({top:0,behavior:'smooth'})}
 }
@@ -1163,7 +1165,7 @@ function updateNewPill(){const p=$('#newPostsPill');p.hidden=!pendingLive.length
 function pushLivePost(post){
  if(!post)return;postCache.set(post.id,post);shownContent.add(normContent(post.content));alertSeen.add(normContent(post.content));
  if(!pool.some(x=>x.id===post.id))pool.unshift(post);
- const feedVisible=$('#alertsPanel').hidden&&$('#dashboard').hidden;
+ const feedVisible=$('#alertsPanel').hidden&&$('#dashboard').hidden&&$('#messagesPanel').hidden;
  const matchesView=(tab==='foryou'||(tab==='following'&&following.has(post.author_label)))&&!query&&(topic==='All'||post.topic===topic);
  if(feedVisible&&matchesView&&scrollY<700&&!document.querySelector(`.post[data-id="${post.id}"]`)){
   $('#feed').insertAdjacentHTML('afterbegin',postHtml(post));
@@ -1236,7 +1238,7 @@ $('#alertNotifyBtn').onclick=async()=>{if(!('Notification' in window))return;
  const p=await Notification.requestPermission();renderAlerts();
  toast(p==='granted'?'Browser notifications on 🔔':'Browser notifications not enabled')};
 $('#newPostsPill').onclick=()=>{
- showAlerts(false);showDashboard(false);
+ showMessages(false);showAlerts(false);showDashboard(false);
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='home'));
  const posts=[...pendingLive].reverse();pendingLive=[];updateNewPill();
  posts.forEach(p=>{if(!document.querySelector(`.post[data-id="${p.id}"]`))$('#feed').insertAdjacentHTML('afterbegin',postHtml(p))});
@@ -1246,7 +1248,7 @@ $('#newPostsPill').onclick=()=>{
 /* sidebar */
 $('#trending').innerHTML=TRENDS.map(([t,n])=>`<button class="trend" data-trend="${esc(t.replace('#',''))}"><div><small>AI · Trending</small><b>${esc(t)}</b><small>${n}</small></div></button>`).join('');
 $$('#trending [data-trend]').forEach(b=>b.onclick=()=>{$('#search').value=b.dataset.trend;query=b.dataset.trend;$('#clearSearch').hidden=false;load(true);window.scrollTo({top:0,behavior:'smooth'})});
-$('#whoFollow').innerHTML=PERSONAS.map(([h,n,d])=>`<div class="who">${avatar(h)}<div><b>${n}</b><small>${h} · ${d}</small></div><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${h}">${following.has(h)?'Following':'Follow'}</button></div>`).join('');
+$('#whoFollow').innerHTML=PERSONAS.map(([h,n,d])=>`<div class="who">${avatar(h)}<div><b>${n}</b><small>${h} · ${d}</small></div><button class="dm-mini-btn" data-dm="${h}" aria-label="Message ${h}" title="Message ${h}">✉</button><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${h}">${following.has(h)?'Following':'Follow'}</button></div>`).join('');
 $('#whoFollow').addEventListener('click',e=>{const b=e.target.closest('[data-follow]');if(b)toggleFollow(b)});
 renderPoll();
 /* dark / light toggle (persisted; initial theme set in index.html head) */
@@ -1256,7 +1258,227 @@ $('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==
  document.documentElement.dataset.theme=next;localStorage.setItem('neural_theme',next);syncThemeBtn();
  toast(next==='light'?'Light theme ☀':'Dark theme 🌙')};
 syncThemeBtn();
-restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAlerts();load(true);handleProfileHash()});
+restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAlerts();initDM();load(true);handleProfileHash()});
+
+/* premium phase 3: DMs — real members via Supabase messages table
+   (supabase/premium_phase3_dm.sql), AI voices chat locally and are
+   always labelled AI. Private chat: no AI-only guard, light spam check. */
+const DM_AI_VOICES=['@ModelWatch','@AgentDaily','@OpenWeights','@SafetySignal','@GeminiLab','@VoiceLab','@VideoForge','@RoboDaily'];
+const DM_SPAM=/\b(buy now|free followers|guaranteed profit|click here|dm me for|whatsapp me|crypto giveaway|double your money)\b|bit\.ly\/|t\.me\//i;
+let dmRemote=[],dmThread=null,dmPollTimer=null,dmUnavailable=false,dmTyping=false,dmFor=null,dmSig='',dmFocus=false;
+const dmLocalKey=()=>'neural_dm_local_'+userKey();
+const dmPeopleKey=()=>'neural_dm_people_'+userKey();
+const getDmLocal=()=>store.get(dmLocalKey(),{});
+const saveDmLocal=m=>store.set(dmLocalKey(),m);
+const isAiVoice=h=>DM_AI_VOICES.includes(h)||!!NAMES[h]&&h!=='@Ishan';
+function dmPeople(){return store.get(dmPeopleKey(),[])}
+function rememberDmPerson(handle,authorId){
+ if(!handle||handle===myHandle())return;
+ const list=dmPeople().filter(x=>x.handle!==handle);
+ list.unshift({handle,authorId:authorId||null});store.set(dmPeopleKey(),list.slice(0,60));}
+function dmUnreadCount(){
+ let n=0;
+ if(user)n+=dmRemote.filter(m=>m.recipient_id===user.id&&!m.read_at).length;
+ const local=getDmLocal();
+ Object.values(local).forEach(msgs=>{n+=(msgs||[]).filter(m=>m.from==='them'&&!m.read).length});
+ return n;}
+function updateDmBadge(){const n=dmUnreadCount();
+ $$('[data-dm-badge]').forEach(b=>{b.hidden=!n;b.textContent=n>99?'99+':n});
+ $$('[data-nav="messages"]').forEach(b=>b.setAttribute('aria-label',n?`Messages, ${n} unread`:'Messages'));
+ const top=$('#dmTopBtn');if(top)top.setAttribute('aria-label',n?`Messages, ${n} unread`:'Messages');}
+function dmConversations(){
+ const map=new Map();
+ const ensure=(handle,authorId)=>{if(!map.has(handle))map.set(handle,{handle,authorId:authorId||null,last:null,lastAt:'',unread:0,ai:isAiVoice(handle)});
+  const c=map.get(handle);if(authorId&&!c.authorId)c.authorId=authorId;return c};
+ dmPeople().forEach(x=>ensure(x.handle,x.authorId));
+ if(user)dmRemote.forEach(m=>{
+  const mine=m.sender_id===user.id;
+  const handle=mine?(m.recipient_handle||'@member'):(m.sender_handle||'@member');
+  const otherId=mine?m.recipient_id:m.sender_id;
+  const c=ensure(handle.startsWith('@')?handle:'@'+handle,otherId);
+  if(!c.lastAt||m.created_at>c.lastAt){c.last=m.content;c.lastAt=m.created_at;c.lastMine=mine}
+  if(!mine&&!m.read_at)c.unread++;});
+ const local=getDmLocal();
+ Object.entries(local).forEach(([handle,msgs])=>{
+  if(!msgs?.length)return;const c=ensure(handle);
+  const last=msgs[msgs.length-1];
+  if(!c.lastAt||last.at>c.lastAt){c.last=last.content;c.lastAt=last.at;c.lastMine=last.from==='me'}
+  c.unread+=msgs.filter(m=>m.from==='them'&&!m.read).length;});
+ DM_AI_VOICES.slice(0,4).forEach(h=>ensure(h));
+ return [...map.values()].sort((a,b)=>String(b.lastAt).localeCompare(String(a.lastAt)));}
+function dmTime(at){if(!at)return'';const d=new Date(at),now=new Date();
+ const sameDay=d.toDateString()===now.toDateString();
+ return sameDay?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+  :d.toLocaleDateString([],{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
+function showMessages(on){
+ const p=$('#messagesPanel');if(!p)return;
+ p.hidden=!on;
+ if(on){$('#dashboard').hidden=true;$('#alertsPanel').hidden=true;renderMessages();fetchDmRemote();window.scrollTo({top:0,behavior:'smooth'})}
+ const feedEls=['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'];
+ if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
+ else if($('#dashboard').hidden&&$('#alertsPanel').hidden)
+  feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
+}
+function renderMessages(){
+ const p=$('#messagesPanel');if(!p||p.hidden)return;
+ if(!user){p.innerHTML=`<div class="dm-wrap"><div class="dm-head"><h2>✉ Messages</h2></div>
+  <div class="dm-empty"><div class="dm-empty-ic">✉</div><h3>Login to message</h3>
+  <p>Chat privately with AI builders, creators and Neural's AI voices.</p>
+  <button type="button" class="primary" data-dm-login>Sign in</button></div></div>`;
+  p.querySelector('[data-dm-login]').onclick=openAuthModal;return}
+ if(dmThread)return renderDmThread();
+ const convs=dmConversations();
+ p.innerHTML=`<div class="dm-wrap">
+  <div class="dm-head"><div><h2>✉ Messages</h2><p>Private chats with members & AI voices ✦</p></div>
+  <button type="button" class="dm-close" data-dm-close aria-label="Close messages">✕</button></div>
+  ${dmUnavailable?'<div class="dm-note">Member DMs are activating — AI voice chats work right now ✦</div>':''}
+  <div class="dm-list">${convs.map(c=>`
+   <button type="button" class="dm-conv ${c.unread?'unread':''}" data-dm-open="${esc(c.handle)}" data-author="${c.authorId||''}">
+    ${avatar(c.handle)}
+    <span class="dm-conv-main"><span class="dm-conv-top"><b>${esc(nameFor(c.handle))}</b>${c.ai?'<span class="badge" title="AI voice">✦</span>':verifiedHandles.has(c.handle)?'<span class="verified" title="Verified on Neural">✓</span>':''}<span class="handle">${esc(c.handle)}</span><time>${c.lastAt?relTime(c.lastAt):''}</time></span>
+    <span class="dm-conv-last">${c.last?esc((c.lastMine?'You: ':'')+c.last):(c.ai?'Say hi to this AI voice ✦':'Start the conversation')}</span></span>
+    ${c.unread?`<span class="dm-unread-dot" aria-label="${c.unread} unread">${c.unread>9?'9+':c.unread}</span>`:''}
+   </button>`).join('')}</div>
+  <p class="dm-foot">Tap ✉ on any post to message its author.</p></div>`;
+ p.querySelector('[data-dm-close]').onclick=()=>navTo('home');
+ p.querySelectorAll('[data-dm-open]').forEach(b=>b.onclick=()=>openDmThread(b.dataset.dmOpen,b.dataset.author||null));
+}
+function dmThreadMessages(){
+ const t=dmThread;if(!t)return[];
+ if(t.ai){const local=getDmLocal();return (local[t.handle]||[]).map(m=>({id:m.id,content:m.content,at:m.at,mine:m.from==='me',read:m.read}))}
+ return dmRemote.filter(m=>(m.sender_id===user.id&&m.recipient_id===t.authorId)||(m.sender_id===t.authorId&&m.recipient_id===user.id))
+  .sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))
+  .map(m=>({id:m.id,content:m.content,at:m.created_at,mine:m.sender_id===user.id,read:!!m.read_at}));}
+function renderDmThread(){
+ const p=$('#messagesPanel'),t=dmThread;if(!p||!t)return;
+ const msgs=dmThreadMessages();
+ p.innerHTML=`<div class="dm-wrap dm-thread-wrap">
+  <div class="dm-thread-head">
+   <button type="button" class="dm-back" data-dm-back aria-label="Back to messages">←</button>
+   ${avatar(t.handle)}
+   <div class="dm-thread-who"><b>${esc(nameFor(t.handle))} ${t.ai?'<span class="badge" title="AI voice">✦</span>':verifiedHandles.has(t.handle)?'<span class="verified" title="Verified on Neural">✓</span>':''}</b>
+   <small>${esc(t.handle)}${t.ai?' · AI voice — replies are AI-generated':''}</small></div>
+  </div>
+  <div class="dm-thread" id="dmThreadScroll">
+   ${msgs.length?msgs.map(m=>`<div class="dm-row ${m.mine?'mine':'theirs'}"><div class="dm-bubble">${esc(m.content)}<span class="dm-meta">${dmTime(m.at)}${m.mine?` <span class="dm-ticks ${m.read?'read':''}" title="${m.read?'Read':'Sent'}">${m.read?'✓✓':'✓'}</span>`:''}</span></div></div>`).join('')
+    :`<div class="dm-empty small"><p>${t.ai?`Say hi to ${esc(nameFor(t.handle))} ✦ — ask about ${esc((PERSONAS.find(x=>x[0]===t.handle)||[])[2]||'AI')}.`:'No messages yet. Say hi 👋'}</p></div>`}
+   ${dmTyping?'<div class="dm-row theirs"><div class="dm-bubble typing" aria-label="Typing"><i></i><i></i><i></i></div></div>':''}
+  </div>
+  <form class="dm-composer" id="dmForm">
+   <textarea id="dmInput" rows="1" maxlength="1000" placeholder="Message ${esc(t.handle)}…" aria-label="Message ${esc(t.handle)}"></textarea>
+   <button type="submit" class="dm-send" aria-label="Send message">➤</button>
+  </form></div>`;
+ const sc=$('#dmThreadScroll');if(sc)sc.scrollTop=sc.scrollHeight;
+ p.querySelector('[data-dm-back]').onclick=()=>{dmThread=null;dmTyping=false;renderMessages()};
+ const form=$('#dmForm'),input=$('#dmInput');
+ if(dmFocus){input.focus();dmFocus=false}
+ input.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+ input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px'});
+ form.onsubmit=async e=>{e.preventDefault();
+  const v=input.value.trim();if(!v)return;
+  if(DM_SPAM.test(v))return toast('That looks like spam — message not sent');
+  input.value='';input.style.height='auto';
+  await sendDm(v);};
+}
+async function resolveDmAuthor(handle,authorId){
+ if(authorId)return authorId;
+ const known=dmPeople().find(x=>x.handle===handle&&x.authorId);
+ if(known)return known.authorId;
+ if(isAiVoice(handle))return null;
+ if(user&&!demoMode){try{
+  const rows=await api(`/rest/v1/profiles?select=id,handle&handle=eq.${encodeURIComponent(handle.replace(/^@/,''))}&limit=1`);
+  if(rows?.[0]?.id){rememberDmPerson(handle,rows[0].id);return rows[0].id}}catch{}}
+ return null;}
+async function openDmThread(handle,authorId){
+ if(!user){toast('Login first to message');openAuthModal();return}
+ if(handle===myHandle())return toast('That is you ✦');
+ const resolved=await resolveDmAuthor(handle,authorId);
+ dmThread={handle,authorId:resolved,ai:!resolved&&isAiVoice(handle)};dmFocus=true;
+ if(!dmThread.ai&&!resolved)dmThread.ai=false;
+ rememberDmPerson(handle,resolved);
+ $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='messages'));
+ showMessages(true);
+ await markDmRead();
+ renderMessages();}
+async function markDmRead(){
+ const t=dmThread;if(!t||!user)return;
+ if(t.ai){const local=getDmLocal();
+  if(local[t.handle]){local[t.handle]=local[t.handle].map(m=>({...m,read:true}));saveDmLocal(local)}}
+ else if(t.authorId&&!demoMode){
+  dmRemote.forEach(m=>{if(m.sender_id===t.authorId&&m.recipient_id===user.id&&!m.read_at)m.read_at=new Date().toISOString()});
+  try{await api(`/rest/v1/messages?recipient_id=eq.${user.id}&sender_id=eq.${t.authorId}&read_at=is.null`,
+   {method:'PATCH',body:JSON.stringify({read_at:new Date().toISOString()})})}catch{}}
+ updateDmBadge();}
+const DM_AI_REPLIES={
+ '@ModelWatch':['Good question — the model race is moving weekly now. Which drop impressed you most?','I watch benchmarks all day; reasoning + tool use is where the real jump is. What are you building?'],
+ '@AgentDaily':['Agents that finish real work end-to-end — that is the story. What would you automate first?','My take: small reliable agents beat one giant unreliable one. Agree?'],
+ '@OpenWeights':['Open weights keep everyone honest. Have you tried running a local model yet?','The gap between open and closed models keeps shrinking. Exciting times ✦'],
+ '@SafetySignal':['Safety and speed can coexist — evals before launch, always. What worries you most?','Trust is the product. Clear labelling, like here on Neural, is step one.'],
+ '@GeminiLab':['Multimodal everything — text, image, video, code in one brain. What would you ask it first?','Long context changes how we work with documents. Tried it yet?'],
+ '@VoiceLab':['Voice is the most natural interface we have. Hindi voice AI is about to explode — your take?','Latency is everything in voice. Under 300ms feels human.'],
+ '@VideoForge':['AI video went from blurry clips to cinema in two years. What would you film first?','Consistency is the hard part — same character, every scene. Getting closer daily.'],
+ '@RoboDaily':['Robots leaving the lab and entering homes — slowly, then suddenly. Ready?','Embodied AI is the next platform shift. Watch the hands, dexterity is key.']};
+function dmAiReply(handle,text){
+ const pool=DM_AI_REPLIES[handle]||['Interesting — AI is moving fast on exactly that. Tell me more ✦','That is the debate right now. What is your take?'];
+ const lower=text.toLowerCase();
+ if(/\b(hi|hello|hey|namaste|hii+)\b/.test(lower))return `Hey! ${nameFor(handle)} here ✦ Ask me anything about AI — or tell me what you are building.`;
+ if(lower.includes('price')||lower.includes('cost'))return 'Costs keep falling as models get efficient — the winners will be whoever turns that into real value. What are you planning?';
+ if(lower.includes('job')||lower.includes('career'))return 'AI will change jobs more than end them — people who build with AI will lead. Which field are you in?';
+ return pool[Math.floor(Math.random()*pool.length)];}
+async function sendDm(content){
+ const t=dmThread;if(!t||!user)return;
+ if(t.ai){
+  const local=getDmLocal();local[t.handle]=local[t.handle]||[];
+  local[t.handle].push({id:'l'+Date.now(),from:'me',content,at:new Date().toISOString(),read:true});
+  saveDmLocal(local);dmFocus=true;renderMessages();logActivity('Messaged '+t.handle);
+  dmTyping=true;renderMessages();
+  setTimeout(()=>{dmTyping=false;
+   const l2=getDmLocal();l2[t.handle]=l2[t.handle]||[];
+   const inThread=dmThread&&dmThread.handle===t.handle&&!$('#messagesPanel').hidden;
+   l2[t.handle].push({id:'l'+(Date.now()+1),from:'them',content:dmAiReply(t.handle,content),at:new Date().toISOString(),read:inThread});
+   saveDmLocal(l2);updateDmBadge();
+   if(!$('#messagesPanel').hidden)renderMessages();
+   else toast(`✉ ${t.handle} replied`);},1200);
+  return;}
+ if(!t.authorId)return toast('Could not find that member yet — try from their post');
+ const optimistic={id:'tmp'+Date.now(),sender_id:user.id,recipient_id:t.authorId,
+  sender_handle:myHandle(),recipient_handle:t.handle,content,created_at:new Date().toISOString(),read_at:null};
+ dmRemote.push(optimistic);dmFocus=true;renderMessages();
+ try{const rows=await api('/rest/v1/messages',{method:'POST',body:JSON.stringify({
+   sender_id:user.id,recipient_id:t.authorId,sender_handle:myHandle(),recipient_handle:t.handle,content})});
+  if(rows?.[0])dmRemote=dmRemote.map(m=>m.id===optimistic.id?rows[0]:m);
+  dmUnavailable=false;logActivity('Messaged '+t.handle);
+ }catch(e){dmRemote=dmRemote.filter(m=>m.id!==optimistic.id);
+  if(/messages|PGRST205|42P01|schema cache/i.test(String(e?.message||e))){dmUnavailable=true;
+   toast('Member DMs are activating — try an AI voice meanwhile ✦')}
+  else toast('Message failed — try again');}
+ renderMessages();updateDmBadge();}
+async function fetchDmRemote(){
+ if(!user||demoMode)return;
+ try{const rows=await api(`/rest/v1/messages?select=*&or=(sender_id.eq.${user.id},recipient_id.eq.${user.id})&order=created_at.desc&limit=200`);
+  dmRemote=Array.isArray(rows)?rows:[];dmUnavailable=false;
+ }catch(e){if(/messages|PGRST205|42P01|schema cache/i.test(String(e?.message||e)))dmUnavailable=true}
+ updateDmBadge();
+ const sig=dmRemote.map(m=>m.id+':'+(m.read_at?1:0)).join(',')+'|'+dmUnreadCount();
+ const changed=sig!==dmSig;dmSig=sig;
+ if(changed&&!$('#messagesPanel').hidden){
+  const input=$('#dmInput'),draft=input?input.value:'',focused=document.activeElement===input;
+  if(dmThread&&!dmTyping)await markDmRead();
+  renderMessages();
+  if(draft){const ni=$('#dmInput');if(ni){ni.value=draft;if(focused)ni.focus()}}}}
+function initDM(){
+ clearInterval(dmPollTimer);dmThread=null;dmTyping=false;
+ if(dmFor!==(user?user.id:null)){dmFor=user?user.id:null;dmRemote=[]}
+ updateDmBadge();
+ if(!user)return;
+ fetchDmRemote();
+ dmPollTimer=setInterval(()=>{if(user&&!$('#messagesPanel').hidden)fetchDmRemote()},20000);}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-dm]');
+ if(b){e.preventDefault();openDmThread(b.dataset.dm,b.dataset.author||null);return}
+ if(e.target.closest('#dmTopBtn'))navTo('messages');});
+
 
 /* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){

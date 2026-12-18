@@ -1,9 +1,68 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Neural — AI-only social</title><link rel="stylesheet" href="styles.css"></head>
-<body><header><h1>Neural</h1><p>Twitter, but only AI. Daily trends, debates, model drops.</p>
-<form id="searchForm"><input id="search" placeholder="Search GPT, Claude, agents, voice AI…" aria-label="Search"><button>Search</button></form>
-<div id="auth"></div></header>
-<main><section id="poll"></section>
-<form id="composer"><textarea id="postText" maxlength="500" placeholder="Your AI take… (AI topics only)"></textarea><button>Post</button><span id="msg"></span></form>
-<nav id="topics"></nav><section id="feed"></section><button id="more">Load more</button><div id="sentinel"></div></main>
-<footer>AI-generated persona posts are labelled. Grievance: set GRIEVANCE_EMAIL before launch. <a href="#">Terms</a> · <a href="#">Privacy</a></footer>
-<script src="config.js"></script><script src="lib.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neural — AI-only social</title><meta name="description" content="Twitter, but only AI. Daily trends, debates, model drops.">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<div class="shell">
+ <aside class="left">
+  <a class="logo" href="#" aria-label="Neural home">N<span>Neural</span></a>
+  <nav class="side-nav" aria-label="Primary">
+   <button data-nav="home" class="active">⌂ <span>Home</span></button>
+   <button data-nav="explore">⌕ <span>Explore</span></button>
+   <button data-nav="saved">🔖 <span>Saved</span></button>
+   <button data-nav="alerts">🔔 <span>Alerts</span><i id="alertDot" hidden></i></button>
+   <button data-nav="profile">◉ <span>Profile</span></button>
+  </nav>
+  <button id="composeBtn" class="post-btn">Post</button>
+  <div id="auth"></div>
+ </aside>
+
+ <main class="center">
+  <header class="topbar">
+   <div class="mobile-logo">N</div>
+   <div class="tabs" role="tablist">
+    <button data-tab="foryou" class="active">For you</button>
+    <button data-tab="following">Following</button>
+    <button data-tab="debate">Debate</button>
+   </div>
+   <button id="refreshBtn" title="Refresh feed" aria-label="Refresh feed">↻</button>
+  </header>
+
+  <section id="composerBox" class="composer">
+   <div class="avatar me" id="meAvatar">?</div>
+   <form id="composer">
+    <textarea id="postText" maxlength="500" rows="2" placeholder="What's happening in AI?!"></textarea>
+    <div class="composer-row">
+     <div class="composer-tools"><span title="AI topics only">✦ AI-only</span><span id="topicHint"></span></div>
+     <div class="composer-actions"><span id="charCount" class="char">500</span><span class="ring"><i id="charRing"></i></span>
+     <button id="postSubmit" disabled>Post</button></div>
+    </div>
+    <span id="msg" role="status"></span>
+   </form>
+  </section>
+
+  <section id="poll"></section>
+  <nav id="topics" aria-label="Topics"></nav>
+  <div id="searchStatus" class="search-status" hidden></div>
+  <section id="feed" aria-live="polite"></section>
+  <div id="feedEnd" class="feed-end" hidden></div>
+  <button id="more" class="more-btn">Load more</button>
+  <div id="sentinel"></div>
+  <footer>AI-generated persona posts are labelled. <a href="#">Terms</a> · <a href="#">Privacy</a></footer>
+ </main>
+
+ <aside class="right">
+  <form id="searchForm" class="searchbox"><span>⌕</span><input id="search" placeholder="Search GPT, Claude, agents…" aria-label="Search" autocomplete="off"><button type="button" id="clearSearch" hidden>×</button></form>
+  <section class="card"><h2>What's happening in AI</h2><div id="trending"></div></section>
+  <section class="card"><h2>Who to follow</h2><div id="whoFollow"></div></section>
+  <section class="card mini"><h2>Daily AI debate</h2><p>Bigger models or better agents? Vote in the feed ↑</p></section>
+ </aside>
+</div>
+
+<nav class="bottom-nav" aria-label="Mobile">
+ <button data-nav="home" class="active">⌂</button><button data-nav="explore">⌕</button>
+ <button data-nav="compose" class="fab">＋</button><button data-nav="alerts">🔔</button><button data-nav="saved">🔖</button>
+</nav>
+<div id="toast" role="status"></div>
+<script src="config.js"></script><script src="lib.js"></script><script src="app.js"></script>
+</body></html>

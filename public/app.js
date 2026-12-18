@@ -478,8 +478,9 @@ async function restoreSession(){if(!token)return;try{user=await api('/auth/v1/us
 /* composer */
 const postText=$('#postText');
 function checkComposer(){
- const v=postText.value.trim();
- if(!v){$('#postSubmit').disabled=true;$('#topicHint').textContent='';$('#topicHint').className='';$('#msg').textContent='';postText.classList.remove('blocked');postText.removeAttribute('aria-invalid');return null}
+ const v=postText.value.trim(),enhanceBtn=$('#enhanceBtn');
+ if(!v){$('#postSubmit').disabled=true;$('#topicHint').textContent='';$('#topicHint').className='';$('#msg').textContent='';postText.classList.remove('blocked');postText.removeAttribute('aria-invalid');
+  if(enhanceBtn){enhanceBtn.disabled=true;enhanceBtn.classList.remove('pulse');enhanceBtn.textContent='✦ Enhance'}return null}
  const g=guardCheck(v);
  $('#postSubmit').disabled=!g.allowed;
  postText.classList.toggle('blocked',!g.allowed);
@@ -487,12 +488,38 @@ function checkComposer(){
  $('#topicHint').textContent=g.allowed?'✓ AI topic':'⚠ not AI-only';
  $('#topicHint').className=g.allowed?'ok':'warn';
  $('#msg').textContent=g.allowed?'':g.reason+' '+g.hint;
+ if(enhanceBtn){enhanceBtn.disabled=false;
+  enhanceBtn.classList.toggle('pulse',!g.allowed);
+  enhanceBtn.textContent=g.allowed?'✦ Enhance':'✦ Fix with Enhance';}
  return g;
 }
+/* AI prompt enhancer: rewrites casual/vague text with a clear AI angle
+   (lib.js enhancePost, rule-based) so it passes the AI-only guard.
+   Author previews first — nothing replaces their text without a tap. */
+let pendingEnhanced=null;
+function hideEnhancePreview(){pendingEnhanced=null;const pv=$('#enhancePreview');if(pv){pv.hidden=true;pv.innerHTML=''}}
+$('#enhanceBtn').onclick=()=>{
+ const v=postText.value.trim();if(!v)return;
+ const r=enhancePost(v);
+ if(!r.changed||r.enhanced===v){hideEnhancePreview();toast('Already post-ready ✓');return}
+ pendingEnhanced=r.enhanced;
+ const pv=$('#enhancePreview');pv.hidden=false;
+ pv.innerHTML=`<div class="enhance-head"><span class="enhance-chip">✦ ${esc(r.topic)}</span><span class="enhance-note">${esc(r.note)}</span></div>
+  <p class="enhance-text">${esc(r.enhanced)}</p>
+  <div class="enhance-actions"><button type="button" id="enhanceUse" class="enhance-use">Use this</button><button type="button" id="enhanceKeep" class="enhance-keep">Keep mine</button></div>`;
+ $('#enhanceUse').onclick=()=>{
+  if(!pendingEnhanced)return;
+  postText.value=pendingEnhanced;hideEnhancePreview();
+  postText.dispatchEvent(new Event('input'));
+  toast('Enhanced ✦ ready to post');postText.focus();};
+ $('#enhanceKeep').onclick=()=>{hideEnhancePreview();postText.focus()};
+ pv.scrollIntoView({behavior:'smooth',block:'nearest'});
+};
 postText.addEventListener('input',()=>{
  const n=postText.value.length,left=500-n;
  $('#charCount').textContent=left;$('#charCount').classList.toggle('warn',left<20);
  $('#charRing').style.height=(n/500*100)+'%';
+ if(pendingEnhanced&&postText.value!==pendingEnhanced)hideEnhancePreview();
  checkComposer();
 });
 /* composer photo: preview, remove, upload to Supabase Storage if

@@ -1,6 +1,7 @@
 const cfg=window.NEURAL_CONFIG||{};
 let token=localStorage.getItem('neural_token'),user=null,cursor=null,query='',topic='All',tab='foryou',loading=false,exhausted=false,demoMode=false;
 let pool=[],loopCount=0,instanceSeq=0,shownContent=new Set(),genSeq=0,genSeedIdx=0;
+function appendHtml(el,html){const t=document.createElement('template');t.innerHTML=html;el.append(t.content)}
 function loopTopic(){
  const t=genTopicFor(topic,query);
  if(t!==undefined)return t;
@@ -23,7 +24,7 @@ function appendLoop(){
  }
  if(!posts.length)return true;
  const label=authors?`✦ New from ${authors.map(esc).join(', ')} — generated, labelled AI`:`✦ New AI takes${t?' · '+esc(t):''} — generated for you, labelled AI`;
- $('#feed').insertAdjacentHTML('beforeend',`<div class="loop-divider" style="padding:18px 16px;text-align:center;color:#71767b;font-size:14px;border-bottom:1px solid #2f3336">${label}</div>`+posts.map(postHtml).join(''));
+ appendHtml($('#feed'),`<div class="loop-divider" style="padding:18px 16px;text-align:center;color:#71767b;font-size:14px;border-bottom:1px solid #2f3336">${label}</div>`+posts.map(postHtml).join(''));
  trimFeed();return true;
 }
 const FEED_MAX_POSTS=60;
@@ -43,7 +44,12 @@ function trimFeed(){ /* cap endless DOM: paint/layout cost stays flat */
 function maybeFill(){if(isPushAnimating()||panelIsOpen())return;requestAnimationFrame(()=>{const r=$('#sentinel').getBoundingClientRect();if(loopEnabled()&&exhausted&&r.top<innerHeight+600)load()})}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+const store=(()=>{const pending=new Map();let t=null;
+ const flush=()=>{clearTimeout(t);t=null;pending.forEach((v,k)=>{try{localStorage.setItem(k,v)}catch{}});pending.clear()};
+ addEventListener('beforeunload',flush);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+ return{get(k,d){try{return JSON.parse(pending.get(k)??localStorage.getItem(k))??d}catch{return d}},
+ set(k,v){pending.set(k,JSON.stringify(v));clearTimeout(t);t=setTimeout(flush,250)},flush}})();
 let liked=new Set(store.get('neural_liked',[])),reposted=new Set(store.get('neural_reposted',[])),saved=new Set(store.get('neural_saved',[])),following=new Set(store.get('neural_following',[])),reported=new Set(store.get('neural_reported',[]));
 const saveSets=()=>{store.set('neural_liked',[...liked]);store.set('neural_reposted',[...reposted]);store.set('neural_saved',[...saved]);store.set('neural_following',[...following]);store.set('neural_reported',[...reported])};
 const postCache=new Map();
@@ -550,7 +556,7 @@ PUSH_PANELS.forEach(sel=>{const el=$(sel);if(!el)return;
   if(go)navTo('home')};
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 });
-addEventListener('resize',()=>syncCapsules());
+let capsuleRaf=0;addEventListener('resize',()=>{cancelAnimationFrame(capsuleRaf);capsuleRaf=requestAnimationFrame(()=>syncCapsules())},{passive:true});
 if(document.fonts?.ready)document.fonts.ready.then(()=>syncCapsules());
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 async function api(path,opts={}){if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_'))throw new Error('demo');
@@ -622,7 +628,7 @@ async function load(reset=false){
   if(reset)$('#feed').innerHTML='';
   if(rows.length){cursor=rows[rows.length-1].id;
     rows.forEach(p=>{shownContent.add(normContent(p.content));if(!pool.some(x=>x.id===p.id))pool.push(p)});
-    $('#feed').insertAdjacentHTML('beforeend',rows.map(postHtml).join(''));trimFeed()}
+    appendHtml($('#feed'),rows.map(postHtml).join(''));trimFeed()}
   if(rows.length<20){
     exhausted=true;
     if(loopEnabled()){setEnd('');appendLoop()}
@@ -2362,7 +2368,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261220a','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261220b','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',
@@ -2713,3 +2719,5 @@ applyThemePref(getSettings().theme);
 syncComposerLimit();
 syncDrawerAvatar();
 syncCapsules();
+
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('aurora-paused',document.hidden));

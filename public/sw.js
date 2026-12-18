@@ -1,38 +1,47 @@
-/* Neural service worker — offline shell + fast repeat loads.
-   Strategy:
-   - Navigations: network-first, fall back to cached index (offline).
-   - Static assets (html/css/js/icons/manifest): stale-while-revalidate,
-     so a new deploy appears on the next visit, never stuck stale.
-   - NEVER cache API/auth: cross-origin requests (Supabase) and any
-     /auth or /rest path go straight to network. */
-const CACHE = 'neural-v20261220a';
-const CORE = ['/', '/index.html', '/styles.css?v=20261220a', '/app.js?v=20261220a',
-  '/lib.js?v=20261220a', '/config.js?v=20261220a', '/manifest.json',
+/* Neural service worker — strong base, rich visuals, fast updates.
+   - Versioned assets (?v=...): cache-first (immutable per version).
+   - Navigations: network-first w/ navigation preload, cached fallback.
+   - Other static: stale-while-revalidate.
+   - skipWaiting + clients.claim: new deploy takes over immediately.
+   - NEVER cache API/auth: cross-origin + /auth + /rest go to network. */
+const CACHE = 'neural-v20261220b';
+const CORE = ['/', '/index.html', '/styles.css?v=20261220b', '/app.js?v=20261220b',
+  '/lib.js?v=20261220b', '/config.js?v=20261220b', '/manifest.json',
   '/icon.svg', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/og.png'];
-
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (url.origin !== self.location.origin) return;            // Supabase/API/fonts: network only
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/auth') || url.pathname.startsWith('/rest')) return;
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(() => caches.match('/index.html')));
+    e.respondWith((async () => {
+      try {
+        const preload = await e.preloadResponse;
+        if (preload) return preload;
+        return await fetch(e.request);
+      } catch { return caches.match('/index.html'); }
+    })());
     return;
   }
+  const versioned = url.searchParams.has('v');
   e.respondWith(caches.open(CACHE).then(async cache => {
     const hit = await cache.match(e.request, { ignoreSearch: false });
+    if (versioned && hit) return hit;
     const network = fetch(e.request).then(res => {
       if (res && res.ok) cache.put(e.request, res.clone());
       return res;
     }).catch(() => hit);
-    return hit || network;                                      // stale-while-revalidate
+    return hit || network;
   }));
 });

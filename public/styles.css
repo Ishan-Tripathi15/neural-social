@@ -422,7 +422,7 @@ html[data-theme="light"] body::before{opacity:.8}
 .composer:focus-within{box-shadow:var(--spec),0 0 0 4px rgba(139,92,246,.16),var(--glass-shadow)}
 .searchbox:focus-within{box-shadow:var(--spec-sm),0 0 0 4px rgba(139,92,246,.18),var(--glass-shadow-sm)}
 /* modals, toasts, overlays */
-#authModal,body .report-overlay{background:rgba(5,5,14,.42);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)}
+#authModal,body .report-overlay{background:rgba(5,5,14,.42);backdrop-filter:blur(28px) saturate(175%);-webkit-backdrop-filter:blur(28px) saturate(175%)}
 .auth-modal-card,body .report-modal,.alert-toast{
  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--spec),var(--glass-shadow)}
 #toast{backdrop-filter:blur(18px) saturate(170%);-webkit-backdrop-filter:blur(18px) saturate(170%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),var(--glow)}
@@ -1399,21 +1399,27 @@ html[data-theme="dark"] #topics>button.active{color:#05050f}
 /* 2) offscreen posts cost ~nothing to paint/layout */
 .post{content-visibility:auto;contain-intrinsic-size:auto 240px}
 /* 3) while a sheet slides: freeze aurora + cover shimmer, skip feed paint on mobile */
-body.push-animating::before,body.push-open::before{animation-play-state:paused}
-body.push-animating .dash-cover,body.push-open .dash-cover{animation-play-state:paused}
+body.push-animating::before{animation-play-state:paused}
+body.push-animating .dash-cover{animation-play-state:paused}
 @media(max-width:640px){
  body.push-animating #feed{content-visibility:hidden}
  /* 4) mobile glass: cards 13->8px blur, chrome 30->18px, sheet near-opaque */
- :root{--glass-blur:blur(18px) saturate(150%);--glass-blur-sm:blur(8px) saturate(140%)}
+ :root{--glass-blur:blur(28px) saturate(175%) brightness(1.08);--glass-blur-sm:blur(13px) saturate(165%) brightness(1.06)}
  html[data-theme="dark"] .topbar,html[data-theme="dark"] .bottom-nav{
-  backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)}
- .push-panel{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-  background:linear-gradient(180deg,rgba(20,20,40,.97),rgba(5,5,14,.99) 40%),var(--bg)}
+  backdrop-filter:blur(28px) saturate(175%);-webkit-backdrop-filter:blur(28px) saturate(175%)}
+ .push-panel{backdrop-filter:blur(16px) saturate(165%);-webkit-backdrop-filter:blur(16px) saturate(165%);
+  background:linear-gradient(180deg,rgba(20,20,40,.88),rgba(5,5,14,.94) 40%),var(--bg)}
  html[data-theme="light"] .push-panel{
-  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(238,240,247,.99) 40%),var(--bg)}
- .dash-head,.dash-sec,.stat,.ana-card,.dm-wrap{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(238,240,247,.94) 40%),var(--bg)}
+ .dash-head,.dash-sec,.stat,.ana-card,.dm-wrap{backdrop-filter:blur(13px) saturate(165%);-webkit-backdrop-filter:blur(13px) saturate(165%)}
 }
 /* dashboard light first paint while sliding in */
 .dash-body-skel{margin:0 10px 16px;min-height:46vh}
 .dash-body-skel .skeleton{margin:0}
 @media(prefers-reduced-motion:reduce){body.push-animating #feed{content-visibility:visible}}
+
+/* strong base: containment + scheme, visuals stay rich */
+html{color-scheme:dark}html[data-theme="light"]{color-scheme:light}
+.post{contain:layout paint style}
+.push-panel,.dash-sec,.stat,.ana-card{contain:layout paint style}
+body.aurora-paused::before{animation-play-state:paused}

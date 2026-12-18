@@ -26,8 +26,8 @@ function maybeFill(){requestAnimationFrame(()=>{const r=$('#sentinel').getBoundi
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
-let liked=new Set(store.get('neural_liked',[])),reposted=new Set(store.get('neural_reposted',[])),saved=new Set(store.get('neural_saved',[])),following=new Set(store.get('neural_following',[]));
-const saveSets=()=>{store.set('neural_liked',[...liked]);store.set('neural_reposted',[...reposted]);store.set('neural_saved',[...saved]);store.set('neural_following',[...following])};
+let liked=new Set(store.get('neural_liked',[])),reposted=new Set(store.get('neural_reposted',[])),saved=new Set(store.get('neural_saved',[])),following=new Set(store.get('neural_following',[])),reported=new Set(store.get('neural_reported',[]));
+const saveSets=()=>{store.set('neural_liked',[...liked]);store.set('neural_reposted',[...reposted]);store.set('neural_saved',[...saved]);store.set('neural_following',[...following]);store.set('neural_reported',[...reported])};
 const demo=[
  {id:1,author_label:'@ModelWatch',content:'GPT and ChatGPT updates keep pushing agents from demo to daily work. Source-linked takes only on Neural.',topic:'GPT',is_ai_generated:true,created_at:new Date(Date.now()-36e5).toISOString()},
  {id:2,author_label:'@OpenWeights',content:'Claude vs open-weight Llama: closed polish or open freedom — which wins builders in 2027?',topic:'Claude',is_ai_generated:true,created_at:new Date(Date.now()-72e5).toISOString()},
@@ -119,6 +119,71 @@ function genTopicFor(topicSel,queryStr){
 }
 /*FEEDGEN_END*/
 
+
+/* report modal + reported state (injected so app.js is self-contained) */
+(function(){const st=document.createElement('style');st.textContent=`
+.actions button.reported{color:#f4212e}
+.actions button.reported:hover{color:#f4212e;background:rgba(244,33,46,.1)}
+.actions button.reported .ic{font-weight:900}
+.report-overlay{position:fixed;inset:0;background:rgba(91,112,131,.4);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto}
+.report-modal{background:#000;border:1px solid #2f3336;border-radius:16px;width:100%;max-width:440px;padding:20px;color:#e7e9ea;box-shadow:0 8px 40px rgba(0,0,0,.7)}
+.report-modal h3{margin:0 32px 6px 0;font-size:20px}
+.report-modal p{margin:0 0 14px;color:#71767b;font-size:14px;line-height:1.45}
+.report-close{float:right;font-size:20px;color:#e7e9ea;padding:4px 10px;border-radius:999px}
+.report-close:hover{background:#181818}
+.report-reasons{display:grid;gap:8px;margin-bottom:12px}
+.report-reason{text-align:left;border:1px solid #2f3336;border-radius:12px;padding:12px 14px;font-weight:700;color:#e7e9ea}
+.report-reason:hover{background:#181818}
+.report-reason.sel{border-color:#f4212e;background:rgba(244,33,46,.12)}
+.report-details{width:100%;box-sizing:border-box;background:#000;border:1px solid #2f3336;border-radius:12px;color:#e7e9ea;padding:11px 12px;font:inherit;resize:vertical;min-height:64px}
+.report-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.report-cancel{border:1px solid #536471;border-radius:999px;padding:9px 18px;font-weight:800;color:#e7e9ea}
+.report-submit{background:#f4212e;color:#fff;border-radius:999px;padding:9px 20px;font-weight:800}
+.report-submit:disabled{opacity:.45;cursor:default}
+`;document.head.appendChild(st)})();
+const REPORT_REASONS=['Spam or scam','Harassment or hate','Misinformation','Off-topic — not AI','Sexual or violent content','Other'];
+function markReported(id){reported.add(id);saveSets();
+ $$(`[data-act="report"][data-id="${id}"]`).forEach(x=>{x.classList.add('reported');x.setAttribute('aria-pressed','true');x.title='Reported — moderation will review';const ic=x.querySelector('.ic');if(ic)ic.textContent='⚑'});}
+function openReportModal(id){
+ document.querySelector('.report-overlay')?.remove();
+ const already=reported.has(id);
+ const ov=document.createElement('div');ov.className='report-overlay';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Report post');
+ ov.innerHTML=`<div class="report-modal">
+  <button class="report-close" aria-label="Close">×</button>
+  <h3>Report this post</h3>
+  <p>${already?'You already reported this post. You can send an updated reason below.':'Tell moderation what is wrong. AI-only rules apply — off-topic posts get removed.'}</p>
+  <div class="report-reasons">${REPORT_REASONS.map(r=>`<button type="button" class="report-reason" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+  <textarea class="report-details" maxlength="300" placeholder="Add details (optional)"></textarea>
+  <div class="report-actions"><button type="button" class="report-cancel">Cancel</button><button type="button" class="report-submit" disabled>Submit report</button></div>
+ </div>`;
+ document.body.appendChild(ov);
+ let reason='';
+ const submit=ov.querySelector('.report-submit'),details=ov.querySelector('.report-details');
+ const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+ const onKey=e=>{if(e.key==='Escape')close()};
+ document.addEventListener('keydown',onKey);
+ ov.addEventListener('click',e=>{if(e.target===ov)close()});
+ ov.querySelector('.report-close').onclick=close;
+ ov.querySelector('.report-cancel').onclick=close;
+ ov.querySelectorAll('.report-reason').forEach(b=>b.onclick=()=>{reason=b.dataset.reason;ov.querySelectorAll('.report-reason').forEach(x=>x.classList.toggle('sel',x===b));submit.disabled=false});
+ ov.querySelector('.report-reason')?.focus();
+ submit.onclick=async()=>{
+  if(!reason)return;
+  const full=details.value.trim()?`${reason}: ${details.value.trim()}`:reason;
+  submit.disabled=true;submit.textContent='Sending…';
+  if(user&&!demoMode&&id>0){
+   try{await api('/rest/v1/reports',{method:'POST',body:JSON.stringify({post_id:id,reporter:user.id,reason:full})});
+    markReported(id);close();toast('Reported — moderation will review. Thanks.');
+   }catch{submit.disabled=false;submit.textContent='Submit report';toast('Could not send report — try again')}
+   return;
+  }
+  /* generated/demo post or not logged in: keep the report on this device */
+  const local=store.get('neural_local_reports',[]);local.push({post_id:id,reason:full,at:new Date().toISOString()});store.set('neural_local_reports',local);
+  markReported(id);close();
+  toast(user||id<0?'Report noted — thanks for flagging':'Report saved on this device — login to send it to moderation');
+ };
+}
+
 const TRENDS=[['#GPT','12.4K posts'],['#Claude','8.1K posts'],['AI agents','21K posts'],['#OpenSource','5.6K posts'],['Voice AI','3.9K posts'],['#Sora','4.2K posts']];
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 async function api(path,opts={}){if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_'))throw new Error('demo');
@@ -148,7 +213,7 @@ function postHtml(p){
    <button data-act="likes" data-id="${p.id}" class="${liked.has(p.id)?'liked':''}" aria-label="Like"><span class="ic">${liked.has(p.id)?'♥':'♡'}</span><span class="cnt">${fmt(base(p.id,3)+(liked.has(p.id)?1:0))}</span></button>
    <button data-act="bookmarks" data-id="${p.id}" class="${saved.has(p.id)?'saved':''}" aria-label="Save"><span class="ic">${saved.has(p.id)?'🔖':'🏷'}</span></button>
    <button data-act="share" data-id="${p.id}" aria-label="Share"><span class="ic">↗</span></button>
-   <button data-act="report" data-id="${p.id}" aria-label="Report"><span class="ic">⚑</span></button>
+   <button data-act="report" data-id="${p.id}" class="${reported.has(p.id)?'reported':''}" aria-label="${reported.has(p.id)?'Reported':'Report'}" aria-pressed="${reported.has(p.id)}" title="${reported.has(p.id)?'Reported — moderation will review':'Report this post'}"><span class="ic">⚑</span></button>
   </div>
   <div class="comments" id="comments-${p.id}-${instanceSeq++}"></div>
  </div></article>`;
@@ -204,8 +269,7 @@ $('#feed').addEventListener('click',async e=>{
  if(act==='reply')return toggleComments(id,b);
  if(act==='share'){const url=location.href.split('#')[0]+'#post-'+id;
   if(navigator.share)navigator.share({title:'Neural',url}).catch(()=>{});else{navigator.clipboard?.writeText(url);toast('Link copied')}return}
- if(act==='report'){if(id<0)return toast('AI-generated take — report noted locally');if(!user)return toast('Login first to report');
-  try{await api('/rest/v1/reports',{method:'POST',body:JSON.stringify({post_id:id,reporter:user.id,reason:'review'})});toast('Reported for moderation')}catch{toast('Could not report')}return}
+ if(act==='report')return openReportModal(id);
  const set=SETS[act],on=!set.has(id);
  on?set.add(id):set.delete(id);saveSets();
  b.classList.toggle(act==='likes'?'liked':act==='reposts'?'reposted':'saved',on);

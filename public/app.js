@@ -1075,29 +1075,43 @@ $('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==
 syncThemeBtn();
 restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAlerts();load(true);handleProfileHash()});
 
-/* Install prompt + service worker */
+/* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){
   if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{})})}
   const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
-  if(standalone||localStorage.getItem('neural_install_dismissed'))return;
+  const wantInstall=/^(1|true)$/i.test(new URLSearchParams(location.search).get('install')||'');
+  function afterSplash(cb){let fired=false;const go=()=>{if(fired)return;fired=true;cb()};
+    if(window.__neuralSplashDone||!document.getElementById('splash'))return go();
+    window.addEventListener('neural:splash-done',go,{once:true});setTimeout(go,2300)}
+  if(standalone){if(wantInstall)afterSplash(()=>toast('Already installed \u2713'));return}
+  if(!wantInstall&&localStorage.getItem('neural_install_dismissed'))return;
   let deferred=null,shown=false;
   const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!/crios|fxios/i.test(navigator.userAgent);
+  function closeBanner(b,remember){b.classList.remove('in');setTimeout(()=>b.remove(),350);if(remember)localStorage.setItem('neural_install_dismissed','1')}
+  function wireGo(b){let go=b.querySelector('.install-go');
+    if(!go){go=document.createElement('button');go.className='install-go';go.textContent='Install';
+      b.insertBefore(go,b.querySelector('.install-x'));
+      const t=b.querySelector('.install-text span');if(t)t.textContent='One tap \u2014 opens like an app, works offline.'}
+    go.onclick=async()=>{closeBanner(b,true);try{deferred.prompt();await deferred.userChoice}catch(e){}deferred=null}}
   function show(){
-    if(shown||localStorage.getItem('neural_install_dismissed'))return;shown=true;
-    const b=document.createElement('div');b.className='install-banner';b.setAttribute('role','dialog');b.setAttribute('aria-label','Install Neural');
-    b.innerHTML='<img src="/icon-192.png" alt="" width="40" height="40"><div class="install-text"><b>Add Neural to your home screen</b><span>'+(deferred?'One tap — opens like an app, works offline.':'Tap Share, then “Add to Home Screen”.')+'</span></div>'+(deferred?'<button class="install-go">Install</button>':'')+'<button class="install-x" aria-label="Dismiss">✕</button>';
+    if(shown||(!wantInstall&&localStorage.getItem('neural_install_dismissed')))return;shown=true;
+    const b=document.createElement('div');b.className='install-banner'+(wantInstall?' prominent':'');b.setAttribute('role','dialog');b.setAttribute('aria-label','Install Neural');
+    const hint=deferred?'One tap \u2014 opens like an app, works offline.'
+      :isIOS?'Tap Share \u2b06 below, then \u201cAdd to Home Screen\u201d, then Add.'
+      :'Open your browser menu, then \u201cInstall app\u201d / \u201cAdd to Home Screen\u201d.';
+    b.innerHTML='<img src="/icon-192.png" alt="" width="40" height="40"><div class="install-text"><b>Add Neural to your home screen</b><span>'+hint+'</span></div>'+(deferred?'<button class="install-go">Install</button>':'')+'<button class="install-x" aria-label="Dismiss">\u2715</button>';
     document.body.appendChild(b);
     requestAnimationFrame(()=>b.classList.add('in'));
-    const close=remember=>{b.classList.remove('in');setTimeout(()=>b.remove(),350);if(remember)localStorage.setItem('neural_install_dismissed','1')};
-    b.querySelector('.install-x').onclick=()=>close(true);
-    const go=b.querySelector('.install-go');
-    if(go)go.onclick=async()=>{close(true);try{deferred.prompt();await deferred.userChoice}catch(e){}deferred=null};
+    b.querySelector('.install-x').onclick=()=>closeBanner(b,true);
+    if(deferred)wireGo(b);
   }
-  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;setTimeout(show,20000)});
-  if(isIOS)setTimeout(show,20000);
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
+    if(wantInstall)afterSplash(()=>{const b=document.querySelector('.install-banner');if(b)wireGo(b);else show()});
+    else setTimeout(show,20000)});
+  if(wantInstall)afterSplash(()=>{if(deferred||isIOS)show();else setTimeout(()=>{if(!shown)show()},3000)});
+  else if(isIOS)setTimeout(show,20000);
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-like],[data-follow]'))setTimeout(show,1500)},{once:false});
 })();
-
 /* Immersive "What is Neural" story page (logo tap) — scroll-scrubbed */
 (function(){
   const page=$('#storyPage');if(!page)return;

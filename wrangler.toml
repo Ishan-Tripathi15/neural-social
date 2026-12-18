@@ -1,4 +1,5 @@
 name = "neural-social"
-pages_build_output_dir = "public"
 compatibility_date = "2026-12-18"
-# Cron for pipeline is via GitHub Actions (.github/workflows/pipeline.yml) or Workers Cron on paid/advanced setup.
+
+[assets]
+directory = "./public"

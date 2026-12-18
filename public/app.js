@@ -290,10 +290,10 @@ function openReportModal(id){
   <textarea class="report-details" maxlength="300" placeholder="Add details (optional)"></textarea>
   <div class="report-actions"><button type="button" class="report-cancel">Cancel</button><button type="button" class="report-submit" disabled>Submit report</button></div>
  </div>`;
- document.body.appendChild(ov);
+ document.body.appendChild(ov);animatePanelIn(ov.querySelector('.report-modal'));ov.classList.add('overlay-in');
  let reason='';
  const submit=ov.querySelector('.report-submit'),details=ov.querySelector('.report-details');
- const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+ let closed=false;const close=()=>{if(closed)return;closed=true;document.removeEventListener('keydown',onKey);ov.classList.add('overlay-out');ov.querySelector('.report-modal')?.classList.add('panel-exit');setTimeout(()=>ov.remove(),reducedMotion()?0:200)};
  const onKey=e=>{if(e.key==='Escape')close()};
  document.addEventListener('keydown',onKey);
  ov.addEventListener('click',e=>{if(e.target===ov)close()});
@@ -319,6 +319,39 @@ function openReportModal(id){
 }
 
 const TRENDS=[['#GPT','12.4K posts'],['#Claude','8.1K posts'],['AI agents','21K posts'],['#OpenSource','5.6K posts'],['Voice AI','3.9K posts'],['#Sora','4.2K posts']];
+/* smooth panel open/close: enter fade+rise+scale, exit fade+drop.
+   Exiting in-flow panels are lifted to absolute so the incoming view
+   crossfades underneath instead of stacking/jumping. */
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function panelGone(el){return !el||el.hidden||el.classList.contains('panel-exit')}
+function animatePanelIn(el){
+ if(!el)return;
+ clearTimeout(el._exitT);el.classList.remove('panel-exit');
+ el.style.position='';el.style.top='';el.style.left='';el.style.width='';el.style.zIndex='';
+ if(reducedMotion())return;
+ el.classList.remove('panel-enter');void el.offsetWidth;el.classList.add('panel-enter');
+ el.addEventListener('animationend',()=>el.classList.remove('panel-enter'),{once:true});
+}
+function hidePanelAnimated(el){
+ if(!el||el.hidden||el.classList.contains('panel-exit'))return;
+ if(reducedMotion()){el.hidden=true;return}
+ if(getComputedStyle(el).position!=='fixed'){
+  el.style.top=el.offsetTop+'px';el.style.left=el.offsetLeft+'px';
+  el.style.width=el.offsetWidth+'px';el.style.position='absolute';el.style.zIndex='15';
+ }
+ el.classList.remove('panel-enter');el.classList.add('panel-exit');
+ clearTimeout(el._exitT);
+ el._exitT=setTimeout(()=>{
+  el.hidden=true;el.classList.remove('panel-exit');
+  el.style.position='';el.style.top='';el.style.left='';el.style.width='';el.style.zIndex='';
+  if(typeof syncOverlayChrome==='function')syncOverlayChrome();
+ },210);
+}
+function contentFade(el){
+ if(!el||reducedMotion())return;
+ el.classList.remove('content-fade');void el.offsetWidth;el.classList.add('content-fade');
+ el.addEventListener('animationend',()=>el.classList.remove('content-fade'),{once:true});
+}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 async function api(path,opts={}){if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_'))throw new Error('demo');
  const r=await fetch(cfg.SUPABASE_URL+path,{...opts,headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+(token||cfg.SUPABASE_ANON_KEY),'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
@@ -549,9 +582,13 @@ function authOptionsHtml(){
   <small class="auth-note">Google/GitHub need the provider enabled in Supabase Auth settings.</small></div>`;
 }
 function openAuthModal(){const m=$('#authModal');if(!m)return;
+ clearTimeout(m._exitT);m.classList.remove('overlay-out');
  m.querySelector('.auth-modal-body').innerHTML=authOptionsHtml();m.hidden=false;
+ m.classList.add('overlay-in');animatePanelIn(m.querySelector('.auth-modal-card'));
  m.querySelector('input[name=email]')?.focus();}
-function closeAuthModal(){const m=$('#authModal');if(m)m.hidden=true}
+function closeAuthModal(){const m=$('#authModal');if(!m||m.hidden)return;
+ m.classList.add('overlay-out');m.querySelector('.auth-modal-card')?.classList.add('panel-exit');
+ clearTimeout(m._exitT);m._exitT=setTimeout(()=>{m.hidden=true;m.classList.remove('overlay-in','overlay-out')},reducedMotion()?0:200)}
 document.addEventListener('click',async e=>{
  const oauth=e.target.closest('[data-oauth]');
  if(oauth){if(!cfg.SUPABASE_URL)return toast('Auth not configured');
@@ -738,7 +775,9 @@ $('#composer').onsubmit=async e=>{e.preventDefault();const c=postText.value.trim
  checkComposer();};
 $('#composeBtn').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>postText.focus(),300)};
 /* nav / tabs / topics */
-function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t||(t==='saved'&&b.dataset.tab==='foryou')));load(true)}
+function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t||(t==='saved'&&b.dataset.tab==='foryou')));
+ const idx=t==='following'?1:t==='debate'?2:0;$('.tabs')?.style.setProperty('--tab-i',idx);
+ contentFade($('#feed'));load(true)}
 $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='debate'){$('#poll').scrollIntoView({behavior:'smooth'});return}setTab(b.dataset.tab)});
 function navTo(n){
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===n));
@@ -976,7 +1015,10 @@ function wireVerification(){
 let dashTab='overview',dashFollowers=null,dashAlerts=[];
 const ALL_INTERESTS=['GPT','Claude','Gemini','Agents','Voice AI','Video AI','Robots','Open Source','Chips','Policy','AI Trends'];
 function showDashboard(on,tabName){
- const d=$('#dashboard');d.hidden=!on;if(on){$('#alertsPanel').hidden=true;const mp=$('#messagesPanel');if(mp)mp.hidden=true;const sp=$('#settingsPanel');if(sp)sp.hidden=true}
+ const d=$('#dashboard');
+ if(on){hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));
+  const wasGone=panelGone(d);d.hidden=false;if(wasGone)animatePanelIn(d)}
+ else hidePanelAnimated(d);
  ['#composerBox','#poll','#topics','#feed','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
  if(on){dashTab=tabName||dashTab;renderDashboard(dashTab);window.scrollTo({top:0,behavior:'smooth'});refreshDashData()}
  syncOverlayChrome();
@@ -1061,7 +1103,7 @@ function renderDashboard(tabName='overview'){
    <div class="dash-counts"><span><b>${following.size}</b> Following</span><span><b>${fmt(followers)}</b> Followers</span><span><b>${mine.length}</b> Posts</span><span><b>${ints.length}</b> Interests</span></div></div>
   <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['highlights','Highlights'],['analytics','Analytics'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
   ${body}`;
- $$('#dashboard [data-dashtab]').forEach(b=>b.onclick=()=>renderDashboard(b.dataset.dashtab));
+ $$('#dashboard [data-dashtab]').forEach(b=>b.onclick=()=>{renderDashboard(b.dataset.dashtab);contentFade($('#dashboard'))});
  $$('#dashboard [data-interest]').forEach(b=>b.onclick=()=>{
    const cur=new Set(getInterests());cur.has(b.dataset.interest)?cur.delete(b.dataset.interest):cur.add(b.dataset.interest);
    store.set('neural_interests_'+userKey(),[...cur]);logActivity('Updated interests: '+([...cur].join(', ')||'none'));
@@ -1132,18 +1174,21 @@ function renderAlerts(){
 /* overlay chrome: panels (Messages/Settings/Alerts) own the screen —
    no new-post pill, no live-alert toasts over them (badge still counts);
    DM thread also hides bottom nav + chatbot FAB via body classes. */
-function panelIsOpen(){return ['#messagesPanel','#settingsPanel','#alertsPanel'].some(sel=>{const el=$(sel);return el&&!el.hidden})}
+function panelIsOpen(){return ['#messagesPanel','#settingsPanel','#alertsPanel'].some(sel=>!panelGone($(sel)))}
 function syncOverlayChrome(){
  const mp=$('#messagesPanel');
- if(!mp||mp.hidden)document.body.classList.remove('dm-thread-open');
+ if(panelGone(mp))document.body.classList.remove('dm-thread-open');
  const open=panelIsOpen();
- document.body.classList.toggle('panel-open',open);
+ const exiting=['#messagesPanel','#settingsPanel','#alertsPanel'].some(sel=>{const el=$(sel);return el&&el.classList.contains('panel-exit')});
+ document.body.classList.toggle('panel-open',open||exiting);
  if(open){const box=$('#alertToasts');if(box)box.innerHTML=''}
  updateNewPill();
 }
 function showAlerts(on){
- const p=$('#alertsPanel');p.hidden=!on;
- if(on){$('#dashboard').hidden=true;const mp=$('#messagesPanel');if(mp)mp.hidden=true;const sp=$('#settingsPanel');if(sp)sp.hidden=true}
+ const p=$('#alertsPanel');
+ if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));
+  const wasGone=panelGone(p);p.hidden=false;if(wasGone)animatePanelIn(p)}
+ else hidePanelAnimated(p);
  ['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
  if(on){renderAlerts();window.scrollTo({top:0,behavior:'smooth'})}
  syncOverlayChrome();
@@ -1187,13 +1232,13 @@ function openAlert(id){
   el?.classList.add('live-new');el?.scrollIntoView({behavior:'smooth',block:'center'});}
 }
 function updateNewPill(){const p=$('#newPostsPill');if(!p)return;
- const feedView=!panelIsOpen()&&$('#dashboard').hidden;
+ const feedView=!panelIsOpen()&&panelGone($('#dashboard'));
  p.hidden=!pendingLive.length||!feedView;
  p.textContent=`↑ ${pendingLive.length} new post${pendingLive.length===1?'':'s'}`}
 function pushLivePost(post){
  if(!post)return;postCache.set(post.id,post);shownContent.add(normContent(post.content));alertSeen.add(normContent(post.content));
  if(!pool.some(x=>x.id===post.id))pool.unshift(post);
- const feedVisible=$('#alertsPanel').hidden&&$('#dashboard').hidden&&$('#messagesPanel').hidden&&$('#settingsPanel').hidden;
+ const feedVisible=panelGone($('#alertsPanel'))&&panelGone($('#dashboard'))&&panelGone($('#messagesPanel'))&&panelGone($('#settingsPanel'));
  const matchesView=(tab==='foryou'||(tab==='following'&&following.has(post.author_label)))&&!query&&(topic==='All'||post.topic===topic);
  if(feedVisible&&matchesView&&scrollY<700&&!document.querySelector(`.post[data-id="${post.id}"]`)){
   $('#feed').insertAdjacentHTML('afterbegin',postHtml(post));
@@ -1341,17 +1386,19 @@ function dmTime(at){if(!at)return'';const d=new Date(at),now=new Date();
   :d.toLocaleDateString([],{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
 function showMessages(on){
  const p=$('#messagesPanel');if(!p)return;
- p.hidden=!on;
- if(on){$('#dashboard').hidden=true;$('#alertsPanel').hidden=true;const sp=$('#settingsPanel');if(sp)sp.hidden=true;renderMessages();fetchDmRemote();window.scrollTo({top:0,behavior:'smooth'})}
+ if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#settingsPanel'));
+  const wasGone=panelGone(p);p.hidden=false;renderMessages();fetchDmRemote();window.scrollTo({top:0,behavior:'smooth'});
+  if(wasGone)animatePanelIn(p)}
+ else hidePanelAnimated(p);
  const feedEls=['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'];
  if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
- else if($('#dashboard').hidden&&$('#alertsPanel').hidden)
+ else if(panelGone($('#dashboard'))&&panelGone($('#alertsPanel')))
   feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
  syncOverlayChrome();
 }
 function renderMessages(){
  const p=$('#messagesPanel');if(!p)return;
- document.body.classList.toggle('dm-thread-open',!p.hidden&&!!dmThread&&!!user);
+ document.body.classList.toggle('dm-thread-open',!panelGone(p)&&!!dmThread&&!!user);
  syncOverlayChrome();
  if(p.hidden)return;
  if(!user){p.innerHTML=`<div class="dm-wrap"><div class="dm-head"><h2>✉ Messages</h2></div>
@@ -1471,7 +1518,7 @@ async function sendDm(content){
    const inThread=dmThread&&dmThread.handle===t.handle&&!$('#messagesPanel').hidden;
    l2[t.handle].push({id:'l'+(Date.now()+1),from:'them',content:dmAiReply(t.handle,content),at:new Date().toISOString(),read:inThread});
    saveDmLocal(l2);updateDmBadge();
-   if(!$('#messagesPanel').hidden)renderMessages();
+   if(!panelGone($('#messagesPanel')))renderMessages();
    else toast(`✉ ${t.handle} replied`);},1200);
   return;}
  if(!t.authorId)return toast('Could not find that member yet — try from their post');
@@ -1495,7 +1542,7 @@ async function fetchDmRemote(){
  updateDmBadge();
  const sig=dmRemote.map(m=>m.id+':'+(m.read_at?1:0)).join(',')+'|'+dmUnreadCount();
  const changed=sig!==dmSig;dmSig=sig;
- if(changed&&!$('#messagesPanel').hidden){
+ if(changed&&!panelGone($('#messagesPanel'))){
   const input=$('#dmInput'),draft=input?input.value:'',focused=document.activeElement===input;
   if(dmThread&&!dmTyping)await markDmRead();
   renderMessages();
@@ -2007,13 +2054,13 @@ document.addEventListener('keydown',e=>{
 /* ---------- settings ---------- */
 function showSettings(on){
  const p=$('#settingsPanel');if(!p)return;
- p.hidden=!on;
- if(on){$('#dashboard').hidden=true;$('#alertsPanel').hidden=true;
-  const mp=$('#messagesPanel');if(mp)mp.hidden=true;renderSettings();
-  window.scrollTo({top:0,behavior:'smooth'})}
+ if(on){hidePanelAnimated($('#dashboard'));hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#messagesPanel'));
+  const wasGone=panelGone(p);p.hidden=false;renderSettings();
+  window.scrollTo({top:0,behavior:'smooth'});if(wasGone)animatePanelIn(p)}
+ else hidePanelAnimated(p);
  const feedEls=['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'];
  if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
- else if($('#dashboard').hidden&&$('#alertsPanel').hidden&&$('#messagesPanel').hidden)
+ else if(panelGone($('#dashboard'))&&panelGone($('#alertsPanel'))&&panelGone($('#messagesPanel')))
   feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
  syncOverlayChrome();
 }
@@ -2070,7 +2117,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261219v','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261219w','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',

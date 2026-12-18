@@ -1069,3 +1069,60 @@ restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAl
   if(isIOS)setTimeout(show,20000);
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-like],[data-follow]'))setTimeout(show,1500)},{once:false});
 })();
+
+/* Immersive "What is Neural" story page (logo tap) */
+(function(){
+  const page=$('#storyPage');if(!page)return;
+  const scroller=$('#storyScroll'),secs=[...page.querySelectorAll('[data-story-sec]')],
+        dotsNav=page.querySelector('.story-dots'),blobs=[...page.querySelectorAll('.sb')],
+        reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let open=false,fromHistory=false;
+  const dots=secs.map((s,i)=>{const b=document.createElement('button');b.type='button';
+    b.setAttribute('aria-label','Story section '+(i+1));
+    b.onclick=()=>s.scrollIntoView({behavior:reduced?'auto':'smooth'});dotsNav.appendChild(b);return b});
+  function countUp(el){
+    const target=+el.dataset.count;if(reduced){el.textContent=target;return}
+    const t0=performance.now(),dur=1300;
+    (function step(t){const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=Math.round(target*e);if(k<1&&open)requestAnimationFrame(step)})(t0);
+  }
+  const io=new IntersectionObserver(es=>{es.forEach(en=>{
+    if(!en.isIntersecting)return;
+    en.target.classList.add('in');
+    const i=secs.indexOf(en.target);page.dataset.sec=i;
+    dots.forEach((d,j)=>d.classList.toggle('on',j===i));
+    en.target.querySelectorAll('[data-count]').forEach(c=>{if(!c.dataset.done){c.dataset.done=1;countUp(c)}});
+  })},{root:scroller,threshold:.45});
+  secs.forEach(s=>io.observe(s));
+  let ticking=false;
+  scroller.addEventListener('scroll',()=>{if(reduced||ticking)return;ticking=true;
+    requestAnimationFrame(()=>{ticking=false;const y=scroller.scrollTop;
+      blobs.forEach((b,i)=>{b.style.transform=`translate3d(0,${y*(.05+i*.045)}px,0)`})})},{passive:true});
+  function openStory(){
+    if(open)return;open=true;page.hidden=false;page.dataset.sec=0;
+    document.body.style.overflow='hidden';
+    localStorage.setItem('neural_story_seen','1');
+    $$('[data-open-story]').forEach(l=>l.classList.remove('story-hint'));
+    requestAnimationFrame(()=>page.classList.add('open'));
+    try{history.pushState({neuralStory:1},'','#neural')}catch(e){}
+    page.querySelector('.story-close').focus({preventScroll:true});
+  }
+  function closeStory(skipHistory){
+    if(!open)return;open=false;page.classList.remove('open');
+    document.body.style.overflow='';
+    setTimeout(()=>{if(!open)page.hidden=true},reduced?0:360);
+    if(!skipHistory&&history.state&&history.state.neuralStory){fromHistory=true;history.back()}
+  }
+  document.addEventListener('click',e=>{
+    if(e.target.closest('[data-open-story]')){e.preventDefault();openStory();return}
+    if(e.target.closest('[data-close-story]')){closeStory();return}
+    if(e.target.closest('[data-story-explore]')){closeStory();window.scrollTo({top:0,behavior:'smooth'});return}
+    if(e.target.closest('[data-story-join]')){closeStory();
+      setTimeout(()=>{if(user){window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>postText.focus(),350)}
+        else openAuthModal()},380);return}
+  });
+  document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')closeStory()});
+  window.addEventListener('popstate',()=>{if(open)closeStory(true)});
+  if(!localStorage.getItem('neural_story_seen'))
+    $$('[data-open-story]').forEach(l=>l.classList.add('story-hint'));
+})();

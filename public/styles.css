@@ -234,7 +234,7 @@ footer{color:var(--faint);font-size:13px;padding:20px 16px 100px;text-align:cent
 .activity div:last-child{border-bottom:0}
 .activity small{color:var(--faint);display:block;margin-top:3px}
 .empty{color:var(--muted);padding:30px 18px;text-align:center;line-height:1.6}
-.verified{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--grad);color:#fff;font-size:11px;font-weight:900;vertical-align:-3px;box-shadow:var(--glow)}
+.verified{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1d9bf0;color:#fff;font-size:11px;font-weight:900;vertical-align:-3px;box-shadow:var(--glow)}
 .verified-chip{color:#c4b5fd;border:1px solid rgba(139,92,246,.5);background:rgba(139,92,246,.13);border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px}
 html[data-theme="light"] .verified-chip{color:#6d28d9}
 /* verified-badge application + admin approval */

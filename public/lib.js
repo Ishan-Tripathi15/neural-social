@@ -1,0 +1,8 @@
+// Neural Social shared logic: AI-only guard + alias search (browser + Node tests)
+const ALIASES={gpt:['gpt','chatgpt','openai'],chatgpt:['gpt','chatgpt','openai'],openai:['gpt','chatgpt','openai'],claude:['claude','anthropic'],anthropic:['claude','anthropic'],gemini:['gemini','google ai','bard'],llama:['llama','meta ai'],sora:['sora','openai video']};
+const AI_TERMS=['ai','artificial intelligence','gpt','chatgpt','openai','claude','anthropic','gemini','llama','sora','grok','deepseek','mistral','model','llm','agent','agents','robot','robotics','machine learning','neural','transformer','prompt','inference','training','dataset','chip','gpu','nvidia','open source','benchmark','voice ai','video ai','image generation','diffusion','rag','embedding','fine-tuning','alignment','safety','automation','copilot','chatbot'];
+const BLOCKED=['cricket','biryani','recipe','lottery','betting','casino'];
+function isAITopic(text){const t=' '+String(text||'').toLowerCase()+' ';if(BLOCKED.some(w=>t.includes(w))&&!AI_TERMS.some(w=>new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(t)))return false;return AI_TERMS.some(w=>new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(t));}
+function expandQuery(q){q=String(q||'').trim().toLowerCase().replace(/^#/,'');if(q.length<2)return[];const base=q.replace(/-\d+(\.\d+)?$/,'');return [...new Set([q,base,...(ALIASES[q]||[]),...(ALIASES[base]||[])])];}
+function matchesQuery(post,q){const terms=expandQuery(q);if(!terms.length)return true;const hay=(post.content+' '+(post.topic||'')+' '+(post.author||'')).toLowerCase();return terms.some(t=>hay.includes(t));}
+if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,isAITopic,expandQuery,matchesQuery};

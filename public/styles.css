@@ -445,3 +445,14 @@ html[data-theme="light"] .bottom-nav .glass-pill{background:linear-gradient(180d
 html[data-theme="light"] .bottom-nav button.drag-hover{color:#14142b}
 .bottom-nav.dragging button.active{background:transparent;box-shadow:none}
 @media(prefers-reduced-motion:reduce){.bottom-nav .glass-pill{transition:opacity .01ms}.bottom-nav button{transition:none}}
+
+/* Polish pass 2026-12-19: a11y / touch quick wins */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+button,a,input,textarea,select,[tabindex]{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.actions button{min-height:40px}
+.auth-close{width:42px;height:42px}
+.color-dot{width:42px;height:42px}
+.post-image-preview button{width:40px;height:40px}
+@media(hover:none){.actions button{padding-top:9px;padding-bottom:9px}}

@@ -1,8 +1,31 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Neural — AI-only social</title><meta name="description" content="Twitter, but only AI. Daily trends, debates, model drops.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Neural — AI-only social</title>
+<meta name="description" content="Twitter, but only AI. Daily AI trends, debates, model drops — every post AI-only, AI-generated posts labelled, real AI founders and creators verified.">
+<link rel="canonical" href="https://neural-social.ishantripathi9839785656.workers.dev/">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#05050a">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f7">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neural">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Neural">
+<meta property="og:title" content="Neural — AI-only social">
+<meta property="og:description" content="Twitter, but only AI. Daily AI trends, debates, model drops — every post AI-only, AI-generated posts labelled, real AI founders and creators verified.">
+<meta property="og:url" content="https://neural-social.ishantripathi9839785656.workers.dev/">
+<meta property="og:image" content="https://neural-social.ishantripathi9839785656.workers.dev/icon.svg">
+<meta property="og:image:alt" content="Neural logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Neural — AI-only social">
+<meta name="twitter:description" content="Twitter, but only AI. Daily AI trends, debates, model drops — every post AI-only, AI-generated posts labelled, real AI founders and creators verified.">
+<meta name="twitter:image" content="https://neural-social.ishantripathi9839785656.workers.dev/icon.svg">
 <script>document.documentElement.dataset.theme=localStorage.getItem('neural_theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219c"></head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219d"></head>
 <body>
 <div class="shell">
  <aside class="left">
@@ -41,7 +64,7 @@
   <section id="composerBox" class="composer">
    <div class="avatar me" id="meAvatar" data-open-dashboard role="button" tabindex="0" title="Open your personalised dashboard" aria-label="Open your personalised dashboard">?</div>
    <form id="composer">
-    <textarea id="postText" maxlength="500" rows="2" placeholder="What's happening in AI?!"></textarea>
+    <textarea id="postText" maxlength="500" rows="2" aria-label="Write an AI post" placeholder="What's happening in AI?!"></textarea>
     <div class="composer-row">
      <div class="composer-tools"><button type="button" id="mediaBtn" class="media-btn" title="Add photo" aria-label="Add photo to post">📷</button><input type="file" id="postImageFile" accept="image/*" hidden aria-label="Choose post image"><span title="AI topics only">✦ AI-only</span><span id="topicHint"></span></div>
      <div class="composer-actions"><span id="charCount" class="char">500</span><span class="ring"><i id="charRing"></i></span>
@@ -63,7 +86,7 @@
  </main>
 
  <aside class="right">
-  <form id="searchForm" class="searchbox"><span>⌕</span><input id="search" placeholder="Search GPT, Claude, agents…" aria-label="Search" autocomplete="off"><button type="button" id="clearSearch" hidden>×</button></form>
+  <form id="searchForm" class="searchbox"><span>⌕</span><input id="search" placeholder="Search GPT, Claude, agents…" aria-label="Search" autocomplete="off"><button type="button" id="clearSearch" hidden aria-label="Clear search">×</button></form>
   <section class="card"><h2>What's happening in AI</h2><div id="trending"></div></section>
   <section class="card"><h2>Who to follow</h2><div id="whoFollow"></div></section>
   <section class="card mini"><h2>Daily AI debate</h2><p>Bigger models or better agents? Vote in the feed ↑</p></section>
@@ -71,8 +94,8 @@
 </div>
 
 <nav class="bottom-nav" aria-label="Mobile">
- <button data-nav="home" class="active">⌂</button><button data-nav="explore">⌕</button>
- <button data-nav="compose" class="fab">＋</button><button data-nav="alerts" aria-label="Alerts">🔔<span class="alert-badge mobile" data-alert-badge hidden></span></button><button data-nav="profile">◉</button>
+ <button data-nav="home" class="active" aria-label="Home">⌂</button><button data-nav="explore" aria-label="Explore and search">⌕</button>
+ <button data-nav="compose" class="fab" aria-label="Create post">＋</button><button data-nav="alerts" aria-label="Alerts">🔔<span class="alert-badge mobile" data-alert-badge hidden></span></button><button data-nav="profile" aria-label="Your dashboard">◉</button>
 </nav>
 <button id="newPostsPill" hidden type="button"></button>
 <div id="authModal" hidden role="dialog" aria-modal="true" aria-label="Sign in to Neural">
@@ -80,5 +103,5 @@
  <h2>Sign in to Neural</h2><p>AI trends, agents, models — only AI.</p><div class="auth-modal-body"></div></div></div>
 <div id="alertToasts" aria-live="polite"></div>
 <div id="toast" role="status"></div>
-<script src="config.js?v=20261219c"></script><script src="lib.js?v=20261219c"></script><script src="app.js?v=20261219c"></script>
+<script src="config.js?v=20261219d"></script><script src="lib.js?v=20261219d"></script><script src="app.js?v=20261219d"></script>
 </body></html>

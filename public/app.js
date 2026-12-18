@@ -215,7 +215,7 @@ const colorFor=h=>COLORS[[...String(h)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLOR
 const avatar=(handle,cls='',img='')=>{
  const mine=user&&handle===myHandle();
  const src=img||(mine?myProfile.avatar_url:'');
- if(src)return `<div class="avatar ${cls} has-photo"><img src="${esc(src)}" alt="${esc(handle)} profile photo" loading="lazy"></div>`;
+ if(src)return `<div class="avatar ${cls} has-photo"><img src="${esc(src)}" alt="${esc(handle)} profile photo" loading="lazy" decoding="async"></div>`;
  const bg=mine&&myProfile.color?myProfile.color:colorFor(handle);
  return `<div class="avatar ${cls}" style="background:${esc(bg)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`};
 const NAMES={'@ModelWatch':'Model Watch','@OpenWeights':'Open Weights','@AgentDaily':'Agent Daily','@SafetySignal':'Safety Signal','@PromptForge':'Prompt Forge','@EvalLab':'Eval Lab','@ShipItAI':'Ship It AI','@CodeCompanion':'Code Companion','@GeminiLab':'Gemini Lab','@VoiceLab':'Voice Lab','@VideoForge':'Video Forge','@CreatorStack':'Creator Stack','@RoboDaily':'Robo Daily','@ChipWatch':'Chip Watch','@Ishan':'Ishan'};
@@ -228,7 +228,7 @@ function postHtml(p){postCache.set(p.id,p);
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
   <p>${esc(p.content)}</p>
-  ${p.image_url?`<img class="post-image" src="${esc(p.image_url)}" alt="Post image" loading="lazy">`:''}
+  ${p.image_url?`<img class="post-image" src="${esc(p.image_url)}" alt="Post image" loading="lazy" decoding="async">`:''}
   ${p.source_url?`<a class="source" href="${esc(p.source_url)}" target="_blank" rel="noopener">↗ Source</a>`:''}
   <div class="actions">
    <button data-act="reply" data-id="${p.id}" aria-label="Reply"><span class="ic">💬</span><span class="cnt" data-cnt="reply">${fmt(base(p.id,1))}</span></button>
@@ -511,7 +511,7 @@ $('#postImageFile').onchange=async e=>{const file=e.target.files[0];if(!file)ret
  if(file.size>8*1024*1024)return toast('Image too large (max 8 MB)');
  try{const{blob,dataUrl}=await resizeContain(file);pendingPostImage={blob,dataUrl,name:file.name};
   const pv=$('#postImagePreview');pv.hidden=false;
-  pv.innerHTML=`<img src="${dataUrl}" alt="Post image preview"><button type="button" id="removePostImage" aria-label="Remove image">✕</button>`;
+  pv.innerHTML=`<img src="${dataUrl}" alt="Post image preview" decoding="async"><button type="button" id="removePostImage" aria-label="Remove image">✕</button>`;
   $('#removePostImage').onclick=clearPostImage;toast('Photo added 📷')}catch{toast('Could not read that image')}};
 async function uploadPostImage(){if(!pendingPostImage)return '';
  if(user&&cfg.SUPABASE_URL){try{const path=`${user.id}/posts/${Date.now()}.jpg`;
@@ -826,7 +826,7 @@ function renderDashboard(tabName='overview'){
    <button type="button" class="cam-btn cam-cover" data-upload-photo="cover" title="Upload cover photo" aria-label="Upload cover photo">📷<span>Cover</span></button>
    <input type="file" id="coverFile" accept="image/*" hidden aria-label="Choose cover photo">
   </div>
-  <div class="dash-head"><div class="dash-avatar-wrap"><div class="dash-avatar" id="dashAvatar" style="background:${esc(prof.color||colorFor(h))}">${prof.avatar_url?`<img src="${esc(prof.avatar_url)}" alt="Profile photo">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
+  <div class="dash-head"><div class="dash-avatar-wrap"><div class="dash-avatar" id="dashAvatar" style="background:${esc(prof.color||colorFor(h))}">${prof.avatar_url?`<img src="${esc(prof.avatar_url)}" alt="Profile photo" loading="lazy" decoding="async">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
    <button type="button" class="cam-btn cam-avatar" data-upload-photo="avatar" title="Upload profile photo" aria-label="Upload profile photo">📷</button>
    <input type="file" id="avatarFile" accept="image/*" hidden aria-label="Choose profile photo"></div>
    <div class="dash-actions"><button type="button" class="photo-btn" data-share-profile>↗ Share profile</button>
@@ -848,7 +848,7 @@ function renderDashboard(tabName='overview'){
  const previewAndSave=(file,kind)=>{if(!file)return;
   if(file.type&&file.type.startsWith('image/')){const url=URL.createObjectURL(file);
    if(kind==='cover'){const el=$('#dashCover');if(el)el.style.backgroundImage=`url('${url}')`}
-   else{const el=$('#dashAvatar');if(el)el.innerHTML=`<img src="${url}" alt="Profile photo preview">`}
+   else{const el=$('#dashAvatar');if(el)el.innerHTML=`<img src="${url}" alt="Profile photo preview" decoding="async">`}
    toast('Preview shown — saving…')}
   uploadProfilePhoto(file,kind)};
  if(pfPhoto)pfPhoto.onchange=()=>previewAndSave(pfPhoto.files[0],'avatar');

@@ -40,6 +40,7 @@ let myProfile={};
 const emailName=()=>user?((user.email||'').split('@')[0]||user.user_metadata?.user_name||user.user_metadata?.name||'member'):'guest';
 const myHandle=()=> '@'+(myProfile.handle||emailName());
 const isVerified=()=>!!(myProfile.verified||myProfile.role==='admin');
+const postLimit=()=>isVerified()?2000:500; /* verified/admin longer posts */
 const verifiedBadge=()=>isVerified()?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':'';
 let verifiedHandles=new Set();
 async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profiles?select=handle,verified,role&or=(verified.eq.true,role.eq.admin)');
@@ -48,6 +49,75 @@ async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profile
 }catch{}}
 function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
 function snapshotPost(id){const post=postCache.get(id);if(!post)return;const k='neural_snapshots_'+userKey();const m=store.get(k,{});m[id]=post;store.set(k,m)}
+/* bookmark folders (per user, local): All + folders, counts, picker */
+let activeBookmarkFolder='All';
+const bookmarkFoldersKey=()=>'neural_bookmark_folders_'+userKey();
+const bookmarkMapKey=()=>'neural_bookmark_folder_map_'+userKey();
+const getBookmarkFolders=()=>{const f=store.get(bookmarkFoldersKey(),null);
+ return Array.isArray(f)&&f.length?f:['Read later','Ideas','Research']};
+const getBookmarkMap=()=>store.get(bookmarkMapKey(),{});
+const bookmarkFolderOf=id=>getBookmarkMap()[id]||null;
+const inActiveBookmarkFolder=id=>activeBookmarkFolder==='All'||bookmarkFolderOf(id)===activeBookmarkFolder;
+function bookmarkFoldersHtml(){
+ const map=getBookmarkMap(),folders=getBookmarkFolders();
+ const count=f=>f==='All'?saved.size:[...saved].filter(id=>map[id]===f).length;
+ return ['All',...folders].map(f=>`<button type="button" data-bookmark-folder="${esc(f)}" class="${activeBookmarkFolder===f?'on':''}" aria-pressed="${activeBookmarkFolder===f}">📁 ${esc(f)} <span class="folder-count">${count(f)}</span></button>`).join('')
+  +'<button type="button" data-bookmark-new class="folder-new">＋ New folder</button>';
+}
+function wireBookmarkFolders(root,onChange){
+ if(!root)return;
+ root.querySelectorAll('[data-bookmark-folder]').forEach(b=>b.onclick=()=>{
+  activeBookmarkFolder=b.dataset.bookmarkFolder;onChange()});
+ const nb=root.querySelector('[data-bookmark-new]');
+ if(nb)nb.onclick=()=>{
+  const name=(prompt('New bookmark folder name')||'').trim().slice(0,24);
+  if(!name)return;
+  const folders=getBookmarkFolders();
+  if(name==='All'||folders.some(f=>f.toLowerCase()===name.toLowerCase()))
+   return toast('That folder already exists 📁');
+  folders.push(name);store.set(bookmarkFoldersKey(),folders);
+  activeBookmarkFolder=name;toast('Folder created 📁 '+name);onChange()};
+ syncCapsule(root);
+}
+function renderBookmarkBar(){
+ const bar=$('#bookmarkBar');if(!bar)return;
+ bar.hidden=tab!=='saved';
+ if(bar.hidden)return;
+ bar.innerHTML=bookmarkFoldersHtml();
+ wireBookmarkFolders(bar,()=>load(true));
+}
+function openFolderPicker(id){
+ document.querySelector('.folder-picker-backdrop')?.remove();
+ const cur=bookmarkFolderOf(id),folders=getBookmarkFolders();
+ const bd=document.createElement('div');bd.className='folder-picker-backdrop';
+ bd.innerHTML=`<div class="folder-picker" role="dialog" aria-label="Choose bookmark folder">
+  <h3>📁 Save to folder</h3>
+  ${folders.map(f=>`<button type="button" data-pick-folder="${esc(f)}" class="${cur===f?'on':''}">${cur===f?'✓ ':''}${esc(f)}</button>`).join('')}
+  <button type="button" data-pick-folder="" class="${!cur?'on':''}">${!cur?'✓ ':''}No folder</button>
+  <form class="folder-picker-new"><input maxlength="24" placeholder="New folder…" aria-label="New folder name"><button>Create</button></form>
+  <button type="button" class="folder-picker-cancel">Cancel</button></div>`;
+ document.body.appendChild(bd);
+ requestAnimationFrame(()=>bd.classList.add('in'));
+ const close=()=>{bd.classList.remove('in');setTimeout(()=>bd.remove(),reducedMotion()?0:220)};
+ const assign=folder=>{
+  const map=getBookmarkMap();
+  if(folder)map[id]=folder;else delete map[id];
+  store.set(bookmarkMapKey(),map);close();
+  toast(folder?'Saved to 📁 '+folder:'Removed from folder');
+  renderBookmarkBar();
+  if(tab==='saved')load(true);
+  if(!$('#dashboard').hidden&&dashTab==='saved')renderDashboard('saved');
+  else if(!$('#dashboard').hidden)renderDashboard(dashTab)};
+ bd.addEventListener('click',e=>{if(e.target===bd)close()});
+ bd.querySelector('.folder-picker-cancel').onclick=close;
+ bd.querySelectorAll('[data-pick-folder]').forEach(b=>b.onclick=()=>assign(b.dataset.pickFolder||null));
+ bd.querySelector('.folder-picker-new').onsubmit=e=>{e.preventDefault();
+  const name=bd.querySelector('input').value.trim().slice(0,24);if(!name)return;
+  const fs=getBookmarkFolders();
+  if(name!=='All'&&!fs.some(f=>f.toLowerCase()===name.toLowerCase())){
+   fs.push(name);store.set(bookmarkFoldersKey(),fs)}
+  assign(fs.find(f=>f.toLowerCase()===name.toLowerCase())||name)};
+}
 /* premium phase 1: edit post, pin post, highlights */
 const pinnedKey=()=>'neural_pinned_'+userKey();
 const getPinnedId=()=>{const v=store.get(pinnedKey(),null);if(v==='none')return null;if(v!=null)return v;return myProfile.pinned_post_id??null};
@@ -319,7 +389,7 @@ function openReportModal(id){
 }
 
 const TRENDS=[['#GPT','12.4K posts'],['#Claude','8.1K posts'],['AI agents','21K posts'],['#OpenSource','5.6K posts'],['Voice AI','3.9K posts'],['#Sora','4.2K posts']];
-/* ===== iOS push navigation + sliding capsule pills (v20261219y) =====
+/* ===== iOS push navigation + sliding capsule pills (v20261219z) =====
    Panels are fixed sheets appended to <body> (outside .center, whose
    backdrop-filter would otherwise become their containing block).
    Open: content renders first (callers), then the sheet slides in from
@@ -331,7 +401,16 @@ const PUSH_PANELS=['#dashboard','#alertsPanel','#messagesPanel','#settingsPanel'
 let pushZ=75,pushChromeRaf=0;
 function panelGone(el){return !el||el.hidden||el.classList.contains('panel-exit')}
 function initPushPanels(){PUSH_PANELS.forEach(sel=>{const el=$(sel);if(!el)return;
- el.classList.add('push-panel');document.body.appendChild(el)})}
+ el.classList.add('push-panel');document.body.appendChild(el)});
+ if(!$('#pushDim')){const d=document.createElement('div');d.id='pushDim';
+  d.setAttribute('aria-hidden','true');document.body.appendChild(d)}}
+let pushAnimT=0;
+function pushAnimating(){ /* will-change + no backdrop blur only while moving */
+ document.body.classList.add('push-animating');
+ clearTimeout(pushAnimT);
+ pushAnimT=setTimeout(()=>document.body.classList.remove('push-animating'),
+  reducedMotion()?0:400);
+}
 initPushPanels();
 function syncPushChrome(){
  if(pushChromeRaf)return;
@@ -357,7 +436,7 @@ function animatePanelIn(el){
  el.scrollTop=0;
  pushZ=75+((pushZ-74)%8);el.style.zIndex=pushZ;
  if(reducedMotion()){el.classList.add('in');syncPushChrome();return}
- el.classList.remove('in');
+ el.classList.remove('in');pushAnimating();
  void el.offsetWidth; /* paint off-canvas first so the slide is always seen */
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   el.classList.add('in');syncPushChrome()}));
@@ -366,7 +445,7 @@ function animatePanelIn(el){
 function hidePanelAnimated(el){
  if(!el||el.hidden||el.classList.contains('panel-exit'))return;
  if(!el.classList.contains('push-panel')){el.hidden=true;return}
- el.classList.add('panel-exit');el.classList.remove('in');
+ el.classList.add('panel-exit');el.classList.remove('in');pushAnimating();
  syncPushChrome(); /* feed parallax returns while the sheet slides out */
  clearTimeout(el._exitT);
  if(reducedMotion()){el.hidden=true;el.classList.remove('panel-exit');
@@ -375,7 +454,7 @@ function hidePanelAnimated(el){
   el.hidden=true;el.classList.remove('panel-exit');
   syncPushChrome();
   if(typeof syncOverlayChrome==='function')syncOverlayChrome();
- },440);
+ },400);
 }
 function contentFade(el){
  if(!el||reducedMotion())return;
@@ -394,16 +473,18 @@ function capsulePill(group){
 function capsuleFrom(group){
  const pill=group?.querySelector(':scope > .capsule-pill');
  if(!pill||!pill._placed)return null;
- const m=/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(pill.style.transform||'');
- return m?{x:+m[1],y:+m[2],w:pill.offsetWidth,h:pill.offsetHeight}:null;
+ const m=/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,[^)]*\)\s*scaleX\(([-\d.]+)\)/.exec(pill.style.transform||'');
+ return m?{x:+m[1],y:+m[2],w:100*+m[3],h:pill.offsetHeight}:null;
 }
 function syncCapsule(group,opts={}){
  if(!group)return;
  const pill=capsulePill(group);
  const btn=group.querySelector(':scope > button.active,:scope > button.on,:scope > button.sel');
  if(!btn){pill.style.opacity='0';return}
- const place=(x,y,w,h)=>{pill.style.width=w+'px';pill.style.height=h+'px';
-  pill.style.transform=`translate(${x}px,${y}px)`};
+ const place=(x,y,w,h)=>{ /* fixed 100px base + scaleX: transform-only, no layout */
+  if(!pill._baseW){pill.style.width='100px';pill._baseW=100}
+  pill.style.height=h+'px';
+  pill.style.transform=`translate3d(${x}px,${y}px,0) scaleX(${w/100})`};
  pill.style.opacity='1';
  if(opts.from&&!reducedMotion()){
   pill.classList.add('no-anim');
@@ -431,6 +512,7 @@ function syncCapsules(){
  $$('#dashboard [data-dash-close]').forEach(b=>b.onclick=()=>navTo('home'));
  syncCapsule($('.set-seg'),{noScroll:true});
  syncCapsule($('.comm-topic-chips'));
+ $$('.bookmark-folders').forEach(g=>syncCapsule(g));
 }
 /* edge swipe-back: drag from the left edge, release past 90px to pop */
 PUSH_PANELS.forEach(sel=>{const el=$(sel);if(!el)return;
@@ -441,9 +523,9 @@ PUSH_PANELS.forEach(sel=>{const el=$(sel);if(!el)return;
   sx=e.clientX;dx=0});
  el.addEventListener('pointermove',e=>{
   if(sx===null)return;dx=Math.max(0,e.clientX-sx);
-  if(dx>4){el.style.transition='none';el.style.transform=`translateX(${dx}px)`}});
+  if(dx>4){document.body.classList.add('push-animating');el.style.transition='none';el.style.transform=`translate3d(${dx}px,0,0)`}});
  const end=()=>{if(sx===null)return;const go=dx>90;sx=null;dx=0;
-  el.style.transition='';el.style.transform='';
+  el.style.transition='';el.style.transform='';pushAnimating();
   if(go)navTo('home')};
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 });
@@ -485,6 +567,8 @@ function postHtml(p){postCache.set(p.id,p);
    <button data-act="reposts" data-id="${p.id}" class="${reposted.has(p.id)?'reposted':''}" aria-label="Repost"><span class="ic">🔁</span><span class="cnt">${fmt(base(p.id,2)+(reposted.has(p.id)?1:0))}</span></button>
    <button data-act="likes" data-id="${p.id}" class="${liked.has(p.id)?'liked':''}" aria-label="Like"><span class="ic">${liked.has(p.id)?'♥':'♡'}</span><span class="cnt">${fmt(base(p.id,3)+(liked.has(p.id)?1:0))}</span></button>
    <button data-act="bookmarks" data-id="${p.id}" class="${saved.has(p.id)?'saved':''}" aria-label="Save"><span class="ic">${saved.has(p.id)?'🔖':'🏷'}</span></button>
+   ${saved.has(p.id)?`<button data-act="folder" data-id="${p.id}" class="folder-act" aria-label="Choose bookmark folder" title="Folder: ${esc(bookmarkFolderOf(p.id)||'none')} — tap to change"><span class="ic">📁</span>${bookmarkFolderOf(p.id)?esc(bookmarkFolderOf(p.id)):''}</button>`:''}
+   <button data-act="askai" data-id="${p.id}" class="ask-ai-act" aria-label="Ask AI to explain this post" title="Ask AI — explain this post simply"><span class="ic">✦</span>Ask AI</button>
    <button data-act="share" data-id="${p.id}" aria-label="Share"><span class="ic">↗</span></button>
    ${isMe?`<button data-act="edit" data-id="${p.id}" class="own-act" aria-label="Edit post" title="Edit post"><span class="ic">✎</span>Edit</button>
    <button data-act="pin" data-id="${p.id}" class="own-act${pinned?' pinned-on':''}" aria-label="${pinned?'Unpin post':'Pin post'}" aria-pressed="${pinned}" title="${pinned?'Unpin from your profile':'Pin to your profile'}"><span class="ic">📌</span>${pinned?'Unpin':'Pin'}</button>`:''}
@@ -496,6 +580,7 @@ function postHtml(p){postCache.set(p.id,p);
 const skeleton=()=>Array(4).fill('<div class="skeleton"><div class="sk sk-av"></div><div class="sk-lines"><div class="sk sk-line" style="width:38%"></div><div class="sk sk-line" style="width:92%"></div><div class="sk sk-line" style="width:64%"></div></div></div>').join('');
 function setEnd(html){const e=$('#feedEnd');if(html){e.innerHTML=html;e.hidden=false}else e.hidden=true;$('#more').hidden=(exhausted&&!loopEnabled())||!!html}
 async function load(reset=false){
+ renderBookmarkBar();
  if(loading)return;
  if(exhausted&&!reset){
    if(loopEnabled()&&appendLoop()){updateSearchStatus();maybeFill()}
@@ -511,7 +596,7 @@ async function load(reset=false){
   rows=rows.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query));
   if(tab==='foryou'){const ints=getInterests();if(ints.length)rows.sort((a,b)=>(ints.includes(b.topic)?1:0)-(ints.includes(a.topic)?1:0)||String(b.created_at).localeCompare(String(a.created_at)))}
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
-  if(tab==='saved')rows=rows.filter(p=>saved.has(p.id));
+  if(tab==='saved')rows=rows.filter(p=>saved.has(p.id)&&inActiveBookmarkFolder(p.id));
   if(tab!=='saved')rows=rows.filter(p=>!getMutedSet().has(p.author_label));
   if(reset)$('#feed').innerHTML='';
   if(rows.length){cursor=rows[rows.length-1].id;
@@ -520,12 +605,12 @@ async function load(reset=false){
   if(rows.length<20){
     exhausted=true;
     if(loopEnabled()){setEnd('');appendLoop()}
-    else setEnd(tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':pool.length?'<b>You\'re all caught up</b>New AI takes drop daily at 9:45 AM IST.':'<b>No results</b>Try GPT, Claude, agents — or post the first take.');
+    else setEnd(tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':pool.length?'<b>You\'re all caught up</b>New AI takes drop daily at 9:45 AM IST.':(tab==='saved'?'<b>Nothing in this folder</b>Save a post, then tap 📁 to file it here.':'<b>No results</b>Try GPT, Claude, agents — or post the first take.'));
   }
  }catch(e){
   demoMode=true;let rows=demo.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query)&&(topic==='All'||p.topic===topic));
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
-  if(tab==='saved')rows=rows.filter(p=>saved.has(p.id));
+  if(tab==='saved')rows=rows.filter(p=>saved.has(p.id)&&inActiveBookmarkFolder(p.id));
   if(tab!=='saved')rows=rows.filter(p=>!getMutedSet().has(p.author_label));
   pool=rows;rows.forEach(p=>shownContent.add(normContent(p.content)));exhausted=true;
   $('#feed').innerHTML=rows.map(postHtml).join('');
@@ -551,8 +636,14 @@ async function feedClick(e){
  if(act==='edit')return startEditPost(id,b);
  if(act==='pin')return togglePinPost(id);
  if(act==='mute')return toggleMuteAuthor(b.dataset.handle);
+ if(act==='folder')return openFolderPicker(id);
+ if(act==='askai')return askAiAboutPost(id);
  const set=SETS[act],on=!set.has(id);
- on?set.add(id):set.delete(id);saveSets();if(on)snapshotPost(id);logActivity((on?LABELS[act]:'Removed '+act)+' a post');
+ on?set.add(id):set.delete(id);saveSets();if(on)snapshotPost(id);
+ if(act==='bookmarks'&&!on){const m=getBookmarkMap();delete m[id];store.set(bookmarkMapKey(),m)}
+ if(act==='bookmarks'){renderBookmarkBar();
+  if(tab==='saved')setTimeout(()=>load(true),60);
+  else if(!$('#dashboard').hidden&&dashTab==='saved')setTimeout(()=>renderDashboard('saved'),60)}logActivity((on?LABELS[act]:'Removed '+act)+' a post');
  b.classList.toggle(act==='likes'?'liked':act==='reposts'?'reposted':'saved',on);
  if(act==='likes')b.querySelector('.ic').textContent=on?'♥':'♡';
  if(act==='bookmarks')b.querySelector('.ic').textContent=on?'🔖':'🏷';
@@ -570,7 +661,7 @@ function startEditPost(id,btn){
  const textEl=article.querySelector('.post-main > p');if(!textEl)return;
  textEl.hidden=true;
  const box=document.createElement('div');box.className='edit-box';
- box.innerHTML=`<textarea maxlength="500" rows="4" aria-label="Edit post">${esc(post.content)}</textarea>
+ box.innerHTML=`<textarea maxlength="${postLimit()}" rows="4" aria-label="Edit post">${esc(post.content)}</textarea>
   <div class="edit-hint" role="status"></div>
   <div class="edit-row"><span class="edit-count"></span>
   <button type="button" class="edit-cancel">Cancel</button>
@@ -579,10 +670,10 @@ function startEditPost(id,btn){
  const ta=box.querySelector('textarea'),hint=box.querySelector('.edit-hint'),
   save=box.querySelector('.edit-save'),count=box.querySelector('.edit-count');
  const check=()=>{const v=ta.value.trim(),g=guardCheck(v);
-  count.textContent=(500-ta.value.length)+' left';
+  count.textContent=(postLimit()-ta.value.length)+' left'+(isVerified()?' · Verified · 2000':'');
   hint.textContent=!v?'Post cannot be empty.':!g.allowed?(g.reason+' '+g.hint):'';
   hint.classList.toggle('bad',!!hint.textContent);
-  save.disabled=!v||!g.allowed||v===post.content};
+  save.disabled=!v||ta.value.length>postLimit()||!g.allowed||v===post.content};
  ta.addEventListener('input',check);check();ta.focus();
  ta.setSelectionRange(ta.value.length,ta.value.length);
  box.querySelector('.edit-cancel').onclick=()=>{box.remove();textEl.hidden=false};
@@ -717,7 +808,7 @@ document.addEventListener('submit',async e=>{
  if(at){token=at;localStorage.setItem('neural_token',at);
   history.replaceState(null,'',location.pathname+location.search);}
 })();
-function renderAuth(){
+function renderAuth(){try{syncComposerLimit()}catch{}
  const h=user?myHandle():null;
  const dashAttrs='data-open-dashboard role="button" tabindex="0" title="Open your personalised dashboard" aria-label="Open your personalised dashboard"';
  $('#meAvatar').outerHTML=user?avatar(h,'me').replace('<div ','<div id="meAvatar" '+dashAttrs+' ')
@@ -785,17 +876,28 @@ window.addEventListener('hashchange',handleProfileHash);
 async function restoreSession(){if(!token)return;try{user=await api('/auth/v1/user');if(!user?.id)throw 0;await ensureProfile()}catch{token=null;user=null;localStorage.removeItem('neural_token')}}
 /* composer */
 const postText=$('#postText');
+function syncComposerLimit(){
+ const limit=postLimit();
+ postText.maxLength=limit;
+ const hint=$('#limitHint');
+ if(hint)hint.textContent=isVerified()?'✓ Verified · 2000 chars':limit+' chars';
+ const n=postText.value.length,left=limit-n;
+ $('#charCount').textContent=left;
+ $('#charCount').classList.toggle('warn',left<20);
+ $('#charRing').style.height=Math.min(100,n/limit*100)+'%';
+}
 function checkComposer(){
  const v=postText.value.trim(),enhanceBtn=$('#enhanceBtn');
  if(!v){$('#postSubmit').disabled=true;$('#topicHint').textContent='';$('#topicHint').className='';$('#msg').textContent='';postText.classList.remove('blocked');postText.removeAttribute('aria-invalid');
   if(enhanceBtn){enhanceBtn.disabled=true;enhanceBtn.classList.remove('pulse');enhanceBtn.textContent='✦ Enhance'}return null}
  const g=guardCheck(v);
- $('#postSubmit').disabled=!g.allowed;
+ const over=postText.value.length>postLimit();
+ $('#postSubmit').disabled=!g.allowed||over;
  postText.classList.toggle('blocked',!g.allowed);
  postText.setAttribute('aria-invalid',String(!g.allowed));
  $('#topicHint').textContent=g.allowed?'✓ AI topic':'⚠ not AI-only';
  $('#topicHint').className=g.allowed?'ok':'warn';
- $('#msg').textContent=g.allowed?'':g.reason+' '+g.hint;
+ $('#msg').textContent=over?`Over the ${postLimit()}-character limit${isVerified()?'':' — verified members get 2000'}.`:g.allowed?'':g.reason+' '+g.hint;
  if(enhanceBtn){enhanceBtn.disabled=false;
   enhanceBtn.classList.toggle('pulse',!g.allowed);
   enhanceBtn.textContent=g.allowed?'✦ Enhance':'✦ Fix with Enhance';}
@@ -824,9 +926,7 @@ $('#enhanceBtn').onclick=()=>{
  pv.scrollIntoView({behavior:'smooth',block:'nearest'});
 };
 postText.addEventListener('input',()=>{
- const n=postText.value.length,left=500-n;
- $('#charCount').textContent=left;$('#charCount').classList.toggle('warn',left<20);
- $('#charRing').style.height=(n/500*100)+'%';
+ syncComposerLimit();
  if(pendingEnhanced&&postText.value!==pendingEnhanced)hideEnhancePreview();
  checkComposer();
 });
@@ -1151,7 +1251,7 @@ function renderDashboard(tabName='overview'){
  const pin=pinnedPost(mine);
  if(dashTab==='overview'){
   body=`${pin?`<div class="dash-sec pinned-sec"><h3>📌 Pinned post</h3>${postHtml(pin)}</div>`:''}<div class="stat-grid">${stats.map(([n,l])=>`<div class="stat"><b>${fmt(n)}</b><span>${l}</span></div>`).join('')}</div>
-  <div class="dash-sec"><h3>Your interests</h3><p>Pick topics — your For You feed ranks these first and generates more of them.</p>
+  <div class="dash-sec" id="dashInterests"><h3>Your interests</h3><p>Pick topics — your For You feed ranks these first and generates more of them.</p>
    <div class="chips">${ALL_INTERESTS.map(t=>`<button class="chip ${ints.includes(t)?'on':''}" data-interest="${esc(t)}">${esc(t)}</button>`).join('')}</div>
    <p id="intsLine">${ints.length?'Personalised for: <b>'+ints.map(esc).join(', ')+'</b>':'No interests yet — feed is general AI trends.'}</p></div>
   <div class="dash-sec"><h3>Edit profile</h3><p>${user?'Saved to this device and your Supabase profile.':'Login to save your profile across devices.'}</p>
@@ -1183,8 +1283,10 @@ function renderDashboard(tabName='overview'){
    :'<div class="empty">Pin a post or get likes to build Highlights.</div>';
  }else{
   const list=dashTab==='posts'?(pin?[pin,...mine.filter(x=>x.id!==pin.id)]:mine)
-   :dashTab==='liked'?likedPosts:savedPosts;
-  body=list.length?list.map(postHtml).join(''):`<div class="empty">No ${dashTab} posts yet.</div>`;
+   :dashTab==='liked'?likedPosts:savedPosts.filter(p=>inActiveBookmarkFolder(p.id));
+  body=(dashTab==='saved'?`<div class="bookmark-folders dash-folders" aria-label="Bookmark folders">${bookmarkFoldersHtml()}</div>`:'')
+   +(list.length?list.map(postHtml).join('')
+   :`<div class="empty">${dashTab==='saved'?'Nothing in this folder yet — save a post, then tap 📁 to file it here.':'No '+dashTab+' posts yet.'}</div>`);
  }
  $('#dashboard').innerHTML=`
   <div class="dash-cover" id="dashCover" ${prof.cover_url?`style="background-image:url('${esc(prof.cover_url)}')"`:''}>
@@ -1239,6 +1341,9 @@ function renderDashboard(tabName='overview'){
     bio:$('#pfBio').value.trim(),color:chosenColor};
    await saveProfileRemote();logActivity('Updated profile');renderAuth();renderDashboard('overview')};
  wireVerification();
+ wireBookmarkFolders($('#dashboard .dash-folders'),()=>renderDashboard('saved'));
+ if(dashScrollTarget&&Date.now()<dashScrollUntil&&dashTab==='overview')
+  requestAnimationFrame(()=>applyDashScroll(false));
 }
 $('#dashboard').addEventListener('click',feedClick);
 
@@ -2116,8 +2221,21 @@ function closeDrawer(){
  document.body.classList.remove('drawer-lock');
  setTimeout(()=>{d.hidden=true;bd.hidden=true;d.style.transform=''},matchMedia('(prefers-reduced-motion: reduce)').matches?0:320);
 }
-function scrollDashTo(sel){setTimeout(()=>{const el=document.querySelector(sel);
- if(el)el.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'})},460)}
+let dashScrollTarget=null,dashScrollUntil=0;
+function applyDashScroll(highlight){
+ const sheet=$('#dashboard');if(!sheet||sheet.hidden||!dashScrollTarget)return;
+ const el=sheet.querySelector(dashScrollTarget);if(!el)return;
+ const top=el.getBoundingClientRect().top-sheet.getBoundingClientRect().top+sheet.scrollTop-14;
+ sheet.scrollTo({top:Math.max(0,top),behavior:reducedMotion()?'auto':'smooth'});
+ if(highlight){el.classList.remove('dash-highlight');void el.offsetWidth;
+  el.classList.add('dash-highlight');
+  setTimeout(()=>el.classList.remove('dash-highlight'),1400)}
+}
+function scrollDashTo(sel){
+ dashScrollTarget=sel.replace(/^#dashboard\s+/,'');
+ dashScrollUntil=Date.now()+4500; /* survive refreshDashData re-render */
+ setTimeout(()=>applyDashScroll(true),500); /* after 420ms push-in */
+}
 function drawerAction(action){
  closeDrawer();
  if(action==='dashboard')navTo('profile');
@@ -2128,7 +2246,7 @@ function drawerAction(action){
  else if(action==='communities')navTo('communities');
  else if(action==='verified'){showDashboard(true,'overview');scrollDashTo('.verify-sec')}
  else if(action==='bookmarks')navTo('saved');
- else if(action==='interests'){showDashboard(true,'overview');scrollDashTo('#dashboard .chips')}
+ else if(action==='interests'){showDashboard(true,'overview');scrollDashTo('#dashInterests')}
  else if(action==='aichat')openAiChat();
  else if(action==='settings')navTo('settings');
  else if(action==='help')location.href='/grievance.html';
@@ -2215,7 +2333,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261219y','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261219z','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',
@@ -2303,12 +2421,12 @@ function renderAiChat(){
  $('#aiChatForm').onsubmit=e=>{e.preventDefault();
   const v=$('#aiChatInput').value.trim();if(v)sendAiChat(v)};
 }
-function sendAiChat(text){
+function sendAiChat(text,presetReply){
  const msgs=getAiChat();msgs.push({from:'me',text,at:Date.now()});
  store.set(aiChatKey(),msgs.slice(-60));
  aiTyping=true;renderAiChat();
  setTimeout(()=>{
-  const r=neuralAIReply(text);
+  const r=presetReply?{reply:presetReply}:neuralAIReply(text);
   const cur=getAiChat();cur.push({from:'bot',text:r.reply,at:Date.now()});
   store.set(aiChatKey(),cur.slice(-60));
   aiTyping=false;if(aiChatOpen)renderAiChat();
@@ -2326,6 +2444,12 @@ function closeAiChat(){
  setTimeout(()=>{p.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:300);
 }
 $('#aiChatFab')?.addEventListener('click',()=>aiChatOpen?closeAiChat():openAiChat());
+function askAiAboutPost(id){
+ const post=postCache.get(id);if(!post)return;
+ const r=explainPost(post);
+ openAiChat();
+ setTimeout(()=>sendAiChat(r.prompt,r.reply),reducedMotion()?60:380);
+}
 
 /* ===== Premium Phase 4: Communities (original Neural rooms) ===== */
 const COMMUNITIES_SEED=[
@@ -2503,8 +2627,9 @@ function renderCommunityDetail(c){
    ${joined?'':'<span class="comm-member-hint">Join to add yourself</span>'}</div>
   <form class="comm-composer" id="commComposer">
    <div class="comm-composer-tag">Posting to ${esc(c.icon)} ${esc(c.name)} · ${esc(c.topic)}</div>
-   <textarea id="commPostText" maxlength="500" rows="2" placeholder="Share with ${esc(c.name)}… (AI topics only)" aria-label="Post to ${esc(c.name)}"></textarea>
+   <textarea id="commPostText" maxlength="${postLimit()}" rows="2" placeholder="Share with ${esc(c.name)}… (AI topics only)" aria-label="Post to ${esc(c.name)}"></textarea>
    <div class="comm-composer-row"><span id="commMsg" role="status"></span>
+    <span class="comm-char" id="commCharCount">${postLimit()} left${isVerified()?' · Verified · 2000':''}</span>
     <button type="submit" id="commPostSubmit" disabled>Post to room</button></div>
   </form>
   <div class="comm-feed" id="commFeed"><div class="empty">Loading room posts…</div></div></div>`;
@@ -2512,13 +2637,16 @@ function renderCommunityDetail(c){
  p.querySelector('[data-comm-join]').onclick=()=>toggleCommunityJoin(c.slug);
  const ta=$('#commPostText'),submit=$('#commPostSubmit'),msg=$('#commMsg');
  ta.addEventListener('input',()=>{
+  const cc=$('#commCharCount');
+  if(cc)cc.textContent=(postLimit()-ta.value.length)+' left'+(isVerified()?' · Verified · 2000':'');
   const v=ta.value.trim();if(!v){submit.disabled=true;msg.textContent='';return}
-  const g=guardCheck(v);submit.disabled=!g.allowed;
+  const g=guardCheck(v);submit.disabled=!g.allowed||ta.value.length>postLimit();
   msg.textContent=g.allowed?'✓ AI topic — ready for the room':'⚠ '+g.reason+' '+g.hint;});
  $('#commComposer').onsubmit=async e=>{e.preventDefault();
   const content=ta.value.trim();if(!content)return;
   if(!user){toast('Login to post in '+c.name);openAuthModal();return}
   if(!getCommunityJoins().has(c.slug)){toast('Join '+c.name+' first, then post');return}
+  if(content.length>postLimit()){msg.textContent='⚠ Over the '+postLimit()+'-character limit.';return}
   const g=guardCheck(content);if(!g.allowed){msg.textContent='⚠ '+g.reason+' '+g.hint;return}
   submit.disabled=true;
   const payload={author_id:user.id,author_label:myHandle(),content,topic:c.topic,community_slug:c.slug};
@@ -2553,5 +2681,6 @@ $('#communitiesPanel')?.addEventListener('click',feedClick);
 
 /* apply saved settings on load */
 applyThemePref(getSettings().theme);
+syncComposerLimit();
 syncDrawerAvatar();
 syncCapsules();

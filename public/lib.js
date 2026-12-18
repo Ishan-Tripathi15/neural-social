@@ -390,4 +390,26 @@ function neuralAIReply(rawText){
   return done(hi?'AI matlab machines ko data se seekhkar kaam karna sikhana — likhna, bolna, dekhna, banana. Neural par sab kuch isi par hai. Kisi khaas topic par poochho: agents, GPT, voice, robots, chips ya policy.':'AI is teaching machines to learn from data and do useful work — writing, speaking, seeing, creating. Everything on Neural is about exactly that. Ask me about a specific topic: agents, GPT, voice, robots, chips or policy.','ai');
  return done(hi?'Ye mere area se bahar hai — main AI aur Neural ki help ke liye hoon ✦ Agents, GPT vs Claude, verified badge, ya post karne par poochh kar dekho.':'That\'s outside my lane — I help with AI topics and using Neural ✦ Try asking about agents, GPT vs Claude, getting verified, or how to post.','fallback');
 }
-if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS};
+/* Ask AI on a post: explain simply, grounded only in the post text +
+   topic (no invented facts beyond what the author wrote). Pure. */
+function explainPost(post){
+ const p=post||{};
+ const content=String(p.content||'').trim();
+ const topic=String(p.topic||'AI').trim()||'AI';
+ const author=String(p.author_label||p.author||'the author').trim();
+ const hi=isHinglish(content);
+ const excerpt=content.length>280?content.slice(0,277).trimEnd()+'…':content;
+ const prompt=(hi?'Is post ko simple bhasha mein samjhao: ':'Explain this post simply: ')+'“'+excerpt+'”';
+ if(!content)return{reply:hi?'Is post mein samjhane ke liye text nahi hai ✦':'This post has no text to explain ✦',topic:'explain',prompt};
+ const lower=' '+content.toLowerCase()+' ';
+ let topicNote='';
+ for(const t of NEURAL_AI_TOPICS){
+  if(t.keys.some(k=>new RegExp('\\b'+escRe(k)+'\\b').test(lower))){
+   topicNote=(hi?t.hi:t.en).split(/(?<=[.!?])\s/)[0];break}}
+ const question=/\?\s*$/.test(content)||content.includes('?');
+ const reply=hi
+  ?`Simple mein: ye post ${topic} par hai. ${author} keh raha hai: “${excerpt}”\n\nMatlab, main baat yahi hai jo upar likhi hai${topicNote?' — aur background ye hai: '+topicNote:''}${question?'\n\nAakhir mein author tumse raay maang raha hai, isliye reply mein apna take do.':'\n\nAgar isse agree/disagree ho, reply mein wajah ke saath apna take do.'}`
+  :`Simply put: this post is about ${topic}. ${author} is saying: “${excerpt}”\n\nIn other words, the main point is exactly that${topicNote?' — with this background: '+topicNote:''}${question?'\n\nIt ends by asking for your take, so a good reply shares your view and why.':'\n\nIf you agree or disagree, reply with your take and your reason.'}`;
+ return{reply,topic:'explain',prompt};
+}
+if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};

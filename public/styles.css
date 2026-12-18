@@ -643,3 +643,59 @@ html[data-theme="light"] .story-bgword{-webkit-text-stroke:1.5px rgba(124,58,237
 
 /* story perf: isolate section layout/style; marquee paint-contained */
 .story-marquee{contain:content}
+
+/* ---------- mobile PWA layout fix: safe areas + text scaling (v20261219q) ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:16px}
+.composer-hint{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;font-weight:700;color:var(--cyan);text-align:left}
+@media(max-width:640px){
+ body{font-size:15px}
+ /* status bar / notch: black-translucent + viewport-fit=cover draws under it */
+ .topbar{padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+ .mobile-logo{width:34px;height:34px;font-size:19px;border-radius:11px}
+ .tabs button{padding:8px 3px;font-size:13.5px}
+ #refreshBtn,#themeBtn{padding:8px;font-size:16px}
+ .sign-in-btn{padding:8px 14px;font-size:14px}
+ /* composer: compact card, one tools row, no wrap */
+ .composer{margin:10px;padding:14px;gap:10px;border-radius:20px}
+ .avatar{width:40px;height:40px;font-size:15px}
+ #postText{font-size:16px;line-height:1.4;padding:5px 0}
+ #postText::placeholder{font-size:16px}
+ .composer-row{flex-wrap:nowrap;gap:8px;padding-top:10px}
+ .composer-tools{flex-wrap:nowrap;gap:6px;min-width:0}
+ .media-btn{font-size:17px;padding:6px}
+ .enhance-btn{font-size:12.5px;padding:6px 10px}
+ .composer-actions{gap:7px;flex:none}
+ .char{font-size:12px}.ring{width:21px;height:21px}
+ #postSubmit{padding:8px 20px;font-size:14.5px}
+ /* debate poll */
+ .poll{margin:0 10px 12px;padding:16px;border-radius:20px}
+ .poll h3{font-size:20px}
+ .poll small{font-size:13px}
+ .poll-opt{font-size:15px;padding:12px;margin-top:9px;border-radius:14px}
+ /* topic chips */
+ #topics{padding:2px 10px 12px;gap:7px}
+ #topics button{font-size:13px;padding:7px 14px}
+ /* feed + posts */
+ #feed{padding:0 10px 4px}
+ .post{padding:15px;border-radius:20px;gap:10px;margin-bottom:11px}
+ .post p{font-size:15px;line-height:1.45}
+ .post-head{font-size:14.5px}
+ .follow-btn{min-width:0;padding:6px 14px;font-size:12.5px}
+ .actions button{font-size:12.5px;padding:7px 8px}
+ .search-status{margin:0 10px 12px}
+ .loop-divider{margin:4px 10px 14px}
+ /* bottom nav hugs home indicator; page bottom clears nav + indicator */
+ .bottom-nav{bottom:calc(10px + env(safe-area-inset-bottom));left:12px;right:12px;padding:7px}
+ .bottom-nav button{font-size:20px;padding:7px 13px}
+ .bottom-nav .fab{width:46px;height:46px}
+ footer{padding:20px 16px calc(104px + env(safe-area-inset-bottom))}
+ #toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+ #alertToasts{bottom:calc(96px + env(safe-area-inset-bottom))}
+ /* dashboard / alerts column padding */
+ #alertsPanel{padding:10px}
+ .dash-sec{margin:0 10px 12px;padding:16px;border-radius:20px}
+ .stat-grid{padding:0 10px 12px}
+ .dash-cover{margin:10px 10px 0}
+ .dash-head{margin:-46px 10px 12px}
+ .dash-tabs{margin:0 10px 12px}
+}

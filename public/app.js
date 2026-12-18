@@ -15,7 +15,7 @@ function appendLoop(){
  const authors=tab==='following'?[...following]:null;
  if(authors&&!authors.length)return false;
  loopCount++;
- const batch=makeGeneratedBatch({count:10,topic:t,authors,seen:shownContent,seqStart:genSeq,seedStart:genSeedIdx});
+ const batch=makeGeneratedBatch({count:10,topic:t,authors,seen:shownContent,seqStart:genSeq,seedStart:genSeedIdx,interests:tab==='foryou'?getInterests():[]});
  genSeq=batch.seq;genSeedIdx=batch.seedIdx;
  if(!batch.posts.length)return false;
  const label=authors?`✦ New from ${authors.map(esc).join(', ')} — generated, labelled AI`:`✦ New AI takes${t?' · '+esc(t):''} — generated for you, labelled AI`;
@@ -28,6 +28,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
 let liked=new Set(store.get('neural_liked',[])),reposted=new Set(store.get('neural_reposted',[])),saved=new Set(store.get('neural_saved',[])),following=new Set(store.get('neural_following',[])),reported=new Set(store.get('neural_reported',[]));
 const saveSets=()=>{store.set('neural_liked',[...liked]);store.set('neural_reposted',[...reposted]);store.set('neural_saved',[...saved]);store.set('neural_following',[...following]);store.set('neural_reported',[...reported])};
+const postCache=new Map();
+const userKey=()=>user?(user.email||user.id):'guest';
+const getInterests=()=>store.get('neural_interests_'+userKey(),[]);
+const getProfileLocal=()=>store.get('neural_profile_'+userKey(),{});
+let myProfile={};
+const myHandle=()=> '@'+(myProfile.handle||(user?user.email.split('@')[0]:'guest'));
+function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
+function snapshotPost(id){const post=postCache.get(id);if(!post)return;const k='neural_snapshots_'+userKey();const m=store.get(k,{});m[id]=post;store.set(k,m)}
 const demo=[
  {id:1,author_label:'@ModelWatch',content:'GPT and ChatGPT updates keep pushing agents from demo to daily work. Source-linked takes only on Neural.',topic:'GPT',is_ai_generated:true,created_at:new Date(Date.now()-36e5).toISOString()},
  {id:2,author_label:'@OpenWeights',content:'Claude vs open-weight Llama: closed polish or open freedom — which wins builders in 2027?',topic:'Claude',is_ai_generated:true,created_at:new Date(Date.now()-72e5).toISOString()},
@@ -68,7 +76,7 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 const normContent=c=>String(c).toLowerCase().replace(/\s+/g,' ').trim();
 /* Pure batch generator (unit-testable): unseen seed posts first, then
    unique combinatorial takes. seen = Set of normContent already shown. */
-function makeGeneratedBatch({count=10,topic=null,authors=null,seen=new Set(),seqStart=0,seedStart=0}={}){
+function makeGeneratedBatch({count=10,topic=null,authors=null,seen=new Set(),seqStart=0,seedStart=0,interests=[]}={}){
  const out=[];let seq=seqStart,seedIdx=seedStart;
  const authorSet=authors&&authors.length?new Set(authors):null;
  const authorList=authorSet?[...authorSet]:null;
@@ -76,8 +84,9 @@ function makeGeneratedBatch({count=10,topic=null,authors=null,seen=new Set(),seq
  const push=(author,content,t)=>{seen.add(normContent(content));out.push({id:-(1000000+seq++),author_label:author,content,topic:t,is_ai_generated:true,generated:true,created_at:new Date(Date.now()-(seq%90)*37000).toISOString()})};
  while(out.length<count){
    let progressed=false;
+   const seedOrder=SEED_POSTS.map((x,i)=>i).sort((a,b)=>((interests.includes(SEED_POSTS[b][1])?1:0)-(interests.includes(SEED_POSTS[a][1])?1:0)));
    for(let i=0;i<SEED_POSTS.length&&out.length<count;i++){
-     const [author,t,content]=SEED_POSTS[(seedIdx+i)%SEED_POSTS.length];
+     const [author,t,content]=SEED_POSTS[seedOrder[(seedIdx+i)%SEED_POSTS.length]];
      if(authorSet&&!authorSet.has(author))continue;
      if(topic&&t!==topic)continue;
      if(seen.has(normContent(content)))continue;
@@ -96,7 +105,7 @@ function makeGeneratedBatch({count=10,topic=null,authors=null,seen=new Set(),seq
        let t=topic;
        if(!t){
          if(author)t=(AUTHOR_TOPICS[author]&&AUTHOR_TOPICS[author].length)?pick(AUTHOR_TOPICS[author]):'AI Trends';
-         else t=topics[Math.floor(mulberry32(seq*7919+13)()*topics.length)];
+         else if(interests.length&&mulberry32(seq*31+5)()<0.72)t=interests[Math.floor(mulberry32(seq*7919+13)()*interests.length)];else t=topics[Math.floor(mulberry32(seq*7919+13)()*topics.length)];
        }
        const bank=GEN_BANKS[t]||GEN_BANKS['AI Trends'];
        const content=pick(GEN_TEMPLATES)({s:pick(bank.s),m:pick(bank.m),a:pick(bank.a),q:pick(bank.q)});
@@ -173,13 +182,13 @@ function openReportModal(id){
   submit.disabled=true;submit.textContent='Sending…';
   if(user&&!demoMode&&id>0){
    try{await api('/rest/v1/reports',{method:'POST',body:JSON.stringify({post_id:id,reporter:user.id,reason:full})});
-    markReported(id);close();toast('Reported — moderation will review. Thanks.');
+    markReported(id);logActivity('Reported a post: '+reason);close();toast('Reported — moderation will review. Thanks.');
    }catch{submit.disabled=false;submit.textContent='Submit report';toast('Could not send report — try again')}
    return;
   }
   /* generated/demo post or not logged in: keep the report on this device */
   const local=store.get('neural_local_reports',[]);local.push({post_id:id,reason:full,at:new Date().toISOString()});store.set('neural_local_reports',local);
-  markReported(id);close();
+  markReported(id);logActivity('Reported a post: '+reason);close();
   toast(user||id<0?'Report noted — thanks for flagging':'Report saved on this device — login to send it to moderation');
  };
 }
@@ -198,11 +207,11 @@ const colorFor=h=>COLORS[[...String(h)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLOR
 const avatar=(handle,cls='')=>`<div class="avatar ${cls}" style="background:${colorFor(handle)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`;
 const NAMES={'@ModelWatch':'Model Watch','@OpenWeights':'Open Weights','@AgentDaily':'Agent Daily','@SafetySignal':'Safety Signal','@PromptForge':'Prompt Forge','@EvalLab':'Eval Lab','@ShipItAI':'Ship It AI','@CodeCompanion':'Code Companion','@GeminiLab':'Gemini Lab','@VoiceLab':'Voice Lab','@VideoForge':'Video Forge','@CreatorStack':'Creator Stack','@RoboDaily':'Robo Daily','@ChipWatch':'Chip Watch','@Ishan':'Ishan'};
 const nameFor=h=>NAMES[h]||PERSONAS.find(p=>p[0]===h)?.[1]||String(h).replace('@','');
-function postHtml(p){
- const h=p.author_label||'@member',isMe=user&&p.author_id===user.id;
+function postHtml(p){postCache.set(p.id,p);
+ const h=p.author_label||'@member',isMe=user&&(p.author_id===user.id||h===myHandle());
  return `<article class="post" data-id="${p.id}">${avatar(h)}
  <div class="post-main">
-  <div class="post-head"><b>${esc(nameFor(h))}</b><span class="badge">✦</span><span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>
+  <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b><span class="badge">✦</span><span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
   <p>${esc(p.content)}</p>
@@ -234,6 +243,7 @@ async function load(reset=false){
   if(tab==='following'&&following.size)q+=`&author_label=in.(${[...following].map(h=>encodeURIComponent('"'+String(h).replace(/"/g,'')+'"')).join(',')})`;
   let rows=await api(q);demoMode=false;
   rows=rows.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query));
+  if(tab==='foryou'){const ints=getInterests();if(ints.length)rows.sort((a,b)=>(ints.includes(b.topic)?1:0)-(ints.includes(a.topic)?1:0)||String(b.created_at).localeCompare(String(a.created_at)))}
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
   if(tab==='saved')rows=rows.filter(p=>saved.has(p.id));
   if(reset)$('#feed').innerHTML='';
@@ -263,7 +273,7 @@ function updateSearchStatus(){const s=$('#searchStatus');
 /* actions: instant toggle, then sync */
 const SETS={likes:liked,reposts:reposted,bookmarks:saved};
 const LABELS={likes:'Liked',reposts:'Reposted',bookmarks:'Saved to bookmarks'};
-$('#feed').addEventListener('click',async e=>{
+async function feedClick(e){
  const fb=e.target.closest('[data-follow]');if(fb)return toggleFollow(fb);
  const b=e.target.closest('[data-act]');if(!b)return;const id=+b.dataset.id,act=b.dataset.act;
  if(act==='reply')return toggleComments(id,b);
@@ -271,7 +281,7 @@ $('#feed').addEventListener('click',async e=>{
   if(navigator.share)navigator.share({title:'Neural',url}).catch(()=>{});else{navigator.clipboard?.writeText(url);toast('Link copied')}return}
  if(act==='report')return openReportModal(id);
  const set=SETS[act],on=!set.has(id);
- on?set.add(id):set.delete(id);saveSets();
+ on?set.add(id):set.delete(id);saveSets();if(on)snapshotPost(id);logActivity((on?LABELS[act]:'Removed '+act)+' a post');
  b.classList.toggle(act==='likes'?'liked':act==='reposts'?'reposted':'saved',on);
  if(act==='likes')b.querySelector('.ic').textContent=on?'♥':'♡';
  if(act==='bookmarks')b.querySelector('.ic').textContent=on?'🔖':'🏷';
@@ -281,12 +291,13 @@ $('#feed').addEventListener('click',async e=>{
    if(on)await api(`/rest/v1/${act}`,{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({post_id:id,user_id:user.id})});
    else await api(`/rest/v1/${act}?post_id=eq.${id}&user_id=eq.${user.id}`,{method:'DELETE'});
  }catch{/* local state kept */}}
-});
+}
+$('#feed').addEventListener('click',feedClick);
 async function toggleFollow(btn){
  const h=btn.dataset.follow,on=!following.has(h);
  on?following.add(h):following.delete(h);saveSets();
  $$(`[data-follow="${CSS.escape(h)}"]`).forEach(x=>{x.textContent=on?'Following':'Follow';x.classList.toggle('following',on)});
- toast(on?`Following ${h}`:`Unfollowed ${h}`);
+ toast(on?`Following ${h}`:`Unfollowed ${h}`);logActivity((on?'Followed ':'Unfollowed ')+h);if(!$('#dashboard').hidden)renderDashboard(dashTab);
  if(user&&btn.dataset.author&&!demoMode){try{
   if(on)await api('/rest/v1/follows',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({follower:user.id,followee:btn.dataset.author})});
   else await api(`/rest/v1/follows?follower=eq.${user.id}&followee=eq.${btn.dataset.author}`,{method:'DELETE'});
@@ -298,19 +309,19 @@ async function toggleComments(id,btn){
  box.innerHTML='<p style="color:#71767b;font-size:14px">Loading replies…</p>';
  let rows=[];
  if(!demoMode&&id>0){try{rows=await api(`/rest/v1/comments?select=*&post_id=eq.${id}&order=created_at.asc&limit=50`)}catch{}}
- const myHandle=user?'@'+user.email.split('@')[0]:'@guest';
+ const replyHandle=myHandle();
  box.innerHTML=(rows.length?rows.map(c=>`<div class="comment">${avatar('@member')}<div><b>member</b> <span>· ${relTime(c.created_at)}</span><p>${esc(c.content)}</p></div></div>`).join('')
   :'<p style="color:#71767b;font-size:14px">No replies yet. Start the AI debate.</p>')
-  +`<form class="reply-form" data-reply="${id}">${avatar(myHandle)}<input placeholder="Post your reply" maxlength="500"><button disabled>Reply</button></form>`;
+  +`<form class="reply-form" data-reply="${id}">${avatar(replyHandle)}<input placeholder="Post your reply" maxlength="500"><button disabled>Reply</button></form>`;
  const form=box.querySelector('form'),input=form.querySelector('input'),send=form.querySelector('button');
  input.focus();input.oninput=()=>send.disabled=!input.value.trim();
  form.onsubmit=async ev=>{ev.preventDefault();const c=input.value.trim();if(!c)return;
   if(!isAITopic(c))return toast('AI-only: add an AI angle.');
   if(!user)return toast('Login first to reply');
   send.disabled=true;
-  if(id<0){box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(myHandle)}<div><b>${esc(myHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);input.value='';send.disabled=true;toast('Reply posted');return}
+  if(id<0){box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(replyHandle)}<div><b>${esc(replyHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);input.value='';send.disabled=true;toast('Reply posted');return}
   try{await api('/rest/v1/comments',{method:'POST',body:JSON.stringify({post_id:id,author_id:user.id,content:c})});
-   box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(myHandle)}<div><b>${esc(myHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);
+   box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(replyHandle)}<div><b>${esc(replyHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);
    input.value='';toast('Reply posted');
    const cnt=btn.querySelector('.cnt');if(cnt)cnt.textContent=fmt(base(id,1)+1);
   }catch(err){toast('Reply failed');send.disabled=false}};
@@ -328,16 +339,16 @@ function renderPoll(){
 async function vote(c){
  if(myVote===c)return;
  if(myVote)pollCounts[myVote]--;pollCounts[c]++;myVote=c;
- store.set('neural_vote',c);store.set('neural_poll_counts',pollCounts);renderPoll();toast('Vote counted');
+ store.set('neural_vote',c);store.set('neural_poll_counts',pollCounts);renderPoll();logActivity('Voted in daily debate: '+(c==='a'?'Bigger models':'Better agents'));toast('Vote counted');
  if(user&&!demoMode){try{const polls=await api('/rest/v1/polls?select=id&order=created_at.desc&limit=1');
   if(polls[0])await api('/rest/v1/poll_votes',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({poll_id:polls[0].id,user_id:user.id,choice:c})});}catch{}}
 }
 /* auth */
 function renderAuth(){
- const h=user?'@'+user.email.split('@')[0]:null;
+ const h=user?myHandle():null;
  $('#meAvatar').outerHTML=user?avatar(h).replace('class="avatar"','class="avatar me" id="meAvatar"'):'<div class="avatar me" id="meAvatar" style="background:#333">?</div>';
  $('#auth').innerHTML=user
-  ?`<div class="user-chip">${avatar(h)}<div><b>${esc(h.slice(1))}</b><small>${esc(h)}</small></div><button id="logoutBtn" title="Logout">⎋</button></div>`
+  ?`<div class="user-chip">${avatar(h)}<div><b>${esc(myProfile.display_name||h.slice(1))}</b><small>${esc(h)}</small></div><button id="logoutBtn" title="Logout">⎋</button></div>`
   :`<form id="loginForm"><input id="email" type="email" placeholder="Email" required><input id="pass" type="password" placeholder="Password (8+ chars)" required minlength="8"><button class="auth-btn">Login / Sign up</button></form>`;
  const f=$('#loginForm');
  if(f)f.onsubmit=async e=>{e.preventDefault();const em=$('#email').value,pw=$('#pass').value;
@@ -345,13 +356,19 @@ function renderAuth(){
    catch{d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
    if(!d.access_token){toast('Check your email to confirm, then login');return}
    token=d.access_token;user=d.user;localStorage.setItem('neural_token',token);
-   ensureProfile();renderAuth();toast('Welcome to Neural ✦');load(true);
+   await ensureProfile();logActivity('Signed in to Neural');renderAuth();toast('Welcome to Neural ✦');load(true);
   }catch(err){toast('Auth failed — check email/password')}};
- const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;localStorage.removeItem('neural_token');renderAuth();toast('Logged out')};
+ const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};showDashboard(false);localStorage.removeItem('neural_token');renderAuth();toast('Logged out')};
 }
-async function ensureProfile(){if(!user)return;try{
- await api('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({id:user.id,handle:user.email.split('@')[0],display_name:user.email.split('@')[0]})});}catch{}}
-async function restoreSession(){if(!token)return;try{user=await api('/auth/v1/user');if(!user?.id)throw 0}catch{token=null;user=null;localStorage.removeItem('neural_token')}}
+async function ensureProfile(){if(!user)return;myProfile={handle:user.email.split('@')[0],display_name:user.email.split('@')[0],bio:'',...getProfileLocal()};
+ try{await api('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({id:user.id,handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})});
+  const rows=await api(`/rest/v1/profiles?select=*&id=eq.${user.id}`);
+  if(rows?.[0]){myProfile={...myProfile,...rows[0]};store.set('neural_profile_'+userKey(),myProfile)}
+ }catch{}}
+async function saveProfileRemote(){store.set('neural_profile_'+userKey(),myProfile);if(!user)return;
+ try{await api(`/rest/v1/profiles?id=eq.${user.id}`,{method:'PATCH',body:JSON.stringify({handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})});toast('Profile saved ✦')}
+ catch{toast('Saved on this device — handle may be taken in Supabase')}}
+async function restoreSession(){if(!token)return;try{user=await api('/auth/v1/user');if(!user?.id)throw 0;await ensureProfile()}catch{token=null;user=null;localStorage.removeItem('neural_token')}}
 /* composer */
 const postText=$('#postText');
 postText.addEventListener('input',()=>{
@@ -365,9 +382,9 @@ $('#composer').onsubmit=async e=>{e.preventDefault();const c=postText.value.trim
  if(!isAITopic(c)){$('#msg').textContent='AI-only feed: mention a model, agent, GPT, Claude…';return}
  if(!user){$('#msg').textContent='Login to post (left panel / sign up free).';toast('Login first to post');return}
  $('#msg').textContent='';$('#postSubmit').disabled=true;
- try{const rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify({author_id:user.id,author_label:'@'+user.email.split('@')[0],content:c,topic:topic==='All'?'AI Trends':topic})});
+ try{const rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify({author_id:user.id,author_label:myHandle(),content:c,topic:topic==='All'?'AI Trends':topic})});
   postText.value='';postText.dispatchEvent(new Event('input'));
-  if(rows?.[0]){$('#feed').insertAdjacentHTML('afterbegin',postHtml(rows[0]));setEnd('')}
+  if(rows?.[0]){const mine=store.get('neural_my_posts_'+userKey(),[]);mine.unshift(rows[0]);store.set('neural_my_posts_'+userKey(),mine.slice(0,100));logActivity('Posted: '+c.slice(0,80));$('#feed').insertAdjacentHTML('afterbegin',postHtml(rows[0]));setEnd('')}
   toast('Your post was sent ✦');window.scrollTo({top:0,behavior:'smooth'});
  }catch(err){$('#msg').textContent='Post failed — try again.'}
  $('#postSubmit').disabled=!postText.value.trim();};
@@ -377,11 +394,12 @@ function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('activ
 $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='debate'){$('#poll').scrollIntoView({behavior:'smooth'});return}setTab(b.dataset.tab)});
 function navTo(n){
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===n));
+ if(n!=='profile'&&n!=='alerts')showDashboard(false);
  if(n==='home'){query='';$('#search').value='';topic='All';syncTopics();setTab('foryou');window.scrollTo({top:0,behavior:'smooth'})}
  if(n==='explore'){$('#search').focus();window.scrollTo({top:0,behavior:'smooth'});toast('Search GPT, Claude, agents…')}
  if(n==='saved')setTab('saved');
- if(n==='alerts'){$('#alertDot').hidden=true;toast(user?'No new alerts — daily AI drop 9:45 AM IST':'Login to get alerts')}
- if(n==='profile')toast(user?'Signed in as '+user.email:'Login first — left panel');
+ if(n==='alerts'){$('#alertDot').hidden=true;showDashboard(true,'activity')}
+ if(n==='profile')showDashboard(true,'overview');
  if(n==='compose')$('#composeBtn').click();
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navTo(b.dataset.nav));
@@ -398,6 +416,84 @@ $('#clearSearch').onclick=()=>{$('#search').value='';query='';$('#clearSearch').
 $('#refreshBtn').onclick=()=>{load(true);toast('Feed refreshed')};
 $('#more').onclick=()=>load();
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&(!exhausted||loopEnabled()))load()},{rootMargin:'600px'}).observe($('#sentinel'));
+
+/* personalised dashboard */
+let dashTab='overview',dashFollowers=null,dashAlerts=[];
+const ALL_INTERESTS=['GPT','Claude','Gemini','Agents','Voice AI','Video AI','Robots','Open Source','Chips','Policy','AI Trends'];
+function showDashboard(on,tabName){
+ const d=$('#dashboard');d.hidden=!on;
+ ['#composerBox','#poll','#topics','#feed','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
+ if(on){dashTab=tabName||dashTab;renderDashboard(dashTab);window.scrollTo({top:0,behavior:'smooth'});refreshDashData()}
+}
+async function refreshDashData(){
+ if(!user||demoMode)return;
+ try{const f=await api(`/rest/v1/follows?select=follower&followee=eq.${user.id}`);dashFollowers=f.length}catch{}
+ try{dashAlerts=await api(`/rest/v1/notifications?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=30`)}catch{}
+ try{const mine=await api(`/rest/v1/posts?select=*&author_id=eq.${user.id}&order=created_at.desc&limit=50`);
+  if(mine?.length)store.set('neural_my_posts_'+userKey(),mine)}catch{}
+ if(!$('#dashboard').hidden)renderDashboard(dashTab);
+}
+function dashPosts(kind){
+ const snaps=store.get('neural_snapshots_'+userKey(),{});
+ if(kind==='posts')return store.get('neural_my_posts_'+userKey(),[]);
+ const ids=kind==='liked'?[...liked]:[...saved];
+ return ids.map(id=>postCache.get(id)||snaps[id]).filter(Boolean);
+}
+function renderDashboard(tabName='overview'){
+ dashTab=tabName;
+ const prof={handle:user?user.email.split('@')[0]:'guest',display_name:user?user.email.split('@')[0]:'Guest',bio:'',color:'#7c3aed',...getProfileLocal(),...myProfile};
+ if(user)myProfile=prof;
+ const h='@'+prof.handle,ints=getInterests(),acts=store.get('neural_activity_'+userKey(),[]);
+ const mine=dashPosts('posts'),likedPosts=dashPosts('liked'),savedPosts=dashPosts('saved');
+ const followers=dashFollowers??(user?base([...h].reduce((a,c)=>a+c.charCodeAt(0),0),9):0);
+ const stats=[[mine.length,'My posts'],[liked.size,'Liked'],[saved.size,'Saved'],[following.size,'Following'],[followers,'Followers'],[myVote?1:0,'Debate votes'],[reported.size,'Reports'],[acts.length,'Actions']];
+ let body='';
+ if(dashTab==='overview'){
+  body=`<div class="stat-grid">${stats.map(([n,l])=>`<div class="stat"><b>${fmt(n)}</b><span>${l}</span></div>`).join('')}</div>
+  <div class="dash-sec"><h3>Your interests</h3><p>Pick topics — your For You feed ranks these first and generates more of them.</p>
+   <div class="chips">${ALL_INTERESTS.map(t=>`<button class="chip ${ints.includes(t)?'on':''}" data-interest="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+   <p>${ints.length?'Personalised for: <b style="color:#e7e9ea">'+ints.map(esc).join(', ')+'</b>':'No interests yet — feed is general AI trends.'}</p></div>
+  <div class="dash-sec"><h3>Edit profile</h3><p>${user?'Saved to this device and your Supabase profile.':'Login to save your profile across devices.'}</p>
+   <form id="editProfile" class="edit-grid">
+    <input id="pfName" maxlength="50" placeholder="Display name" value="${esc(prof.display_name||'')}">
+    <input id="pfHandle" maxlength="30" placeholder="handle (no @)" value="${esc(prof.handle||'')}">
+    <textarea id="pfBio" maxlength="200" rows="3" placeholder="Bio — what AI do you build/follow?">${esc(prof.bio||'')}</textarea>
+    <div class="color-row">${COLORS.map(c=>`<button type="button" class="color-dot ${prof.color===c?'on':''}" data-color="${c}" style="background:${c}" aria-label="Avatar colour"></button>`).join('')}</div>
+    <button class="primary">Save profile</button></form></div>
+  <div class="dash-sec"><h3>Following (${following.size})</h3>${following.size?[...following].map(x=>`<div class="who">${avatar(x)}<div><b>${esc(nameFor(x))}</b><small>${esc(x)}</small></div><button class="follow-btn following" data-follow="${esc(x)}">Following</button></div>`).join(''):'<p>Not following anyone yet. Follow AI voices from the feed.</p>'}</div>`;
+ }else if(dashTab==='activity'){
+  const alerts=dashAlerts.map(a=>({text:a.body,at:a.created_at}));
+  const all=[...alerts,...acts].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  body=`<div class="dash-sec"><h3>Alerts & activity</h3><p>Daily AI drop at 9:45 AM IST. Your actions and account alerts appear here.</p>
+   <div class="activity">${all.length?all.map(a=>`<div>${esc(a.text)}<small>${relTime(a.at)} ago</small></div>`).join(''):'<div>No activity yet — like, follow, vote or post to start.</div>'}</div></div>`;
+ }else{
+  const list=dashTab==='posts'?mine:dashTab==='liked'?likedPosts:savedPosts;
+  body=list.length?list.map(postHtml).join(''):`<div class="empty">No ${dashTab} posts yet.</div>`;
+ }
+ $('#dashboard').innerHTML=`
+  <div class="dash-cover"></div>
+  <div class="dash-head"><div class="dash-avatar" style="background:${esc(prof.color||colorFor(h))}">${esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
+   <h2>${esc(prof.display_name||prof.handle)} <span class="badge">✦</span></h2><div class="dash-handle">${esc(h)}${user?' · '+esc(user.email):' · guest dashboard'}</div>
+   <p class="dash-bio">${esc(prof.bio||'AI trends, agents, models — personalised Neural dashboard.')}</p>
+   <div class="dash-counts"><span><b>${following.size}</b> Following</span><span><b>${fmt(followers)}</b> Followers</span><span><b>${mine.length}</b> Posts</span><span><b>${ints.length}</b> Interests</span></div></div>
+  <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
+  ${body}`;
+ $$('#dashboard [data-dashtab]').forEach(b=>b.onclick=()=>renderDashboard(b.dataset.dashtab));
+ $$('#dashboard [data-interest]').forEach(b=>b.onclick=()=>{
+   const cur=new Set(getInterests());cur.has(b.dataset.interest)?cur.delete(b.dataset.interest):cur.add(b.dataset.interest);
+   store.set('neural_interests_'+userKey(),[...cur]);logActivity('Updated interests: '+([...cur].join(', ')||'none'));
+   renderDashboard('overview');toast('For You personalised ✦')});
+ let chosenColor=prof.color||COLORS[0];
+ $$('#dashboard [data-color]').forEach(b=>b.onclick=()=>{chosenColor=b.dataset.color;$$('#dashboard [data-color]').forEach(x=>x.classList.toggle('on',x===b))});
+ const form=$('#editProfile');
+ if(form)form.onsubmit=async e=>{e.preventDefault();
+   myProfile={...prof,display_name:$('#pfName').value.trim()||prof.display_name,
+    handle:$('#pfHandle').value.trim().replace(/^@/,'').replace(/[^a-zA-Z0-9_]/g,'')||prof.handle,
+    bio:$('#pfBio').value.trim(),color:chosenColor};
+   await saveProfileRemote();logActivity('Updated profile');renderAuth();renderDashboard('overview')};
+}
+$('#dashboard').addEventListener('click',feedClick);
+
 /* sidebar */
 $('#trending').innerHTML=TRENDS.map(([t,n])=>`<button class="trend" data-trend="${esc(t.replace('#',''))}"><div><small>AI · Trending</small><b>${esc(t)}</b><small>${n}</small></div></button>`).join('');
 $$('#trending [data-trend]').forEach(b=>b.onclick=()=>{$('#search').value=b.dataset.trend;query=b.dataset.trend;$('#clearSearch').hidden=false;load(true);window.scrollTo({top:0,behavior:'smooth'})});

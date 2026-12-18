@@ -1225,3 +1225,89 @@ html[data-theme="dark"] .comm-composer{background:linear-gradient(180deg,rgba(46
  #communitiesPanel{scroll-margin-top:calc(128px + env(safe-area-inset-top))}
 }
 @media(prefers-reduced-motion:reduce){.comm-card{transition:none}.comm-card:hover{transform:none}}
+
+/* ===== iOS push navigation + sliding capsule pills (v20261219y) ===== */
+/* Panels: fixed sheets in <body>. Slide in from right 420ms iOS curve,
+   feed parallaxes left + dims. Desktop = right sheet, mobile = full. */
+.push-panel{position:fixed;top:0;bottom:0;right:0;z-index:75;
+ width:min(680px,100vw);margin:0;overflow-y:auto;overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+ background:linear-gradient(180deg,rgba(24,24,46,.88),rgba(6,6,16,.94) 40%),var(--bg);
+ backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);
+ border-left:1px solid var(--border2);
+ box-shadow:-28px 0 70px rgba(0,0,0,.55),inset 1px 0 0 rgba(255,255,255,.12);
+ transform:translateX(105%);visibility:hidden;will-change:transform;
+ transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s linear .42s}
+.push-panel.in{transform:translateX(0);visibility:visible;
+ transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s}
+.push-panel[hidden]{display:none!important}
+html[data-theme="light"] .push-panel{
+ background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(238,240,247,.95) 40%),var(--bg);
+ box-shadow:-28px 0 70px rgba(80,70,180,.28),inset 1px 0 0 rgba(255,255,255,.7)}
+#dashboard.push-panel{padding:env(safe-area-inset-top) 0 calc(28px + env(safe-area-inset-bottom));animation:none}
+#dashboard.push-panel .post{margin-inline:14px}
+#alertsPanel.push-panel{padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));animation:none}
+#settingsPanel.push-panel{padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));animation:none}
+#communitiesPanel.push-panel{padding:calc(16px + env(safe-area-inset-top)) 16px 0}
+#messagesPanel.push-panel{padding:0;overflow:hidden}
+#messagesPanel.push-panel .dm-wrap{height:100%;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none}
+#messagesPanel.push-panel .dm-list{flex:1;overflow-y:auto;min-height:0}
+#messagesPanel.push-panel .dm-thread-wrap{flex:1;min-height:0;height:auto}
+#messagesPanel.push-panel .dm-head{padding-top:calc(14px + env(safe-area-inset-top))}
+#messagesPanel.push-panel .dm-thread-head{padding-top:calc(10px + env(safe-area-inset-top))}
+/* feed parallax + dim while a sheet is pushed */
+.center{transition:transform .42s cubic-bezier(.32,.72,0,1),filter .42s ease}
+body.push-open .center{transform:translateX(-7%);filter:brightness(.66) saturate(.92)}
+body.push-lock{overflow:hidden}
+body.push-open .bottom-nav{transform:translateY(130%);opacity:0;pointer-events:none}
+.bottom-nav{transition:transform .42s cubic-bezier(.32,.72,0,1),opacity .3s ease}
+@media(max-width:640px){
+ .push-panel{width:100vw;border-left:0}
+ body.push-open .center{transform:translateX(-12%)}
+ #alertsPanel.push-panel,#settingsPanel.push-panel,#communitiesPanel.push-panel{padding-inline:10px}
+ #dashboard.push-panel .post{margin-inline:10px}
+ /* panels live in body now: feed keeps its glass during parallax */
+ body.panel-open .center{backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
+}
+/* sliding capsule pill (all segmented groups) */
+.tabs,.dash-tabs,.set-seg,#topics,.comm-topic-chips,.report-reasons{position:relative}
+.capsule-pill{position:absolute;top:0;left:0;z-index:0;border-radius:999px;pointer-events:none;
+ background:var(--grad);box-shadow:var(--glow);
+ transition:transform .38s cubic-bezier(.3,1.25,.4,1),width .38s cubic-bezier(.3,1.25,.4,1),
+  height .38s cubic-bezier(.3,1.25,.4,1),opacity .2s ease;will-change:transform,width}
+.capsule-pill.no-anim{transition:none}
+.tabs button,.dash-tabs button,.set-seg button,#topics button,
+.comm-topic-chips button,.report-reasons button{position:relative;z-index:1;
+ transition:color .25s ease,transform .16s ease,border-color .2s ease}
+.tabs button.active,.dash-tabs button.on,.set-seg button.on,
+.comm-topic-chips button.on{background:transparent;box-shadow:none;color:#fff}
+#topics .capsule-pill{background:var(--text);box-shadow:var(--shadow-sm)}
+#topics button.active{background:transparent;border-color:transparent;color:var(--bg);box-shadow:none}
+.report-reasons .capsule-pill{border-radius:15px;background:rgba(251,59,87,.16);
+ box-shadow:inset 0 0 0 1.5px var(--red)}
+.report-reason.sel{background:transparent}
+.tab-pill{display:none!important}
+/* community create topic capsules */
+.comm-topic-chips{display:flex;gap:7px;overflow-x:auto;padding:4px;scrollbar-width:none;
+ background:rgba(127,127,180,.08);border:1px solid var(--border);border-radius:999px}
+.comm-topic-chips::-webkit-scrollbar{display:none}
+.comm-topic-chips button{flex:none;padding:8px 14px;border-radius:999px;color:var(--muted);
+ font-weight:700;font-size:13.5px;white-space:nowrap}
+.comm-topic-chips button:hover{color:var(--text)}
+/* interest chips: pop on toggle (multi-select, no single pill) */
+@keyframes chipPop{0%{transform:scale(.88)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+.chip{transition:transform .18s ease,background .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease}
+.chip.chip-pop{animation:chipPop .34s cubic-bezier(.3,1.4,.4,1)}
+.color-dot{transition:transform .2s cubic-bezier(.3,1.4,.4,1),border-color .2s ease,box-shadow .2s ease}
+@media(prefers-reduced-motion:reduce){
+ .push-panel,.push-panel.in{transition:none}
+ .center,.bottom-nav{transition:none}
+ body.push-open .center{transform:none;filter:none}
+ .capsule-pill{transition:none}
+ .chip.chip-pop{animation:none}
+}
+.push-back-btn{position:absolute;top:12px;left:12px;z-index:3;width:38px;height:38px;border-radius:50%;
+ display:grid;place-items:center;color:#fff;font-size:18px;font-weight:800;
+ background:rgba(3,3,12,.42);border:1px solid rgba(255,255,255,.4);backdrop-filter:blur(10px)}
+.push-back-btn:hover{transform:scale(1.07)}
+html[data-theme="dark"] #topics button.active{background:transparent;color:#05050f}

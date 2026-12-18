@@ -346,9 +346,10 @@ async function vote(c){
 /* auth */
 function renderAuth(){
  const h=user?myHandle():null;
- $('#meAvatar').outerHTML=user?avatar(h).replace('class="avatar"','class="avatar me" id="meAvatar"'):'<div class="avatar me" id="meAvatar" style="background:#333">?</div>';
+ const dashAttrs='data-open-dashboard role="button" tabindex="0" title="Open your personalised dashboard" aria-label="Open your personalised dashboard"';
+ $('#meAvatar').outerHTML=user?avatar(h).replace('class="avatar"',`class="avatar me" id="meAvatar" ${dashAttrs}`):`<div class="avatar me" id="meAvatar" ${dashAttrs} style="background:#333">?</div>`;
  $('#auth').innerHTML=user
-  ?`<div class="user-chip">${avatar(h)}<div><b>${esc(myProfile.display_name||h.slice(1))}</b><small>${esc(h)}</small></div><button id="logoutBtn" title="Logout">⎋</button></div>`
+  ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
   :`<form id="loginForm"><input id="email" type="email" placeholder="Email" required><input id="pass" type="password" placeholder="Password (8+ chars)" required minlength="8"><button class="auth-btn">Login / Sign up</button></form>`;
  const f=$('#loginForm');
  if(f)f.onsubmit=async e=>{e.preventDefault();const em=$('#email').value,pw=$('#pass').value;
@@ -403,6 +404,14 @@ function navTo(n){
  if(n==='compose')$('#composeBtn').click();
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navTo(b.dataset.nav));
+/* profile chip (bottom-left) + composer avatar open personalised dashboard */
+document.addEventListener('click',e=>{
+ if(e.target.closest('#logoutBtn'))return;
+ if(e.target.closest('[data-open-dashboard]'))navTo('profile');
+});
+document.addEventListener('keydown',e=>{
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-open-dashboard]')){e.preventDefault();navTo('profile')}
+});
 const TOPICS=['All','GPT','Claude','Agents','Voice AI','Video AI','Robots','Open Source'];
 function syncTopics(){$$('#topics button').forEach(b=>b.classList.toggle('active',b.dataset.topic===topic))}
 TOPICS.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.dataset.topic=t;if(t==='All')b.classList.add('active');

@@ -16,9 +16,16 @@ button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}a{colo
 #auth input{background:#000;border:1px solid #333639;border-radius:8px;color:#e7e9ea;padding:11px;width:100%}
 #auth input:focus{outline:1px solid #1d9bf0}
 #auth .auth-btn{background:#e7e9ea;color:#000;font-weight:800;padding:10px;border-radius:999px}
-.user-chip{display:flex;gap:10px;align-items:center;padding:10px;border-radius:999px}.user-chip:hover{background:#181818}
-.user-chip b{color:#e7e9ea;display:block;font-size:15px}.user-chip small{color:#71767b}
-.user-chip button{margin-left:auto;color:#71767b;font-size:18px}
+.user-chip{display:flex;gap:10px;align-items:center;padding:10px;border-radius:999px;cursor:pointer;transition:background .15s,box-shadow .15s}
+.user-chip:hover{background:#181818;box-shadow:inset 0 0 0 1px #1d9bf066}
+.user-chip:focus-visible,#meAvatar:focus-visible{outline:2px solid #1d9bf0;outline-offset:2px}
+.user-chip .chip-text{min-width:0}
+.user-chip b{color:#e7e9ea;display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-chip small{color:#71767b;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip-dash{color:#1d9bf0;font-size:12px;font-weight:800;display:block;margin-top:1px}
+.user-chip button{margin-left:auto;color:#71767b;font-size:18px;flex:none}
+#meAvatar{cursor:pointer;transition:box-shadow .15s,transform .15s}
+#meAvatar:hover{box-shadow:0 0 0 3px #1d9bf066;transform:scale(1.05)}
 /* center */
 .center{border-right:1px solid #2f3336;min-width:0}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;background:rgba(0,0,0,.65);backdrop-filter:blur(12px);border-bottom:1px solid #2f3336}

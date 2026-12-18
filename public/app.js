@@ -357,9 +357,9 @@ function renderAuth(){
    catch{d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
    if(!d.access_token){toast('Check your email to confirm, then login');return}
    token=d.access_token;user=d.user;localStorage.setItem('neural_token',token);
-   await ensureProfile();logActivity('Signed in to Neural');renderAuth();toast('Welcome to Neural ✦');load(true);
+   await ensureProfile();logActivity('Signed in to Neural');renderAuth();initAlerts();toast('Welcome to Neural ✦');load(true);
   }catch(err){toast('Auth failed — check email/password')}};
- const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};showDashboard(false);localStorage.removeItem('neural_token');renderAuth();toast('Logged out')};
+ const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();toast('Logged out')};
 }
 async function ensureProfile(){if(!user)return;myProfile={handle:user.email.split('@')[0],display_name:user.email.split('@')[0],bio:'',...getProfileLocal()};
  try{await api('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({id:user.id,handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})});
@@ -395,11 +395,12 @@ function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('activ
 $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='debate'){$('#poll').scrollIntoView({behavior:'smooth'});return}setTab(b.dataset.tab)});
 function navTo(n){
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===n));
+ if(n!=='alerts')showAlerts(false);
  if(n!=='profile'&&n!=='alerts')showDashboard(false);
  if(n==='home'){query='';$('#search').value='';topic='All';syncTopics();setTab('foryou');window.scrollTo({top:0,behavior:'smooth'})}
  if(n==='explore'){$('#search').focus();window.scrollTo({top:0,behavior:'smooth'});toast('Search GPT, Claude, agents…')}
  if(n==='saved')setTab('saved');
- if(n==='alerts'){$('#alertDot').hidden=true;showDashboard(true,'activity')}
+ if(n==='alerts')showAlerts(true);
  if(n==='profile')showDashboard(true,'overview');
  if(n==='compose')$('#composeBtn').click();
 }
@@ -430,7 +431,7 @@ new IntersectionObserver(es=>{if(es[0].isIntersecting&&(!exhausted||loopEnabled(
 let dashTab='overview',dashFollowers=null,dashAlerts=[];
 const ALL_INTERESTS=['GPT','Claude','Gemini','Agents','Voice AI','Video AI','Robots','Open Source','Chips','Policy','AI Trends'];
 function showDashboard(on,tabName){
- const d=$('#dashboard');d.hidden=!on;
+ const d=$('#dashboard');d.hidden=!on;if(on)$('#alertsPanel').hidden=true;
  ['#composerBox','#poll','#topics','#feed','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
  if(on){dashTab=tabName||dashTab;renderDashboard(dashTab);window.scrollTo({top:0,behavior:'smooth'});refreshDashData()}
 }
@@ -503,10 +504,174 @@ function renderDashboard(tabName='overview'){
 }
 $('#dashboard').addEventListener('click',feedClick);
 
+
+/* live alerts: in-app push simulation + Supabase polling (notifications
+   and new followed/interest posts). Real posts/alerts merge with the
+   simulated live stream; everything is labelled by source. */
+let alerts=[],alertsPaused=store.get('neural_alerts_paused',false),alertTick=0,pendingLive=[];
+let alertFirstTimer=null,alertTimer=null,alertPollTimer=null,alertSeen=new Set();
+const alertStoreKey=()=>'neural_alerts_'+userKey();
+const unreadAlerts=()=>alerts.filter(a=>!a.read).length;
+function saveAlerts(){store.set(alertStoreKey(),alerts.slice(0,100))}
+function updateAlertBadge(){const n=unreadAlerts();
+ $$('[data-alert-badge]').forEach(b=>{b.hidden=!n;b.textContent=n>99?'99+':n});
+ $$('[data-nav="alerts"]').forEach(b=>b.setAttribute('aria-label',n?`Alerts, ${n} unread`:'Alerts'));}
+function alertTime(at){const d=new Date(at);return relTime(at)+(relTime(at)==='now'?'':' ago')+' · '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+function renderAlerts(){
+ const list=$('#alertsList');if(!list)return;
+ const ints=getInterests();
+ $('#alertsStatus').textContent=alertsPaused?'Live push paused — resume to keep new takes flowing.'
+  :`Live · new ${following.size?'posts from '+[...following].join(', '):ints.length?'takes in '+ints.join(', '):'AI takes'} pushed every ~45s${user?' · Supabase checked every 30s':''}.`;
+ $('#alertPauseBtn').textContent=alertsPaused?'Resume live':'Pause live';
+ const nb=$('#alertNotifyBtn');
+ nb.textContent='Notification' in window?(Notification.permission==='granted'?'Browser notifications on':Notification.permission==='denied'?'Browser notifications blocked':'Enable browser notifications'):'Browser notifications unavailable';
+ nb.disabled=!('Notification' in window)||Notification.permission!=='default';
+ $('#alertMarkAllBtn').disabled=!unreadAlerts();
+ list.innerHTML=alerts.length?alerts.map(a=>`<article class="alert-item ${a.read?'':'unread'}" data-alert-id="${esc(a.id)}" tabindex="0" role="button" aria-label="${esc(a.title)}">
+   ${a.author?avatar(a.author):'<div class="avatar alert-icon">🔔</div>'}
+   <div class="alert-main"><div class="alert-top"><b>${esc(a.title)}</b>${a.read?'':'<span class="unread-dot" aria-label="Unread"></span>'}</div>
+   <p>${esc(a.body)}</p><small>${esc(a.topic||'AI')} · ${esc(a.source||'Live')} · <time datetime="${esc(a.at)}" title="${esc(new Date(a.at).toLocaleString())}">${alertTime(a.at)}</time></small></div>
+   ${a.read?'':'<button type="button" class="alert-read-btn" data-alert-read="'+esc(a.id)+'">Mark read</button>'}
+  </article>`).join('')
+  :'<div class="empty">No alerts yet — follow AI voices or pick interests in Dashboard, and live takes will land here.</div>';
+ list.querySelectorAll('[data-alert-read]').forEach(b=>b.onclick=e=>{e.stopPropagation();markAlertRead(b.dataset.alertRead)});
+ list.querySelectorAll('.alert-item').forEach(el=>{
+  const open=()=>openAlert(el.dataset.alertId);
+  el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
+ updateAlertBadge();
+}
+function showAlerts(on){
+ const p=$('#alertsPanel');p.hidden=!on;
+ if(on)$('#dashboard').hidden=true;
+ ['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
+ if(on){renderAlerts();window.scrollTo({top:0,behavior:'smooth'})}
+}
+function alertToast(a){
+ const box=$('#alertToasts');const el=document.createElement('div');el.className='alert-toast';el.setAttribute('role','button');el.tabIndex=0;
+ el.innerHTML=`${a.author?avatar(a.author):'<div class="avatar alert-icon">🔔</div>'}<div><b>${esc(a.title)}</b><p>${esc(a.body)}</p><small>Live alert · tap to open</small></div><button type="button" aria-label="Dismiss alert">×</button>`;
+ const dismiss=()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)};
+ el.querySelector('button').onclick=e=>{e.stopPropagation();dismiss()};
+ el.onclick=()=>{dismiss();navTo('alerts');markAlertRead(a.id)};
+ box.appendChild(el);requestAnimationFrame(()=>el.classList.add('show'));
+ setTimeout(dismiss,6500);
+ while(box.children.length>3)box.firstChild.remove();
+}
+function addAlert(a,{notify=true}={}){
+ if(alerts.some(x=>x.id===a.id||(a.body&&x.body===a.body&&Date.now()-new Date(x.at)<864e5)))return null;
+ const alert={id:a.id||('live-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),kind:a.kind||'post',
+  title:a.title,body:a.body,author:a.author||null,topic:a.topic||'AI Trends',source:a.source||'Live push',
+  post:a.post||null,remoteId:a.remoteId||null,at:a.at||new Date().toISOString(),read:!!a.read};
+ alerts.unshift(alert);alerts=alerts.slice(0,100);saveAlerts();renderAlerts();
+ if(notify&&!alert.read){alertToast(alert);
+  if('Notification' in window&&Notification.permission==='granted'&&document.hidden){
+   try{new Notification('Neural: '+alert.title,{body:alert.body})}catch{}}}
+ return alert;
+}
+async function markAlertRead(id){
+ const a=alerts.find(x=>x.id===id);if(!a||a.read)return;a.read=true;saveAlerts();renderAlerts();
+ if(a.remoteId&&user&&!demoMode){try{await api(`/rest/v1/notifications?id=eq.${a.remoteId}`,{method:'PATCH',body:JSON.stringify({is_read:true})})}catch{}}
+}
+async function markAllAlertsRead(){
+ const remote=alerts.filter(a=>!a.read&&a.remoteId).map(a=>a.remoteId);
+ alerts.forEach(a=>a.read=true);saveAlerts();renderAlerts();toast('All alerts marked read');
+ if(remote.length&&user&&!demoMode){try{await api(`/rest/v1/notifications?id=in.(${remote.join(',')})`,{method:'PATCH',body:JSON.stringify({is_read:true})})}catch{}}
+}
+function openAlert(id){
+ const a=alerts.find(x=>x.id===id);if(!a)return;markAlertRead(id);
+ if(a.post){showAlerts(false);$$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='home'));
+  if(!document.querySelector(`.post[data-id="${a.post.id}"]`))$('#feed').insertAdjacentHTML('afterbegin',postHtml(a.post));
+  const el=document.querySelector(`.post[data-id="${a.post.id}"]`);
+  el?.classList.add('live-new');el?.scrollIntoView({behavior:'smooth',block:'center'});}
+}
+function updateNewPill(){const p=$('#newPostsPill');p.hidden=!pendingLive.length;
+ p.textContent=`↑ ${pendingLive.length} new post${pendingLive.length===1?'':'s'}`}
+function pushLivePost(post){
+ if(!post)return;postCache.set(post.id,post);shownContent.add(normContent(post.content));alertSeen.add(normContent(post.content));
+ if(!pool.some(x=>x.id===post.id))pool.unshift(post);
+ const feedVisible=$('#alertsPanel').hidden&&$('#dashboard').hidden;
+ const matchesView=(tab==='foryou'||(tab==='following'&&following.has(post.author_label)))&&!query&&(topic==='All'||post.topic===topic);
+ if(feedVisible&&matchesView&&scrollY<700&&!document.querySelector(`.post[data-id="${post.id}"]`)){
+  $('#feed').insertAdjacentHTML('afterbegin',postHtml(post));
+  $('#feed').firstElementChild?.classList.add('live-new');setEnd('');
+ }else if(!document.querySelector(`.post[data-id="${post.id}"]`)&&!pendingLive.some(x=>x.id===post.id)){
+  pendingLive.unshift(post);updateNewPill();}
+}
+function pushSimulatedLive(){
+ if(alertsPaused||document.hidden)return;
+ alertTick++;
+ const ints=getInterests();
+ const useFollowing=following.size&&(!ints.length||alertTick%2===1);
+ const authors=useFollowing?[...following]:null;
+ const topicSel=!useFollowing&&ints.length?ints[alertTick%ints.length]:null;
+ const seqStart=store.get('neural_alert_seq',3000000);
+ const seen=new Set([...alertSeen,...shownContent]);
+ const batch=makeGeneratedBatch({count:1,topic:topicSel,authors,seen,seqStart,seedStart:Math.floor(Math.random()*60),interests:ints});
+ store.set('neural_alert_seq',batch.seq);
+ const post=batch.posts[0];if(!post)return;
+ post.created_at=new Date().toISOString();
+ const title=authors?`${post.author_label} just posted`:`New in ${post.topic}`;
+ addAlert({title,body:post.content,author:post.author_label,topic:post.topic,source:'Live push · AI-generated',post});
+ pushLivePost(post);
+}
+async function pollSupabaseAlerts(){
+ if(!user||demoMode)return;
+ try{const rows=await api(`/rest/v1/notifications?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=30`);
+  dashAlerts=rows||[];
+  [...(rows||[])].reverse().forEach(n=>addAlert({id:'remote-'+n.id,remoteId:n.id,kind:'account',
+   title:'Neural alert',body:n.body,topic:'Account',source:'Supabase',at:n.created_at,read:n.is_read},{notify:!n.is_read&&Date.now()-new Date(n.created_at)<120000}));
+ }catch{}
+ const sinceKey='neural_alert_post_since_'+userKey();
+ const since=store.get(sinceKey,null);
+ if(!since){store.set(sinceKey,new Date().toISOString());return}
+ const ints=getInterests();const queries=[];
+ const encList=list=>list.map(h=>encodeURIComponent('"'+String(h).replace(/"/g,'')+'"')).join(',');
+ if(following.size)queries.push(`/rest/v1/posts?select=*&created_at=gt.${encodeURIComponent(since)}&author_label=in.(${encList([...following])})&order=created_at.asc&limit=20`);
+ if(ints.length)queries.push(`/rest/v1/posts?select=*&created_at=gt.${encodeURIComponent(since)}&topic=in.(${encList(ints)})&order=created_at.asc&limit=20`);
+ let newest=since;
+ for(const q of queries){try{const rows=await api(q);
+  (rows||[]).forEach(p=>{if(p.created_at>newest)newest=p.created_at;
+   if(p.author_id===user.id)return;
+   const a=addAlert({id:'post-'+p.id,title:`${p.author_label||'Someone'} just posted`,body:p.content,
+    author:p.author_label,topic:p.topic,source:'Supabase live',post:p,at:p.created_at});
+   if(a)pushLivePost(p);});
+ }catch{}}
+ store.set(sinceKey,newest>since?newest:new Date().toISOString());
+}
+function scheduleAlerts(){
+ clearTimeout(alertFirstTimer);clearInterval(alertTimer);clearInterval(alertPollTimer);
+ pollSupabaseAlerts();
+ alertPollTimer=setInterval(pollSupabaseAlerts,30000);
+ if(alertsPaused)return;
+ alertFirstTimer=setTimeout(()=>{pushSimulatedLive();
+  alertTimer=setInterval(pushSimulatedLive,45000)},18000);
+}
+function initAlerts(){
+ const stored=store.get(alertStoreKey(),null);
+ alerts=Array.isArray(stored)?stored:[];
+ if(!stored){alerts=[{id:'welcome-'+userKey(),kind:'system',title:'Live alerts are on 🔔',
+  body:'New posts from voices you follow and topics you pick will be pushed here — and into your feed — as they drop.',
+  author:null,topic:'Neural',source:'Live push',post:null,remoteId:null,at:new Date().toISOString(),read:false}];
+  saveAlerts();}
+ renderAlerts();scheduleAlerts();
+}
+$('#alertMarkAllBtn').onclick=markAllAlertsRead;
+$('#alertPauseBtn').onclick=()=>{alertsPaused=!alertsPaused;store.set('neural_alerts_paused',alertsPaused);
+ renderAlerts();scheduleAlerts();toast(alertsPaused?'Live alerts paused':'Live alerts resumed 🔔')};
+$('#alertNotifyBtn').onclick=async()=>{if(!('Notification' in window))return;
+ const p=await Notification.requestPermission();renderAlerts();
+ toast(p==='granted'?'Browser notifications on 🔔':'Browser notifications not enabled')};
+$('#newPostsPill').onclick=()=>{
+ showAlerts(false);showDashboard(false);
+ $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='home'));
+ const posts=[...pendingLive].reverse();pendingLive=[];updateNewPill();
+ posts.forEach(p=>{if(!document.querySelector(`.post[data-id="${p.id}"]`))$('#feed').insertAdjacentHTML('afterbegin',postHtml(p))});
+ $('#feed').firstElementChild?.classList.add('live-new');
+ window.scrollTo({top:0,behavior:'smooth'});};
+
 /* sidebar */
 $('#trending').innerHTML=TRENDS.map(([t,n])=>`<button class="trend" data-trend="${esc(t.replace('#',''))}"><div><small>AI · Trending</small><b>${esc(t)}</b><small>${n}</small></div></button>`).join('');
 $$('#trending [data-trend]').forEach(b=>b.onclick=()=>{$('#search').value=b.dataset.trend;query=b.dataset.trend;$('#clearSearch').hidden=false;load(true);window.scrollTo({top:0,behavior:'smooth'})});
 $('#whoFollow').innerHTML=PERSONAS.map(([h,n,d])=>`<div class="who">${avatar(h)}<div><b>${n}</b><small>${h} · ${d}</small></div><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${h}">${following.has(h)?'Following':'Follow'}</button></div>`).join('');
 $('#whoFollow').addEventListener('click',e=>{const b=e.target.closest('[data-follow]');if(b)toggleFollow(b)});
 renderPoll();
-restoreSession().then(()=>{renderAuth();load(true)});
+restoreSession().then(()=>{renderAuth();initAlerts();load(true)});

@@ -754,6 +754,7 @@ function navTo(n){
  if(n==='profile')showDashboard(true,'overview');
  if(n==='settings')showSettings(true);
  if(n==='compose')$('#composeBtn').click();
+ syncOverlayChrome();
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navTo(b.dataset.nav));
 /* iOS Liquid Glass tab bar: press, glide, release to select (tap still works) */
@@ -978,6 +979,7 @@ function showDashboard(on,tabName){
  const d=$('#dashboard');d.hidden=!on;if(on){$('#alertsPanel').hidden=true;const mp=$('#messagesPanel');if(mp)mp.hidden=true;const sp=$('#settingsPanel');if(sp)sp.hidden=true}
  ['#composerBox','#poll','#topics','#feed','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
  if(on){dashTab=tabName||dashTab;renderDashboard(dashTab);window.scrollTo({top:0,behavior:'smooth'});refreshDashData()}
+ syncOverlayChrome();
 }
 async function refreshDashData(){
  if(!user||demoMode)return;
@@ -1127,13 +1129,27 @@ function renderAlerts(){
   el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
  updateAlertBadge();
 }
+/* overlay chrome: panels (Messages/Settings/Alerts) own the screen —
+   no new-post pill, no live-alert toasts over them (badge still counts);
+   DM thread also hides bottom nav + chatbot FAB via body classes. */
+function panelIsOpen(){return ['#messagesPanel','#settingsPanel','#alertsPanel'].some(sel=>{const el=$(sel);return el&&!el.hidden})}
+function syncOverlayChrome(){
+ const mp=$('#messagesPanel');
+ if(!mp||mp.hidden)document.body.classList.remove('dm-thread-open');
+ const open=panelIsOpen();
+ document.body.classList.toggle('panel-open',open);
+ if(open){const box=$('#alertToasts');if(box)box.innerHTML=''}
+ updateNewPill();
+}
 function showAlerts(on){
  const p=$('#alertsPanel');p.hidden=!on;
  if(on){$('#dashboard').hidden=true;const mp=$('#messagesPanel');if(mp)mp.hidden=true;const sp=$('#settingsPanel');if(sp)sp.hidden=true}
  ['#composerBox','#poll','#topics','#searchStatus','#feed','#feedEnd','#more','#sentinel'].forEach(sel=>{const el=$(sel);if(el)el.style.display=on?'none':''});
  if(on){renderAlerts();window.scrollTo({top:0,behavior:'smooth'})}
+ syncOverlayChrome();
 }
 function alertToast(a){
+ if(panelIsOpen())return; /* queued silently in Alerts; badge already updated */
  const box=$('#alertToasts');const el=document.createElement('div');el.className='alert-toast';el.setAttribute('role','button');el.tabIndex=0;
  el.innerHTML=`${a.author?avatar(a.author):'<div class="avatar alert-icon">🔔</div>'}<div><b>${esc(a.title)}</b><p>${esc(a.body)}</p><small>Live alert · tap to open</small></div><button type="button" aria-label="Dismiss alert">×</button>`;
  const dismiss=()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)};
@@ -1170,12 +1186,14 @@ function openAlert(id){
   const el=document.querySelector(`.post[data-id="${a.post.id}"]`);
   el?.classList.add('live-new');el?.scrollIntoView({behavior:'smooth',block:'center'});}
 }
-function updateNewPill(){const p=$('#newPostsPill');p.hidden=!pendingLive.length;
+function updateNewPill(){const p=$('#newPostsPill');if(!p)return;
+ const feedView=!panelIsOpen()&&$('#dashboard').hidden;
+ p.hidden=!pendingLive.length||!feedView;
  p.textContent=`↑ ${pendingLive.length} new post${pendingLive.length===1?'':'s'}`}
 function pushLivePost(post){
  if(!post)return;postCache.set(post.id,post);shownContent.add(normContent(post.content));alertSeen.add(normContent(post.content));
  if(!pool.some(x=>x.id===post.id))pool.unshift(post);
- const feedVisible=$('#alertsPanel').hidden&&$('#dashboard').hidden&&$('#messagesPanel').hidden;
+ const feedVisible=$('#alertsPanel').hidden&&$('#dashboard').hidden&&$('#messagesPanel').hidden&&$('#settingsPanel').hidden;
  const matchesView=(tab==='foryou'||(tab==='following'&&following.has(post.author_label)))&&!query&&(topic==='All'||post.topic===topic);
  if(feedVisible&&matchesView&&scrollY<700&&!document.querySelector(`.post[data-id="${post.id}"]`)){
   $('#feed').insertAdjacentHTML('afterbegin',postHtml(post));
@@ -1248,7 +1266,7 @@ $('#alertNotifyBtn').onclick=async()=>{if(!('Notification' in window))return;
  const p=await Notification.requestPermission();renderAlerts();
  toast(p==='granted'?'Browser notifications on 🔔':'Browser notifications not enabled')};
 $('#newPostsPill').onclick=()=>{
- showMessages(false);showAlerts(false);showDashboard(false);
+ showMessages(false);showAlerts(false);showSettings(false);showDashboard(false);
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='home'));
  const posts=[...pendingLive].reverse();pendingLive=[];updateNewPill();
  posts.forEach(p=>{if(!document.querySelector(`.post[data-id="${p.id}"]`))$('#feed').insertAdjacentHTML('afterbegin',postHtml(p))});
@@ -1329,9 +1347,13 @@ function showMessages(on){
  if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
  else if($('#dashboard').hidden&&$('#alertsPanel').hidden)
   feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
+ syncOverlayChrome();
 }
 function renderMessages(){
- const p=$('#messagesPanel');if(!p||p.hidden)return;
+ const p=$('#messagesPanel');if(!p)return;
+ document.body.classList.toggle('dm-thread-open',!p.hidden&&!!dmThread&&!!user);
+ syncOverlayChrome();
+ if(p.hidden)return;
  if(!user){p.innerHTML=`<div class="dm-wrap"><div class="dm-head"><h2>✉ Messages</h2></div>
   <div class="dm-empty"><div class="dm-empty-ic">✉</div><h3>Login to message</h3>
   <p>Chat privately with AI builders, creators and Neural's AI voices.</p>
@@ -1993,6 +2015,7 @@ function showSettings(on){
  if(on)feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display='none'});
  else if($('#dashboard').hidden&&$('#alertsPanel').hidden&&$('#messagesPanel').hidden)
   feedEls.forEach(sel=>{const el=$(sel);if(el)el.style.display=''});
+ syncOverlayChrome();
 }
 function setRow(label,desc,control){
  return `<div class="set-row"><div class="set-text"><b>${label}</b>${desc?`<small>${desc}</small>`:''}</div><div class="set-control">${control}</div></div>`;
@@ -2047,7 +2070,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261219u','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261219v','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',

@@ -1036,3 +1036,55 @@ html[data-theme="light"] #aiChatPanel{background:linear-gradient(170deg,rgba(255
 @media(prefers-reduced-transparency:reduce){
  #sideDrawer,#aiChatPanel{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
 }
+
+/* ===== DM thread overlay fix (v20261219v) =====
+   Root cause of header/composer displacement: .center has backdrop-filter,
+   which makes it the containing block for fixed descendants, so the mobile
+   #messagesPanel (position:fixed;inset:0) was sized/placed against the tall
+   center column instead of the viewport. While a panel is open on mobile we
+   drop that filter so fixed = viewport again. */
+#newPostsPill{z-index:30;top:calc(70px + env(safe-area-inset-top));padding:9px 16px;font-size:13.5px}
+body.panel-open #newPostsPill{display:none}
+body.panel-open #alertToasts{display:none}
+body.dm-thread-open .bottom-nav,body.dm-thread-open #aiChatFab,body.dm-thread-open #aiChatPanel{display:none!important}
+#aiChatPanel[hidden]{display:none}
+#alertToasts{z-index:85;right:20px;bottom:96px;width:min(380px,calc(100vw - 32px))}
+body.dm-thread-open #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+/* thread header/composer: solid glass both themes (light header was washing out) */
+.dm-thread-head{position:sticky;top:0;z-index:5;color:var(--text);
+ background:rgba(12,12,24,.92);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5)}
+html[data-theme="light"] .dm-thread-head{background:rgba(255,255,255,.94)}
+.dm-composer{position:sticky;bottom:0;z-index:5;background:rgba(12,12,24,.92);
+ backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5)}
+html[data-theme="light"] .dm-composer{background:rgba(255,255,255,.94)}
+.dm-thread-head .avatar{width:36px;height:36px;font-size:14px}
+.dm-thread-who b{font-size:15px}
+.dm-thread-who small{font-size:12px;color:var(--muted)}
+.dm-empty.small p{font-size:14px;margin:0}
+@media(max-width:640px){
+ body.panel-open .center{backdrop-filter:none;-webkit-backdrop-filter:none}
+ #messagesPanel{z-index:80;height:100dvh;overflow:hidden}
+ .dm-wrap{height:100dvh}
+ .dm-thread-wrap{height:100dvh;min-height:0}
+ .dm-head{padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(12,12,24,.92)}
+ html[data-theme="light"] .dm-head{background:rgba(255,255,255,.94)}
+ .dm-head h2{font-size:18px}
+ .dm-thread-head{gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+ .dm-back{width:34px;height:34px;font-size:15px}
+ .dm-thread{flex:1;min-height:0;padding:14px 12px 18px}
+ .dm-empty.small{padding:18px 14px}
+ .dm-bubble{font-size:14.5px;padding:9px 13px}
+ .dm-composer{gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+ .dm-composer textarea{font-size:16px;padding:9px 13px;border-radius:18px}
+ .dm-send{width:40px;height:40px;font-size:15px}
+ .dm-conv .avatar{width:40px;height:40px;font-size:15px}
+ .dm-conv-top b{font-size:15px}
+ /* alert toasts: compact, above bottom nav, never over a composer */
+ #alertToasts{left:12px;right:12px;width:auto;max-width:420px;margin-left:auto;
+  bottom:calc(92px + env(safe-area-inset-bottom));gap:8px}
+ .alert-toast{gap:10px;padding:12px 13px;border-radius:16px}
+ .alert-toast .avatar{width:36px;height:36px;font-size:14px}
+ .alert-toast b{font-size:14px}
+ .alert-toast p{font-size:13px;line-height:1.45;-webkit-line-clamp:2;margin:2px 0 3px}
+ .alert-toast small{font-size:12px}
+}

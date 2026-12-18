@@ -1126,8 +1126,6 @@ restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAl
         tls=[...secs[2].querySelectorAll('.tl')],tlBox=secs[2].querySelector('.story-timeline'),
         counters=[...secs[3].querySelectorAll('[data-count]')],
         statCards=[...secs[3].querySelectorAll('.stat')],
-        fills=[...secs[3].querySelectorAll('.poll-fill')],
-        pcts=[...secs[3].querySelectorAll('.poll-pct')],
         scards=[...secs[4].querySelectorAll('.scard')],
         ticks=[...secs[4].querySelectorAll('.story-tick')],
         heroN=secs[0].querySelector('.story-n'),hint=secs[0].querySelector('.story-scrollhint'),
@@ -1336,9 +1334,7 @@ function buildPalette(hueBase){
         statCards.forEach((el,j)=>{const e=easeBack(enter*1.5-.3-j*.13);
           el.style.transform=`perspective(720px) rotateY(${(tiltX*11*c+(j-1)*4*c).toFixed(2)}deg) rotateX(${(-tiltY*9*c).toFixed(2)}deg) translate3d(0,${((1-e)*34).toFixed(1)}px,0) scale(${(.9+.1*e).toFixed(3)})`;
           el.style.boxShadow=`0 ${(10+30*cq).toFixed(0)}px ${(24+50*cq).toFixed(0)}px rgba(0,0,0,${(.15+.22*cq).toFixed(2)}),inset 0 1px 0 rgba(255,255,255,.3)`});
-        const pe=easeOut(enter*1.45-.5);
-        fills.forEach(f=>{const v=Math.round(+f.dataset.pct*pe*2)/2;if(f._v!==v){f._v=v;f.style.width=v+'%'}});
-        pcts.forEach(f=>{const v=Math.round(+f.dataset.pct*pe);if(f._v!==v){f._v=v;f.textContent=v+'%'}})}
+}
       if(i===4&&enter>0){scards.forEach((el,j)=>{const e=easeOut(enter*1.45-.28-j*.14);
           el.style.transform=`perspective(760px) rotateY(${(d*-19+(j?7:-7)*c+tiltX*13*c).toFixed(2)}deg) rotateX(${(d*9-tiltY*10*c).toFixed(2)}deg) translate3d(0,${((1-e)*44).toFixed(1)}px,0) scale(${(1+.035*c).toFixed(3)})`;
           el.style.boxShadow=`0 ${(12+34*cq).toFixed(0)}px ${(26+56*cq).toFixed(0)}px rgba(0,0,0,${(.16+.24*cq).toFixed(2)}),inset 0 1px 0 rgba(255,255,255,.32)`;
@@ -1359,8 +1355,6 @@ function buildPalette(hueBase){
   function reducedSetup(){
     secs.forEach(s=>s.classList.add('in'));
     counters.forEach(el=>el.textContent=el.dataset.count);
-    fills.forEach(f=>f.style.width=f.dataset.pct+'%');
-    pcts.forEach(f=>f.textContent=f.dataset.pct+'%');
     const upd=()=>{let n=0,nd=1e9;secs.forEach((s,i)=>{const dd=Math.abs(scroller.scrollTop-s.offsetTop);
       if(dd<nd){nd=dd;n=i}});dots.forEach((d,j)=>d.classList.toggle('on',j===n));
 };

@@ -1,5 +1,18 @@
 const cfg=window.NEURAL_CONFIG||{};
 let token=localStorage.getItem('neural_token'),user=null,cursor=null,query='',topic='All',tab='foryou',loading=false,exhausted=false,demoMode=false;
+let pool=[],loopCount=0,instanceSeq=0;
+const loopEnabled=()=>tab==='foryou'&&topic==='All'&&!query;
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function appendLoop(){
+ if(!pool.length)return false;
+ loopCount++;
+ let batch=shuffle(pool);
+ const lastId=+($('#feed .post:last-of-type')?.dataset.id||0);
+ if(batch.length>1&&batch[0].id===lastId)[batch[0],batch[1]]=[batch[1],batch[0]];
+ $('#feed').insertAdjacentHTML('beforeend',`<div class="loop-divider" style="padding:18px 16px;text-align:center;color:#71767b;font-size:14px;border-bottom:1px solid #2f3336">↻ Back to top — new takes daily</div>`+batch.map(postHtml).join(''));
+ return true;
+}
+function maybeFill(){requestAnimationFrame(()=>{const r=$('#sentinel').getBoundingClientRect();if(loopEnabled()&&exhausted&&r.top<innerHeight+600)load()})}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
@@ -40,14 +53,19 @@ function postHtml(p){
    <button data-act="share" data-id="${p.id}" aria-label="Share"><span class="ic">↗</span></button>
    <button data-act="report" data-id="${p.id}" aria-label="Report"><span class="ic">⚑</span></button>
   </div>
-  <div class="comments" id="comments-${p.id}"></div>
+  <div class="comments" id="comments-${p.id}-${instanceSeq++}"></div>
  </div></article>`;
 }
 const skeleton=()=>Array(4).fill('<div class="skeleton"><div class="sk sk-av"></div><div class="sk-lines"><div class="sk sk-line" style="width:38%"></div><div class="sk sk-line" style="width:92%"></div><div class="sk sk-line" style="width:64%"></div></div></div>').join('');
-function setEnd(html){const e=$('#feedEnd');if(html){e.innerHTML=html;e.hidden=false}else e.hidden=true;$('#more').hidden=exhausted||!!html}
+function setEnd(html){const e=$('#feedEnd');if(html){e.innerHTML=html;e.hidden=false}else e.hidden=true;$('#more').hidden=(exhausted&&!loopEnabled())||!!html}
 async function load(reset=false){
- if(loading)return;if(exhausted&&!reset)return;loading=true;
- if(reset){cursor=null;exhausted=false;$('#feed').innerHTML=skeleton();setEnd('')}
+ if(loading)return;
+ if(exhausted&&!reset){
+   if(loopEnabled()&&appendLoop()){updateSearchStatus();maybeFill()}
+   return;
+ }
+ loading=true;
+ if(reset){cursor=null;exhausted=false;pool=[];loopCount=0;$('#feed').innerHTML=skeleton();setEnd('')}
  try{
   let q=`/rest/v1/posts?select=*&order=created_at.desc,id.desc&limit=20`;
   if(cursor)q+=`&id=lt.${cursor}`;if(topic!=='All')q+=`&topic=eq.${encodeURIComponent(topic)}`;
@@ -56,19 +74,27 @@ async function load(reset=false){
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
   if(tab==='saved')rows=rows.filter(p=>saved.has(p.id));
   if(reset)$('#feed').innerHTML='';
-  if(rows.length){cursor=rows[rows.length-1].id;$('#feed').insertAdjacentHTML('beforeend',rows.map(postHtml).join(''))}
-  if(rows.length<20){exhausted=true;setEnd(rows.length||$('#feed').children.length?'<b>You\'re all caught up</b>New AI takes drop daily at 9:45 AM IST.':'<b>No results</b>Try GPT, Claude, agents — or post the first take.')}
+  if(rows.length){cursor=rows[rows.length-1].id;
+    rows.forEach(p=>{if(!pool.some(x=>x.id===p.id))pool.push(p)});
+    $('#feed').insertAdjacentHTML('beforeend',rows.map(postHtml).join(''))}
+  if(rows.length<20){
+    exhausted=true;
+    if(loopEnabled()&&pool.length){setEnd('');appendLoop()}
+    else setEnd(pool.length?'<b>You\'re all caught up</b>New AI takes drop daily at 9:45 AM IST.':'<b>No results</b>Try GPT, Claude, agents — or post the first take.');
+  }
  }catch(e){
   demoMode=true;let rows=demo.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query)&&(topic==='All'||p.topic===topic));
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
   if(tab==='saved')rows=rows.filter(p=>saved.has(p.id));
-  $('#feed').innerHTML=rows.map(postHtml).join('');exhausted=true;
-  setEnd(rows.length?'<b>You\'re all caught up</b>Demo feed — live posts appear when connected.':'<b>No results</b>Try GPT, Claude, agents.');
+  pool=rows;exhausted=true;
+  $('#feed').innerHTML=rows.map(postHtml).join('');
+  if(loopEnabled()&&rows.length){setEnd('');appendLoop()}
+  else setEnd(rows.length?'<b>You\'re all caught up</b>Demo feed — live posts appear when connected.':'<b>No results</b>Try GPT, Claude, agents.');
  }
- loading=false;updateSearchStatus();
+ loading=false;updateSearchStatus();maybeFill();
 }
 function updateSearchStatus(){const s=$('#searchStatus');
- if(query){s.hidden=false;s.innerHTML=`Results for <b>${esc(query)}</b> · ${$('#feed').children.length} post(s) <button id="clearQ" style="color:#1d9bf0;font-weight:700">Clear</button>`;
+ if(query){s.hidden=false;s.innerHTML=`Results for <b>${esc(query)}</b> · ${$('#feed').querySelectorAll('.post').length} post(s) <button id="clearQ" style="color:#1d9bf0;font-weight:700">Clear</button>`;
   $('#clearQ').onclick=()=>{$('#search').value='';query='';$('#clearSearch').hidden=true;load(true)}}
  else s.hidden=true}
 /* actions: instant toggle, then sync */
@@ -106,7 +132,7 @@ async function toggleFollow(btn){
  if(tab==='following')load(true);
 }
 async function toggleComments(id,btn){
- const box=$('#comments-'+id),open=box.classList.toggle('open');if(!open)return;
+ const box=btn.closest('.post')?.querySelector('.comments');if(!box)return;const open=box.classList.toggle('open');if(!open)return;
  box.innerHTML='<p style="color:#71767b;font-size:14px">Loading replies…</p>';
  let rows=[];
  if(!demoMode){try{rows=await api(`/rest/v1/comments?select=*&post_id=eq.${id}&order=created_at.asc&limit=50`)}catch{}}
@@ -208,7 +234,7 @@ $('#searchForm').onsubmit=e=>{e.preventDefault();query=$('#search').value.trim()
 $('#clearSearch').onclick=()=>{$('#search').value='';query='';$('#clearSearch').hidden=true;load(true)};
 $('#refreshBtn').onclick=()=>{load(true);toast('Feed refreshed')};
 $('#more').onclick=()=>load();
-new IntersectionObserver(es=>{if(es[0].isIntersecting&&!exhausted)load()},{rootMargin:'600px'}).observe($('#sentinel'));
+new IntersectionObserver(es=>{if(es[0].isIntersecting&&(!exhausted||loopEnabled()))load()},{rootMargin:'600px'}).observe($('#sentinel'));
 /* sidebar */
 $('#trending').innerHTML=TRENDS.map(([t,n])=>`<button class="trend" data-trend="${esc(t.replace('#',''))}"><div><small>AI · Trending</small><b>${esc(t)}</b><small>${n}</small></div></button>`).join('');
 $$('#trending [data-trend]').forEach(b=>b.onclick=()=>{$('#search').value=b.dataset.trend;query=b.dataset.trend;$('#clearSearch').hidden=false;load(true);window.scrollTo({top:0,behavior:'smooth'})});

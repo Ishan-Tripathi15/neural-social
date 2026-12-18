@@ -5,9 +5,9 @@
      so a new deploy appears on the next visit, never stuck stale.
    - NEVER cache API/auth: cross-origin requests (Supabase) and any
      /auth or /rest path go straight to network. */
-const CACHE = 'neural-v20261219m';
-const CORE = ['/', '/index.html', '/styles.css?v=20261219m', '/app.js?v=20261219m',
-  '/lib.js?v=20261219m', '/config.js?v=20261219m', '/manifest.json',
+const CACHE = 'neural-v20261219n';
+const CORE = ['/', '/index.html', '/styles.css?v=20261219n', '/app.js?v=20261219n',
+  '/lib.js?v=20261219n', '/config.js?v=20261219n', '/manifest.json',
   '/icon.svg', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/og.png'];
 
 self.addEventListener('install', e => {

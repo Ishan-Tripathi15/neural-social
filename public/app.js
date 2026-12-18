@@ -796,7 +796,8 @@ function renderDashboard(tabName='overview'){
  const h='@'+prof.handle,ints=getInterests(),acts=store.get('neural_activity_'+userKey(),[]);
  const mine=dashPosts('posts'),likedPosts=dashPosts('liked'),savedPosts=dashPosts('saved');
  const followers=dashFollowers??(user?base([...h].reduce((a,c)=>a+c.charCodeAt(0),0),9):0);
- const stats=[[mine.length,'My posts'],[liked.size,'Liked'],[saved.size,'Saved'],[following.size,'Following'],[followers,'Followers'],[myVote?1:0,'Debate votes'],[reported.size,'Reports'],[acts.length,'Actions']];
+ const unread=store.get('neural_alerts_'+userKey(),[]).filter(a=>a&&!a.read).length;
+ const stats=[[liked.size,'Liked'],[saved.size,'Saved'],[myVote?1:0,'Debate votes'],[reported.size,'Reports'],[acts.length,'Actions'],[unread,'Unread alerts']];
  let body='';
  if(dashTab==='overview'){
   body=`<div class="stat-grid">${stats.map(([n,l])=>`<div class="stat"><b>${fmt(n)}</b><span>${l}</span></div>`).join('')}</div>

@@ -1,0 +1,1 @@
+{"name":"neural-social","private":true,"scripts":{"test":"node tests/test.mjs","pipeline":"node scripts/pipeline.mjs","dev":"npx wrangler pages dev public"}}

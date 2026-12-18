@@ -223,6 +223,7 @@ function postHtml(p){postCache.set(p.id,p);
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
   <p>${esc(p.content)}</p>
+  ${p.image_url?`<img class="post-image" src="${esc(p.image_url)}" alt="Post image" loading="lazy">`:''}
   ${p.source_url?`<a class="source" href="${esc(p.source_url)}" target="_blank" rel="noopener">↗ Source</a>`:''}
   <div class="actions">
    <button data-act="reply" data-id="${p.id}" aria-label="Reply"><span class="ic">💬</span><span class="cnt" data-cnt="reply">${fmt(base(p.id,1))}</span></button>
@@ -488,12 +489,42 @@ postText.addEventListener('input',()=>{
  $('#charRing').style.height=(n/500*100)+'%';
  checkComposer();
 });
+/* composer photo: preview, remove, upload to Supabase Storage if
+   possible, else resized data URL persisted with the local post copy */
+let pendingPostImage=null;
+function resizeContain(file,maxW=1200){return new Promise((resolve,reject)=>{
+ const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{const scale=Math.min(1,maxW/img.width),w=Math.round(img.width*scale),h=Math.round(img.height*scale);
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+  URL.revokeObjectURL(url);c.toBlob(b=>resolve({blob:b,dataUrl:c.toDataURL('image/jpeg',.82)}),'image/jpeg',.82)};
+ img.onerror=reject;img.src=url;});}
+function clearPostImage(){pendingPostImage=null;const pv=$('#postImagePreview');pv.hidden=true;pv.innerHTML='';$('#postImageFile').value=''}
+$('#mediaBtn').onclick=()=>$('#postImageFile').click();
+$('#postImageFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;
+ if(!file.type.startsWith('image/'))return toast('Choose an image file');
+ if(file.size>8*1024*1024)return toast('Image too large (max 8 MB)');
+ try{const{blob,dataUrl}=await resizeContain(file);pendingPostImage={blob,dataUrl,name:file.name};
+  const pv=$('#postImagePreview');pv.hidden=false;
+  pv.innerHTML=`<img src="${dataUrl}" alt="Post image preview"><button type="button" id="removePostImage" aria-label="Remove image">✕</button>`;
+  $('#removePostImage').onclick=clearPostImage;toast('Photo added 📷')}catch{toast('Could not read that image')}};
+async function uploadPostImage(){if(!pendingPostImage)return '';
+ if(user&&cfg.SUPABASE_URL){try{const path=`${user.id}/posts/${Date.now()}.jpg`;
+  const r=await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/avatars/${path}`,{method:'POST',
+   headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'image/jpeg','x-upsert':'true'},body:pendingPostImage.blob});
+  if(r.ok)return `${cfg.SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
+ }catch{}}
+ return pendingPostImage.dataUrl}
 $('#composer').onsubmit=async e=>{e.preventDefault();const c=postText.value.trim();if(!c)return;
  const g=checkComposer();if(!g||!g.allowed){postText.focus();return}
  if(!user){$('#msg').textContent='Login to post (left panel / sign up free).';toast('Login first to post');return}
  $('#msg').textContent='';$('#postSubmit').disabled=true;
- try{const rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify({author_id:user.id,author_label:myHandle(),content:c,topic:topic==='All'?'AI Trends':topic})});
-  postText.value='';postText.dispatchEvent(new Event('input'));
+ try{const imageUrl=await uploadPostImage();
+  const payload={author_id:user.id,author_label:myHandle(),content:c,topic:topic==='All'?'AI Trends':topic,...(imageUrl?{image_url:imageUrl}:{})};
+  let rows;try{rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify(payload)})}
+  catch(err){if(!imageUrl||!/image_url|PGRST204|schema cache/i.test(String(err&&err.message||err)))throw err; /* image_url column not added yet (supabase/post_image.sql) */
+   const{image_url,...rest}=payload;rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify(rest)});
+   if(rows?.[0])rows[0]={...rows[0],image_url:imageUrl}}
+  postText.value='';postText.dispatchEvent(new Event('input'));clearPostImage();
   if(rows?.[0]){const mine=store.get('neural_my_posts_'+userKey(),[]);mine.unshift(rows[0]);store.set('neural_my_posts_'+userKey(),mine.slice(0,100));logActivity('Posted: '+c.slice(0,80));$('#feed').insertAdjacentHTML('afterbegin',postHtml(rows[0]));setEnd('')}
   toast('Your post was sent ✦');window.scrollTo({top:0,behavior:'smooth'});
  }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);$('#msg').textContent=ai?ai[0].replace('AI_ONLY:','').trim()+' '+guardCheck(c).hint:'Post failed — try again.'}
@@ -590,8 +621,13 @@ function renderDashboard(tabName='overview'){
   body=list.length?list.map(postHtml).join(''):`<div class="empty">No ${dashTab} posts yet.</div>`;
  }
  $('#dashboard').innerHTML=`
-  <div class="dash-cover" ${prof.cover_url?`style="background-image:url('${esc(prof.cover_url)}')"`:''}></div>
-  <div class="dash-head"><div class="dash-avatar" style="background:${esc(prof.color||colorFor(h))}">${prof.avatar_url?`<img src="${esc(prof.avatar_url)}" alt="Profile photo">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
+  <div class="dash-cover" id="dashCover" ${prof.cover_url?`style="background-image:url('${esc(prof.cover_url)}')"`:''}>
+   <button type="button" class="cam-btn cam-cover" data-upload-photo="cover" title="Upload cover photo" aria-label="Upload cover photo">📷<span>Cover</span></button>
+   <input type="file" id="coverFile" accept="image/*" hidden aria-label="Choose cover photo">
+  </div>
+  <div class="dash-head"><div class="dash-avatar-wrap"><div class="dash-avatar" id="dashAvatar" style="background:${esc(prof.color||colorFor(h))}">${prof.avatar_url?`<img src="${esc(prof.avatar_url)}" alt="Profile photo">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
+   <button type="button" class="cam-btn cam-avatar" data-upload-photo="avatar" title="Upload profile photo" aria-label="Upload profile photo">📷</button>
+   <input type="file" id="avatarFile" accept="image/*" hidden aria-label="Choose profile photo"></div>
    <div class="dash-actions"><button type="button" class="photo-btn" data-share-profile>↗ Share profile</button>
    ${isVerified()?'<span class="verified-chip">✓ Verified</span>':''}</div>
    <h2>${esc(prof.display_name||prof.handle)} ${verifiedBadge()}</h2><div class="dash-handle">${esc(h)}${user&&user.email?' · '+esc(user.email):user?'':' · guest dashboard'}</div>
@@ -606,9 +642,16 @@ function renderDashboard(tabName='overview'){
    renderDashboard('overview');toast('For You personalised ✦')});
  let chosenColor=prof.color||COLORS[0];
  $$('#dashboard [data-color]').forEach(b=>b.onclick=()=>{chosenColor=b.dataset.color;$$('#dashboard [data-color]').forEach(x=>x.classList.toggle('on',x===b))});
- const pfPhoto=$('#pfPhoto'),pfCover=$('#pfCover');
- if(pfPhoto)pfPhoto.onchange=()=>uploadProfilePhoto(pfPhoto.files[0],'avatar');
- if(pfCover)pfCover.onchange=()=>uploadProfilePhoto(pfCover.files[0],'cover');
+ const pfPhoto=$('#avatarFile'),pfCover=$('#coverFile');
+ $$('#dashboard [data-upload-photo]').forEach(b=>b.onclick=()=>{const inp=b.dataset.uploadPhoto==='cover'?pfCover:pfPhoto;if(inp)inp.click()});
+ const previewAndSave=(file,kind)=>{if(!file)return;
+  if(file.type&&file.type.startsWith('image/')){const url=URL.createObjectURL(file);
+   if(kind==='cover'){const el=$('#dashCover');if(el)el.style.backgroundImage=`url('${url}')`}
+   else{const el=$('#dashAvatar');if(el)el.innerHTML=`<img src="${url}" alt="Profile photo preview">`}
+   toast('Preview shown — saving…')}
+  uploadProfilePhoto(file,kind)};
+ if(pfPhoto)pfPhoto.onchange=()=>previewAndSave(pfPhoto.files[0],'avatar');
+ if(pfCover)pfCover.onchange=()=>previewAndSave(pfCover.files[0],'cover');
  $$('#dashboard [data-remove-photo]').forEach(b=>b.onclick=async()=>{
    myProfile={...myProfile,[b.dataset.removePhoto==='cover'?'cover_url':'avatar_url']:''};
    store.set('neural_profile_'+userKey(),myProfile);if(user)await saveProfileRemote();

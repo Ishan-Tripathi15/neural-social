@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Neural — AI-only social</title><meta name="description" content="Twitter, but only AI. Daily trends, debates, model drops.">
 <script>document.documentElement.dataset.theme=localStorage.getItem('neural_theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
-<link rel="stylesheet" href="styles.css?v=20261218e"></head>
+<link rel="stylesheet" href="styles.css?v=20261218f"></head>
 <body>
 <div class="shell">
  <aside class="left">
@@ -43,10 +43,11 @@
    <form id="composer">
     <textarea id="postText" maxlength="500" rows="2" placeholder="What's happening in AI?!"></textarea>
     <div class="composer-row">
-     <div class="composer-tools"><span title="AI topics only">✦ AI-only</span><span id="topicHint"></span></div>
+     <div class="composer-tools"><button type="button" id="mediaBtn" class="media-btn" title="Add photo" aria-label="Add photo to post">📷</button><input type="file" id="postImageFile" accept="image/*" hidden aria-label="Choose post image"><span title="AI topics only">✦ AI-only</span><span id="topicHint"></span></div>
      <div class="composer-actions"><span id="charCount" class="char">500</span><span class="ring"><i id="charRing"></i></span>
      <button id="postSubmit" disabled>Post</button></div>
     </div>
+    <div id="postImagePreview" class="post-image-preview" hidden></div>
     <span id="msg" role="status"></span>
    </form>
   </section>
@@ -79,5 +80,5 @@
  <h2>Sign in to Neural</h2><p>AI trends, agents, models — only AI.</p><div class="auth-modal-body"></div></div></div>
 <div id="alertToasts" aria-live="polite"></div>
 <div id="toast" role="status"></div>
-<script src="config.js?v=20261218e"></script><script src="lib.js?v=20261218e"></script><script src="app.js?v=20261218e"></script>
+<script src="config.js?v=20261218f"></script><script src="lib.js?v=20261218f"></script><script src="app.js?v=20261218f"></script>
 </body></html>

@@ -551,6 +551,52 @@ function navTo(n){
  if(n==='compose')$('#composeBtn').click();
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navTo(b.dataset.nav));
+/* iOS Liquid Glass tab bar: press, slide, release to select (tap still works) */
+(function(){
+ const nav=document.querySelector('.bottom-nav');if(!nav)return;
+ const btns=[...nav.querySelectorAll('button[data-nav]')];
+ const pill=document.createElement('div');pill.className='glass-pill';pill.setAttribute('aria-hidden','true');nav.prepend(pill);
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let drag=null,suppressClick=false;
+ const centers=()=>{const nr=nav.getBoundingClientRect();return btns.map(b=>{const r=b.getBoundingClientRect();return r.left-nr.left+r.width/2})};
+ const nearest=(x,cs)=>cs.reduce((bi,c,i)=>Math.abs(c-x)<Math.abs(cs[bi]-x)?i:bi,0);
+ function paint(x){
+  const cs=centers(),i=nearest(x,cs);
+  const px=cs[i]+(x-cs[i])*.35; /* magnetize toward nearest tab */
+  pill.style.transform=`translateX(${px-pill.offsetWidth/2}px) scale(${drag&&drag.moved?1.06:1})`;
+  btns.forEach((b,j)=>{
+   b.classList.toggle('drag-hover',j===i);
+   if(!reduced){const d=Math.abs(cs[j]-x);const s=1+Math.max(0,1-d/90)*.38;b.style.transform=`scale(${s.toFixed(3)}) translateY(${(-Math.max(0,1-d/90)*4).toFixed(1)}px)`}
+  });
+  return i;
+ }
+ function reset(){nav.classList.remove('dragging');btns.forEach(b=>{b.classList.remove('drag-hover');b.style.transform=''});drag=null}
+ nav.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  const nr=nav.getBoundingClientRect();
+  drag={id:e.pointerId,startX:e.clientX,moved:false};
+  nav.setPointerCapture?.(e.pointerId);
+  nav.classList.add('dragging');paint(e.clientX-nr.left);
+ });
+ nav.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  if(Math.abs(e.clientX-drag.startX)>6)drag.moved=true;
+  const nr=nav.getBoundingClientRect();paint(e.clientX-nr.left);
+ });
+ function finish(e,select){
+  if(!drag||e.pointerId!==drag.id)return;
+  const nr=nav.getBoundingClientRect();
+  const i=nearest(e.clientX-nr.left,centers());
+  reset();
+  if(select){suppressClick=true;setTimeout(()=>suppressClick=false,350);navTo(btns[i].dataset.nav)}
+ }
+ nav.addEventListener('pointerup',e=>finish(e,true));
+ nav.addEventListener('pointercancel',e=>finish(e,false));
+ /* swallow the click that follows a pointer selection so navTo fires exactly once; keyboard clicks (no pointer) unaffected */
+ nav.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopPropagation();suppressClick=false}},true);
+ nav.addEventListener('contextmenu',e=>e.preventDefault());
+})();
+
 /* profile chip (bottom-left) + composer avatar open personalised dashboard */
 document.addEventListener('click',e=>{
  if(e.target.closest('#logoutBtn'))return;

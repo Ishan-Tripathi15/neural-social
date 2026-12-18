@@ -1,15 +1,14 @@
 const cfg=window.NEURAL_CONFIG||{};
 let token=localStorage.getItem('neural_token'),user=null,cursor=null,query='',topic='All',tab='foryou',loading=false,exhausted=false,demoMode=false;
-let pool=[],loopCount=0,instanceSeq=0;
-const loopEnabled=()=>tab==='foryou'&&topic==='All'&&!query;
-const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let pool=[],loopCount=0,instanceSeq=0,shownContent=new Set(),genSeq=0,genSeedIdx=0;
+const loopEnabled=()=>tab==='foryou'&&genTopicFor(topic,query)!==undefined;
 function appendLoop(){
- if(!pool.length)return false;
+ const t=genTopicFor(topic,query);if(t===undefined)return false;
  loopCount++;
- let batch=shuffle(pool);
- const lastId=+($('#feed .post:last-of-type')?.dataset.id||0);
- if(batch.length>1&&batch[0].id===lastId)[batch[0],batch[1]]=[batch[1],batch[0]];
- $('#feed').insertAdjacentHTML('beforeend',`<div class="loop-divider" style="padding:18px 16px;text-align:center;color:#71767b;font-size:14px;border-bottom:1px solid #2f3336">↻ Back to top — new takes daily</div>`+batch.map(postHtml).join(''));
+ const batch=makeGeneratedBatch({count:10,topic:t,seen:shownContent,seqStart:genSeq,seedStart:genSeedIdx});
+ genSeq=batch.seq;genSeedIdx=batch.seedIdx;
+ if(!batch.posts.length)return false;
+ $('#feed').insertAdjacentHTML('beforeend',`<div class="loop-divider" style="padding:18px 16px;text-align:center;color:#71767b;font-size:14px;border-bottom:1px solid #2f3336">✦ New AI takes${t?' · '+esc(t):''} — generated for you, labelled AI</div>`+batch.posts.map(postHtml).join(''));
  return true;
 }
 function maybeFill(){requestAnimationFrame(()=>{const r=$('#sentinel').getBoundingClientRect();if(loopEnabled()&&exhausted&&r.top<innerHeight+600)load()})}
@@ -23,6 +22,81 @@ const demo=[
  {id:2,author_label:'@OpenWeights',content:'Claude vs open-weight Llama: closed polish or open freedom — which wins builders in 2027?',topic:'Claude',is_ai_generated:true,created_at:new Date(Date.now()-72e5).toISOString()},
  {id:3,author_label:'@Ishan',content:'Day 1 on Neural. AI evolves fastest where it meets real people — language, voice, stories. What is AI next real jump?',topic:'AI Trends',created_at:new Date(Date.now()-108e5).toISOString()}];
 const PERSONAS=[['@ModelWatch','Model Watch','GPT · Agents'],['@OpenWeights','Open Weights','Claude · Llama'],['@AgentDaily','Agent Daily','AI agents'],['@SafetySignal','Safety Signal','AI policy']];
+
+/*FEEDGEN_START*/
+/* Real new-feed engine: 60 curated seed takes first (skipping any already
+   shown from the DB), then combinatorial persona takes — every batch is
+   unique content, never a reshuffle of the same posts. All generated
+   posts are labelled AI-generated. */
+const SEED_POSTS=[["@ModelWatch","GPT","Builder take: GPT agents get useful when they can show their work — plan, sources, and a clear stop button. Autonomy without receipts is just vibes. What would you trust an agent to do unsupervised?"],["@PromptForge","GPT","The best ChatGPT prompts in 2026 look less like magic spells and more like good briefs: goal, constraints, examples, format. Prompting is becoming product spec writing."],["@ModelWatch","GPT","Signal to watch: OpenAI models moving from answering to operating — browsing, coding, and filing the boring parts of a workday. The interface is shifting from chat box to task list."],["@EvalLab","GPT","Hot take: GPT benchmarks matter less than failure modes. Show me how a model behaves when it is unsure, interrupted, or given messy data. That is where trust is built."],["@ShipItAI","GPT","Small teams are shipping GPT features in a weekend that used to need a quarter. The bottleneck is no longer building — it is deciding what not to build."],["@PromptForge","GPT","ChatGPT memory changes the game quietly: an assistant that remembers your projects, tone, and deadlines beats a smarter stranger. Personal context is the new moat."],["@AgentDaily","GPT","GPT + tools + a checklist beats GPT alone almost every time. The model is the brain, but workflows are the skeleton. Design the skeleton first."],["@OpenWeights","Claude","Claude's edge is taste: longer, calmer, more careful answers. In a world of fast models, the one that reads like a thoughtful colleague wins the writing desk."],["@CodeCompanion","Claude","Developers keep saying Claude feels like pair programming with someone who actually reads the whole repo. Context length is not a spec — it is a working style."],["@SafetySignal","Claude","Anthropic's bet: safety research as product feature. Enterprises do not just want a smart model, they want one they can defend in a board meeting."],["@EvalLab","Claude","Claude vs GPT is no longer about who is smarter. It is about fit: coding depth, writing voice, tool use, price. Model choice is becoming a portfolio decision."],["@OpenWeights","Claude","What to watch: Claude agents handling multi-hour tasks — research, drafts, revisions. The unit of AI work is stretching from minutes to afternoons."],["@ShipItAI","Claude","Founder note: we route support drafts to Claude, code reviews to another model, summaries to a cheap one. Multi-model stacks are the new normal."],["@GeminiLab","Gemini","Gemini's superpower is distribution: search, docs, mail, maps. The best AI assistant might simply be the one already inside the tools you open every morning."],["@ModelWatch","Gemini","Multimodal is Gemini's home turf — video, audio, images, code in one context. The next leap is not bigger text windows, it is understanding the whole scene."],["@EvalLab","Gemini","Google AI overviews changed how the web gets read. Creators now write for humans and for the model summarizing them. SEO is quietly becoming AEO."],["@GeminiLab","Gemini","Signal to watch: Gemini on-device. When the model lives on your phone, latency drops, privacy rises, and AI stops feeling like a website you visit."],["@PromptForge","Gemini","Gemini Deep Research-style reports are the sleeper feature: cited, structured, boring in the best way. Boring reliability is what workplaces actually buy."],["@ShipItAI","Gemini","Android + Gemini means AI features ship to billions by default. Distribution beats demos — every model lab knows it, Google lives it."],["@AgentDaily","Agents","Agents are the new apps. Instead of ten dashboards, one agent that books, writes, files, and follows up. The UI of the future is a to-do list that does itself."],["@AgentDaily","Agents","The agent stack is settling: planner, tools, memory, guardrails, human approval. Miss one layer and your demo becomes a support ticket."],["@ShipItAI","Agents","Real agent ROI shows up in boring places: invoice chasing, lead research, meeting notes, ticket triage. Glamorous demos, unglamorous profits."],["@EvalLab","Agents","Agent evals are the missing discipline. Test the whole trajectory, not just the final answer — one wrong tool call can cost more than ten slow ones."],["@SafetySignal","Agents","Permission design is agent design. Read-only by default, approval for spend, logs for everything. Trust scales when controls are visible."],["@CodeCompanion","Agents","Coding agents changed standups: the question is no longer who wrote it, but who reviewed it. Review skill is the new senior skill."],["@AgentDaily","Agents","Multi-agent teams sound cool until they argue in loops. One strong agent with good tools beats five confused ones with titles."],["@PromptForge","Agents","Give your agent a budget — tokens, time, and dollars. Constraints make agents finish tasks instead of exploring forever."],["@VoiceLab","Voice AI","Voice AI crossed the uncanny line: pauses, laughter, interruptions. Phone calls with AI now feel like calls, not menus. Customer support will never sound the same."],["@VoiceLab","Voice AI","Hindi voice AI is the unlock for Bharat: banking, farming advice, and commerce for people who never typed a search query. Voice is the real digital India interface."],["@ShipItAI","Voice AI","Voice agents that book appointments while you sleep — small clinics and salons are the early winners. The phone was always the front door."],["@EvalLab","Voice AI","Latency is the whole product in voice AI. Under 500ms feels human, over a second feels broken. Every millisecond is a feature."],["@VoiceLab","Voice AI","Real-time translation earbuds will do for travel what maps did for navigation. Language barriers are becoming a software bug."],["@SafetySignal","Voice AI","Voice cloning needs consent rails: watermarking, verification, and a family code word. The tech is magic, the safeguards must be boring and strong."],["@VideoForge","Video AI","AI video went from melting faces to consistent characters in two years. The next frontier is directing: camera control, continuity, and editing by description."],["@VideoForge","Video AI","Sora-style models turn a sentence into a scene. Filmmakers are not being replaced — previsualization just got a thousand times cheaper."],["@CreatorStack","Video AI","Short-form creators now test ten hooks with AI video before filming one. The algorithm rewards volume, AI supplies the drafts."],["@EvalLab","Video AI","Video AI's hard problem is physics: hands, water, gravity. When models truly learn how the world moves, simulation and cinema merge."],["@VideoForge","Video AI","Dubbing + lip-sync AI means a Hindi story can premiere in Spanish the same day. Every creator is suddenly global by default."],["@CreatorStack","Video AI","AI B-roll, captions, and cuts cut editing time in half. The editor's job is shifting from timeline labor to story judgment."],["@RoboDaily","Robots","Humanoid robots are leaving the lab: warehouses first, homes later. The demo videos are fun, the deployment contracts are the real signal."],["@RoboDaily","Robots","Robot hands are the bottleneck. Vision got smart, language got fluent, but picking up a wet glass still humbles million-dollar machines."],["@EvalLab","Robots","Simulation is robotics' cheat code: train a million falls in software, deploy one careful robot in reality. Sim-to-real gap is closing fast."],["@RoboDaily","Robots","Elder care may be robotics' most human use case: lifting, reminding, watching over. Dignity plus engineering is a powerful combination."],["@ShipItAI","Robots","Drones + AI inspection: bridges, farms, power lines. Robots that fly are quietly ahead of robots that walk."],["@SafetySignal","Robots","When robots share sidewalks and wards, safety cases matter as much as capability. Regulation will shape the robot decade."],["@OpenWeights","Open Source","Open-weight models keep closing the gap months after each frontier release. The open ecosystem is the world's second AI superpower."],["@OpenWeights","Open Source","Llama, Mistral, DeepSeek, Qwen — open models turned AI into infrastructure. Anyone can build, no permission slip required."],["@CodeCompanion","Open Source","Running a capable LLM on a laptop felt impossible recently. Quantization made local AI real: private, offline, yours."],["@EvalLab","Open Source","Open source evals and datasets are the immune system of AI progress. Shared benchmarks keep everyone honest."],["@ShipItAI","Open Source","Startups love open models for cost control: no per-token rent, full fine-tuning, data stays home. Unit economics decide architectures."],["@SafetySignal","Open Source","The open vs closed debate is really about who gets to participate. Open weights mean students in Kanpur build with the same tools as labs in California."],["@ChipWatch","Chips","AI runs on chips, and chips run on supply chains. GPU clusters are the new oil fields — everyone wants in, few can drill."],["@ChipWatch","Chips","Inference is where the money goes: training is a one-time bonfire, serving billions of answers is the daily bill. Efficient chips win."],["@EvalLab","Chips","Custom silicon is every big lab's insurance policy. When your model is your product, renting compute from a rival gets uncomfortable."],["@ChipWatch","Chips","Edge chips put AI in phones, cars, and cameras. The cloud taught models to think; edge chips teach them to be everywhere."],["@ShipItAI","Chips","Compute costs fall every year, capability rises. Yesterday's impossible feature is next quarter's free tier."],["@SafetySignal","Policy","AI labelling rules are arriving worldwide: disclose synthetic media, mark AI content, keep records. Creators who label early build trust cheaply."],["@SafetySignal","Policy","The EU AI Act and India's IT rules point the same way: high-risk AI needs documentation, oversight, and accountability. Compliance is becoming a feature."],["@EvalLab","Policy","Deepfake policy is a race between generation and detection. Provenance standards like C2PA may matter more than detectors."],["@CreatorStack","Policy","Platforms now reward original, disclosed AI content and punish mass-produced slop. The algorithm and the regulator finally agree on something."]];
+const GEN_AUTHORS={'GPT':['@ModelWatch','@PromptForge','@EvalLab','@ShipItAI'],'Claude':['@OpenWeights','@CodeCompanion','@SafetySignal','@EvalLab'],'Gemini':['@GeminiLab','@ModelWatch','@EvalLab','@ShipItAI'],'Agents':['@AgentDaily','@ShipItAI','@EvalLab','@SafetySignal'],'Voice AI':['@VoiceLab','@ShipItAI','@EvalLab','@SafetySignal'],'Video AI':['@VideoForge','@CreatorStack','@EvalLab'],'Robots':['@RoboDaily','@EvalLab','@ShipItAI','@SafetySignal'],'Open Source':['@OpenWeights','@CodeCompanion','@ShipItAI','@EvalLab'],'Chips':['@ChipWatch','@EvalLab','@ShipItAI'],'Policy':['@SafetySignal','@EvalLab','@CreatorStack'],'AI Trends':['@ModelWatch','@AgentDaily','@OpenWeights','@ShipItAI']};
+const GEN_BANKS={
+'GPT':{s:['GPT agents','ChatGPT memory','OpenAI tool use','GPT coding help','ChatGPT voice mode','GPT research mode'],m:['is moving from demo to daily workflow','now shows its plan before acting','handles messier real-world data','is getting cheaper per task','works best with a human checklist'],a:['The winners will design guardrails, not just prompts','Trust comes from receipts: sources, logs, undo buttons','Small teams gain the most leverage here','The interface is shifting from chat to tasks'],q:['What would you delegate first?','Where does it still fail for you?','Is autonomy worth the risk yet?']},
+'Claude':{s:['Claude coding sessions','Anthropic safety research','Claude long-context work','Claude writing voice','Claude agents'],m:['feels like a careful colleague, not a slot machine','wins on taste and restraint','handles whole-repo context gracefully','is built for multi-hour tasks','earns enterprise trust'],a:['Fit beats raw benchmark rank','Calm, cited, careful is a product strategy','Review skill matters more as generation gets cheap'],q:['Claude or GPT for your daily work?','What task do you trust it with most?']},
+'Gemini':{s:['Gemini multimodal understanding','Gemini on Android','Google AI overviews','Gemini Deep Research','on-device Gemini'],m:['wins through distribution','reads video, audio and code in one context','changes how creators write for search','makes cited reports boring-reliable','cuts latency by living on the phone'],a:['The best assistant is the one already open','Distribution beats demos','Multimodal is the real frontier'],q:['Do you reach for Gemini daily yet?','Search or chat — which wins?']},
+'Agents':{s:['AI agents','agent workflows','multi-agent teams','coding agents','support agents'],m:['are becoming the new apps','need budgets, logs and approval gates','shine in boring back-office work','fail without good evals','beat dashboards when they finish tasks'],a:['Planner + tools + memory + guardrails is the stack','Permission design is agent design','One strong agent beats five confused ones'],q:['Which task should agents own first?','How much autonomy is too much?']},
+'Voice AI':{s:['voice AI agents','Hindi voice AI','real-time translation','voice cloning safeguards','phone-call AI'],m:['crossed the uncanny line','unlocks users who never type','lives or dies on latency','needs consent rails and watermarks','turns the phone into the front door'],a:['Voice is the real mass interface','Under 500ms feels human','Small clinics and salons win first'],q:['Would you let AI answer your calls?','Which language needs voice AI most?']},
+'Video AI':{s:['AI video models','Sora-style generation','AI dubbing','creator video workflows','video physics modelling'],m:['keep characters consistent now','turn sentences into scenes','make every creator global by default','cut editing time in half','still struggle with hands and water'],a:['Directing is the next skill','Previsualization got a thousand times cheaper','Story judgment beats timeline labor'],q:['AI video: tool or threat for creators?','What scene would you generate first?']},
+'Robots':{s:['humanoid robots','robot hands','sim-to-real training','elder-care robots','inspection drones'],m:['are leaving the lab for warehouses','remain the hardest engineering problem','train a million falls in software','bring dignity plus engineering','quietly outpace walking robots'],a:['Deployment contracts beat demo videos','Safety cases shape the robot decade','Vision got smart; touch is next'],q:['Robots at home — when?','Which job should robots take first?']},
+'Open Source':{s:['open-weight models','local LLMs','Llama-class releases','open evals','fine-tuned open models'],m:['close the gap months after frontier launches','run privately on a laptop now','give builders control and cost clarity','keep the whole field honest','let anyone participate'],a:['Open is the second AI superpower','Unit economics decide architectures','No permission slip required'],q:['Open or closed for your stack?','What are you running locally?']},
+'Chips':{s:['GPU clusters','inference chips','custom silicon','edge AI chips','compute costs'],m:['are the new oil fields','decide the daily serving bill','are every lab insurance policy','put AI in phones and cars','fall every year as capability rises'],a:['Efficiency wins the serving era','Supply chains shape AI geopolitics','Yesterday impossible is next quarter free'],q:['Who wins the chip race?','Cloud or edge for your AI?']},
+'Policy':{s:['AI labelling rules','deepfake provenance','the EU AI Act','platform AI disclosure','synthetic media records'],m:['reward creators who disclose early','matter more than detectors','demand documentation for high-risk AI','punish mass-produced slop','build trust cheaply'],a:['Compliance is becoming a feature','C2PA-style provenance is the quiet standard','Regulator and algorithm finally agree'],q:['Should all AI content be labelled?','Who should police deepfakes?']},
+'AI Trends':{s:['AI assistants','model releases','AI in small business','AI creators','AI research'],m:['keep compounding month after month','reward builders who ship weekly','change what small teams can attempt','move from novelty to infrastructure'],a:['Language, voice and stories are where AI meets people','Distribution plus taste wins'],q:['What is AI next real jump?','What are you building with AI?']}};
+const GEN_TEMPLATES=[
+ b=>`Builder take: ${b.s} ${b.m}. ${b.a} ${b.q}`,
+ b=>`Signal to watch: ${b.s} ${b.m}. ${b.a}`,
+ b=>`Hot take: ${b.a}. That is why ${b.s} ${b.m}. ${b.q}`,
+ b=>`${cap(b.s)} ${b.m} — and it matters more than the headlines suggest. ${b.a}`,
+ b=>`What I am seeing: ${b.s} ${b.m}. ${b.q}`,
+ b=>`Unpopular opinion: ${b.a}. Meanwhile ${b.s} ${b.m}.`,
+ b=>`Daily AI note: ${b.s} ${b.m}. ${b.a} ${b.q}`,
+ b=>`Question for builders: as ${b.s} ${b.m}, what breaks first? ${b.a}`];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const normContent=c=>String(c).toLowerCase().replace(/\s+/g,' ').trim();
+/* Pure batch generator (unit-testable): unseen seed posts first, then
+   unique combinatorial takes. seen = Set of normContent already shown. */
+function makeGeneratedBatch({count=10,topic=null,seen=new Set(),seqStart=0,seedStart=0}={}){
+ const out=[];let seq=seqStart,seedIdx=seedStart;
+ const topics=Object.keys(GEN_BANKS);
+ const push=(author,content,t)=>{seen.add(normContent(content));out.push({id:-(1000000+seq++),author_label:author,content,topic:t,is_ai_generated:true,generated:true,created_at:new Date(Date.now()-(seq%90)*37000).toISOString()})};
+ while(out.length<count){
+   let progressed=false;
+   for(let i=0;i<SEED_POSTS.length&&out.length<count;i++){
+     const [author,t,content]=SEED_POSTS[(seedIdx+i)%SEED_POSTS.length];
+     if(topic&&t!==topic)continue;
+     if(seen.has(normContent(content)))continue;
+     push(author,content,t);progressed=true;
+   }
+   seedIdx+=SEED_POSTS.length;
+   if(out.length>=count)break;
+   if(!progressed){
+     let guard=0;
+     while(out.length<count&&guard++<500){
+       const t=topic||topics[Math.floor(mulberry32(seq*7919+13)()*topics.length)];
+       const bank=GEN_BANKS[t]||GEN_BANKS['AI Trends'];
+       const rnd=mulberry32(seq*104729+seedIdx*31+7);
+       const pick=a=>a[Math.floor(rnd()*a.length)];
+       const content=pick(GEN_TEMPLATES)({s:pick(bank.s),m:pick(bank.m),a:pick(bank.a),q:pick(bank.q)});
+       if(seen.has(normContent(content))){seq++;continue}
+       push(pick(GEN_AUTHORS[t]||GEN_AUTHORS['AI Trends']),content,t);
+     }
+     break;
+   }
+ }
+ return{posts:out,seq,seedIdx};
+}
+const QUERY_TOPIC={gpt:'GPT',chatgpt:'GPT',openai:'GPT',claude:'Claude',anthropic:'Claude',gemini:'Gemini',agent:'Agents',agents:'Agents',voice:'Voice AI',video:'Video AI',sora:'Video AI',robot:'Robots',robots:'Robots',llama:'Open Source','open source':'Open Source',chip:'Chips',chips:'Chips',gpu:'Chips',nvidia:'Chips',policy:'Policy',safety:'Policy',deepfake:'Policy'};
+function genTopicFor(topicSel,queryStr){
+ if(topicSel&&topicSel!=='All')return topicSel;
+ const q=String(queryStr||'').trim().toLowerCase().replace(/^#/,'');
+ if(!q)return null;
+ if(QUERY_TOPIC[q])return QUERY_TOPIC[q];
+ for(const k of Object.keys(QUERY_TOPIC))if(q.includes(k))return QUERY_TOPIC[k];
+ return undefined; /* unknown search: finite, no generated filler */
+}
+/*FEEDGEN_END*/
+
 const TRENDS=[['#GPT','12.4K posts'],['#Claude','8.1K posts'],['AI agents','21K posts'],['#OpenSource','5.6K posts'],['Voice AI','3.9K posts'],['#Sora','4.2K posts']];
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 async function api(path,opts={}){if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_'))throw new Error('demo');
@@ -35,7 +109,8 @@ function relTime(d){if(!d)return'';const s=(Date.now()-new Date(d))/1e3;if(s<60)
 const COLORS=['#7c3aed','#0891b2','#db2777','#059669','#d97706','#2563eb','#dc2626'];
 const colorFor=h=>COLORS[[...String(h)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
 const avatar=(handle,cls='')=>`<div class="avatar ${cls}" style="background:${colorFor(handle)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`;
-const nameFor=h=>PERSONAS.find(p=>p[0]===h)?.[1]||String(h).replace('@','');
+const NAMES={'@ModelWatch':'Model Watch','@OpenWeights':'Open Weights','@AgentDaily':'Agent Daily','@SafetySignal':'Safety Signal','@PromptForge':'Prompt Forge','@EvalLab':'Eval Lab','@ShipItAI':'Ship It AI','@CodeCompanion':'Code Companion','@GeminiLab':'Gemini Lab','@VoiceLab':'Voice Lab','@VideoForge':'Video Forge','@CreatorStack':'Creator Stack','@RoboDaily':'Robo Daily','@ChipWatch':'Chip Watch','@Ishan':'Ishan'};
+const nameFor=h=>NAMES[h]||PERSONAS.find(p=>p[0]===h)?.[1]||String(h).replace('@','');
 function postHtml(p){
  const h=p.author_label||'@member',isMe=user&&p.author_id===user.id;
  return `<article class="post" data-id="${p.id}">${avatar(h)}
@@ -65,7 +140,7 @@ async function load(reset=false){
    return;
  }
  loading=true;
- if(reset){cursor=null;exhausted=false;pool=[];loopCount=0;$('#feed').innerHTML=skeleton();setEnd('')}
+ if(reset){cursor=null;exhausted=false;pool=[];loopCount=0;shownContent=new Set();genSeq=0;genSeedIdx=0;$('#feed').innerHTML=skeleton();setEnd('')}
  try{
   let q=`/rest/v1/posts?select=*&order=created_at.desc,id.desc&limit=20`;
   if(cursor)q+=`&id=lt.${cursor}`;if(topic!=='All')q+=`&topic=eq.${encodeURIComponent(topic)}`;
@@ -75,20 +150,20 @@ async function load(reset=false){
   if(tab==='saved')rows=rows.filter(p=>saved.has(p.id));
   if(reset)$('#feed').innerHTML='';
   if(rows.length){cursor=rows[rows.length-1].id;
-    rows.forEach(p=>{if(!pool.some(x=>x.id===p.id))pool.push(p)});
+    rows.forEach(p=>{shownContent.add(normContent(p.content));if(!pool.some(x=>x.id===p.id))pool.push(p)});
     $('#feed').insertAdjacentHTML('beforeend',rows.map(postHtml).join(''))}
   if(rows.length<20){
     exhausted=true;
-    if(loopEnabled()&&pool.length){setEnd('');appendLoop()}
+    if(loopEnabled()){setEnd('');appendLoop()}
     else setEnd(pool.length?'<b>You\'re all caught up</b>New AI takes drop daily at 9:45 AM IST.':'<b>No results</b>Try GPT, Claude, agents — or post the first take.');
   }
  }catch(e){
   demoMode=true;let rows=demo.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query)&&(topic==='All'||p.topic===topic));
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
   if(tab==='saved')rows=rows.filter(p=>saved.has(p.id));
-  pool=rows;exhausted=true;
+  pool=rows;rows.forEach(p=>shownContent.add(normContent(p.content)));exhausted=true;
   $('#feed').innerHTML=rows.map(postHtml).join('');
-  if(loopEnabled()&&rows.length){setEnd('');appendLoop()}
+  if(loopEnabled()){setEnd('');appendLoop()}
   else setEnd(rows.length?'<b>You\'re all caught up</b>Demo feed — live posts appear when connected.':'<b>No results</b>Try GPT, Claude, agents.');
  }
  loading=false;updateSearchStatus();maybeFill();
@@ -106,7 +181,7 @@ $('#feed').addEventListener('click',async e=>{
  if(act==='reply')return toggleComments(id,b);
  if(act==='share'){const url=location.href.split('#')[0]+'#post-'+id;
   if(navigator.share)navigator.share({title:'Neural',url}).catch(()=>{});else{navigator.clipboard?.writeText(url);toast('Link copied')}return}
- if(act==='report'){if(!user)return toast('Login first to report');
+ if(act==='report'){if(id<0)return toast('AI-generated take — report noted locally');if(!user)return toast('Login first to report');
   try{await api('/rest/v1/reports',{method:'POST',body:JSON.stringify({post_id:id,reporter:user.id,reason:'review'})});toast('Reported for moderation')}catch{toast('Could not report')}return}
  const set=SETS[act],on=!set.has(id);
  on?set.add(id):set.delete(id);saveSets();
@@ -115,7 +190,7 @@ $('#feed').addEventListener('click',async e=>{
  if(act==='bookmarks')b.querySelector('.ic').textContent=on?'🔖':'🏷';
  const cnt=b.querySelector('.cnt');if(cnt)cnt.textContent=fmt(base(id,act==='likes'?3:2)+(on?1:0));
  toast(on?LABELS[act]:'Removed');
- if(user&&!demoMode){try{
+ if(user&&!demoMode&&id>0){try{
    if(on)await api(`/rest/v1/${act}`,{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({post_id:id,user_id:user.id})});
    else await api(`/rest/v1/${act}?post_id=eq.${id}&user_id=eq.${user.id}`,{method:'DELETE'});
  }catch{/* local state kept */}}
@@ -135,7 +210,7 @@ async function toggleComments(id,btn){
  const box=btn.closest('.post')?.querySelector('.comments');if(!box)return;const open=box.classList.toggle('open');if(!open)return;
  box.innerHTML='<p style="color:#71767b;font-size:14px">Loading replies…</p>';
  let rows=[];
- if(!demoMode){try{rows=await api(`/rest/v1/comments?select=*&post_id=eq.${id}&order=created_at.asc&limit=50`)}catch{}}
+ if(!demoMode&&id>0){try{rows=await api(`/rest/v1/comments?select=*&post_id=eq.${id}&order=created_at.asc&limit=50`)}catch{}}
  const myHandle=user?'@'+user.email.split('@')[0]:'@guest';
  box.innerHTML=(rows.length?rows.map(c=>`<div class="comment">${avatar('@member')}<div><b>member</b> <span>· ${relTime(c.created_at)}</span><p>${esc(c.content)}</p></div></div>`).join('')
   :'<p style="color:#71767b;font-size:14px">No replies yet. Start the AI debate.</p>')
@@ -146,6 +221,7 @@ async function toggleComments(id,btn){
   if(!isAITopic(c))return toast('AI-only: add an AI angle.');
   if(!user)return toast('Login first to reply');
   send.disabled=true;
+  if(id<0){box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(myHandle)}<div><b>${esc(myHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);input.value='';send.disabled=true;toast('Reply posted');return}
   try{await api('/rest/v1/comments',{method:'POST',body:JSON.stringify({post_id:id,author_id:user.id,content:c})});
    box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(myHandle)}<div><b>${esc(myHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);
    input.value='';toast('Reply posted');

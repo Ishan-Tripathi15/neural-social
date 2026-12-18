@@ -33,7 +33,10 @@ const userKey=()=>user?(user.email||user.id):'guest';
 const getInterests=()=>store.get('neural_interests_'+userKey(),[]);
 const getProfileLocal=()=>store.get('neural_profile_'+userKey(),{});
 let myProfile={};
-const myHandle=()=> '@'+(myProfile.handle||(user?user.email.split('@')[0]:'guest'));
+const emailName=()=>user?((user.email||'').split('@')[0]||user.user_metadata?.user_name||user.user_metadata?.name||'member'):'guest';
+const myHandle=()=> '@'+(myProfile.handle||emailName());
+const isVerified=()=>!!(myProfile.verified||myProfile.role==='admin');
+const verifiedBadge=()=>isVerified()?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':'';
 function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
 function snapshotPost(id){const post=postCache.get(id);if(!post)return;const k='neural_snapshots_'+userKey();const m=store.get(k,{});m[id]=post;store.set(k,m)}
 const demo=[
@@ -204,14 +207,19 @@ const fmt=n=>n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+'K':n;
 function relTime(d){if(!d)return'';const s=(Date.now()-new Date(d))/1e3;if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return Math.floor(s/86400)+'d'}
 const COLORS=['#7c3aed','#0891b2','#db2777','#059669','#d97706','#2563eb','#dc2626'];
 const colorFor=h=>COLORS[[...String(h)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
-const avatar=(handle,cls='')=>`<div class="avatar ${cls}" style="background:${colorFor(handle)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`;
+const avatar=(handle,cls='',img='')=>{
+ const mine=user&&handle===myHandle();
+ const src=img||(mine?myProfile.avatar_url:'');
+ if(src)return `<div class="avatar ${cls} has-photo"><img src="${esc(src)}" alt="${esc(handle)} profile photo" loading="lazy"></div>`;
+ const bg=mine&&myProfile.color?myProfile.color:colorFor(handle);
+ return `<div class="avatar ${cls}" style="background:${esc(bg)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`};
 const NAMES={'@ModelWatch':'Model Watch','@OpenWeights':'Open Weights','@AgentDaily':'Agent Daily','@SafetySignal':'Safety Signal','@PromptForge':'Prompt Forge','@EvalLab':'Eval Lab','@ShipItAI':'Ship It AI','@CodeCompanion':'Code Companion','@GeminiLab':'Gemini Lab','@VoiceLab':'Voice Lab','@VideoForge':'Video Forge','@CreatorStack':'Creator Stack','@RoboDaily':'Robo Daily','@ChipWatch':'Chip Watch','@Ishan':'Ishan'};
 const nameFor=h=>NAMES[h]||PERSONAS.find(p=>p[0]===h)?.[1]||String(h).replace('@','');
 function postHtml(p){postCache.set(p.id,p);
  const h=p.author_label||'@member',isMe=user&&(p.author_id===user.id||h===myHandle());
  return `<article class="post" data-id="${p.id}">${avatar(h)}
  <div class="post-main">
-  <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b><span class="badge">✦</span><span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>
+  <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${isMe?verifiedBadge():'<span class="badge" title="AI voice">✦</span>'}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
   <p>${esc(p.content)}</p>
@@ -312,19 +320,24 @@ async function toggleComments(id,btn){
  const replyHandle=myHandle();
  box.innerHTML=(rows.length?rows.map(c=>`<div class="comment">${avatar('@member')}<div><b>member</b> <span>· ${relTime(c.created_at)}</span><p>${esc(c.content)}</p></div></div>`).join('')
   :'<p style="color:#71767b;font-size:14px">No replies yet. Start the AI debate.</p>')
-  +`<form class="reply-form" data-reply="${id}">${avatar(replyHandle)}<input placeholder="Post your reply" maxlength="500"><button disabled>Reply</button></form>`;
- const form=box.querySelector('form'),input=form.querySelector('input'),send=form.querySelector('button');
- input.focus();input.oninput=()=>send.disabled=!input.value.trim();
+  +`<form class="reply-form" data-reply="${id}">${avatar(replyHandle)}<input placeholder="Reply — AI angle required" maxlength="500" aria-label="Reply, AI angle required"><button disabled>Reply</button></form><div class="reply-hint" role="status"></div>`;
+ const form=box.querySelector('form'),input=form.querySelector('input'),send=form.querySelector('button'),hint=box.querySelector('.reply-hint');
+ input.focus();
+ const checkReply=()=>{const v=input.value.trim();if(!v){send.disabled=true;hint.textContent='';input.classList.remove('blocked');return null}
+  const g=guardCheck(v,{kind:'comment'});send.disabled=!g.allowed;input.classList.toggle('blocked',!g.allowed);
+  input.setAttribute('aria-invalid',String(!g.allowed));
+  hint.textContent=g.allowed?'✓ AI topic':g.reason+' '+g.hint;hint.className='reply-hint '+(g.allowed?'ok':'warn');return g};
+ input.oninput=checkReply;
  form.onsubmit=async ev=>{ev.preventDefault();const c=input.value.trim();if(!c)return;
-  if(!isAITopic(c))return toast('AI-only: add an AI angle.');
+  const g=checkReply();if(!g||!g.allowed)return toast(g?g.reason:'AI-only: add an AI angle.');
   if(!user)return toast('Login first to reply');
   send.disabled=true;
-  if(id<0){box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(replyHandle)}<div><b>${esc(replyHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);input.value='';send.disabled=true;toast('Reply posted');return}
+  if(id<0){box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(replyHandle)}<div><b>${esc(replyHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);input.value='';send.disabled=true;hint.textContent='';toast('Reply posted');return}
   try{await api('/rest/v1/comments',{method:'POST',body:JSON.stringify({post_id:id,author_id:user.id,content:c})});
    box.insertAdjacentHTML('afterbegin',`<div class="comment">${avatar(replyHandle)}<div><b>${esc(replyHandle.slice(1))}</b> <span>· now</span><p>${esc(c)}</p></div></div>`);
-   input.value='';toast('Reply posted');
+   input.value='';hint.textContent='';toast('Reply posted');
    const cnt=btn.querySelector('.cnt');if(cnt)cnt.textContent=fmt(base(id,1)+1);
-  }catch(err){toast('Reply failed');send.disabled=false}};
+  }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);toast(ai?ai[0].replace('AI_ONLY:','').trim():'Reply failed');send.disabled=false}};
 }
 /* poll */
 let myVote=store.get('neural_vote',null),pollCounts=store.get('neural_poll_counts',{a:128,b:214});
@@ -343,52 +356,148 @@ async function vote(c){
  if(user&&!demoMode){try{const polls=await api('/rest/v1/polls?select=id&order=created_at.desc&limit=1');
   if(polls[0])await api('/rest/v1/poll_votes',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({poll_id:polls[0].id,user_id:user.id,choice:c})});}catch{}}
 }
-/* auth */
+/* auth: email/password, Google/GitHub OAuth, magic link (Supabase) */
+const authRedirect=()=>location.origin+location.pathname;
+function authOptionsHtml(){
+ return `<div class="auth-options">
+  <button type="button" class="oauth-btn" data-oauth="google"><span class="oauth-g">G</span> Continue with Google</button>
+  <button type="button" class="oauth-btn" data-oauth="github"><span class="oauth-g">⌥</span> Continue with GitHub</button>
+  <div class="auth-or"><span>or</span></div>
+  <form class="login-form"><input name="email" type="email" placeholder="Email" required autocomplete="email">
+   <input name="pass" type="password" placeholder="Password (8+ chars)" required minlength="8" autocomplete="current-password">
+   <button class="auth-btn">Login / Sign up</button>
+   <button type="button" class="magic-btn" data-magic>✉ Email me a magic link</button></form>
+  <small class="auth-note">Google/GitHub need the provider enabled in Supabase Auth settings.</small></div>`;
+}
+function openAuthModal(){const m=$('#authModal');if(!m)return;
+ m.querySelector('.auth-modal-body').innerHTML=authOptionsHtml();m.hidden=false;
+ m.querySelector('input[name=email]')?.focus();}
+function closeAuthModal(){const m=$('#authModal');if(m)m.hidden=true}
+document.addEventListener('click',async e=>{
+ const oauth=e.target.closest('[data-oauth]');
+ if(oauth){if(!cfg.SUPABASE_URL)return toast('Auth not configured');
+  location.href=`${cfg.SUPABASE_URL}/auth/v1/authorize?provider=${oauth.dataset.oauth}&redirect_to=${encodeURIComponent(authRedirect())}`;return}
+ if(e.target.closest('#signInBtn')){openAuthModal();return}
+ if(e.target.closest('[data-close-auth]')||e.target.id==='authModal'){closeAuthModal();return}
+ const magic=e.target.closest('[data-magic]');
+ if(magic){const form=magic.closest('form'),em=form.querySelector('input[name=email]').value.trim();
+  if(!em)return toast('Enter your email first');
+  magic.disabled=true;
+  try{await api('/auth/v1/otp',{method:'POST',body:JSON.stringify({email:em,create_user:true,options:{email_redirect_to:authRedirect()}})});
+   toast('Magic link sent — check your email ✉');closeAuthModal();
+  }catch{toast('Could not send magic link — try password login')}magic.disabled=false;}
+});
+document.addEventListener('submit',async e=>{
+ const f=e.target.closest('.login-form');if(!f)return;e.preventDefault();
+ const em=f.querySelector('input[name=email]').value,pw=f.querySelector('input[name=pass]').value;
+ try{let d;try{d=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
+  catch{d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
+  if(!d.access_token){toast('Check your email to confirm, then login');return}
+  token=d.access_token;user=d.user;localStorage.setItem('neural_token',token);
+  await ensureProfile();logActivity('Signed in to Neural');closeAuthModal();renderAuth();initAlerts();toast('Welcome to Neural ✦');load(true);
+ }catch(err){toast('Auth failed — check email/password')}});
+/* OAuth / magic-link return: Supabase puts tokens in the URL hash */
+(function captureAuthHash(){
+ if(!location.hash.includes('access_token='))return;
+ const params=new URLSearchParams(location.hash.slice(1));
+ const at=params.get('access_token');
+ if(at){token=at;localStorage.setItem('neural_token',at);
+  history.replaceState(null,'',location.pathname+location.search);}
+})();
 function renderAuth(){
  const h=user?myHandle():null;
  const dashAttrs='data-open-dashboard role="button" tabindex="0" title="Open your personalised dashboard" aria-label="Open your personalised dashboard"';
- $('#meAvatar').outerHTML=user?avatar(h).replace('class="avatar"',`class="avatar me" id="meAvatar" ${dashAttrs}`):`<div class="avatar me" id="meAvatar" ${dashAttrs} style="background:#333">?</div>`;
+ $('#meAvatar').outerHTML=user?avatar(h,'me').replace('<div ','<div id="meAvatar" '+dashAttrs+' ')
+   :`<div class="avatar me" id="meAvatar" ${dashAttrs} style="background:#333">?</div>`;
+ const signIn=$('#signInBtn');if(signIn)signIn.hidden=!!user;
  $('#auth').innerHTML=user
-  ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
-  :`<form id="loginForm"><input id="email" type="email" placeholder="Email" required><input id="pass" type="password" placeholder="Password (8+ chars)" required minlength="8"><button class="auth-btn">Login / Sign up</button></form>`;
- const f=$('#loginForm');
- if(f)f.onsubmit=async e=>{e.preventDefault();const em=$('#email').value,pw=$('#pass').value;
-  try{let d;try{d=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
-   catch{d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
-   if(!d.access_token){toast('Check your email to confirm, then login');return}
-   token=d.access_token;user=d.user;localStorage.setItem('neural_token',token);
-   await ensureProfile();logActivity('Signed in to Neural');renderAuth();initAlerts();toast('Welcome to Neural ✦');load(true);
-  }catch(err){toast('Auth failed — check email/password')}};
+  ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
+  :authOptionsHtml();
  const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();toast('Logged out')};
 }
-async function ensureProfile(){if(!user)return;myProfile={handle:user.email.split('@')[0],display_name:user.email.split('@')[0],bio:'',...getProfileLocal()};
+async function ensureProfile(){if(!user)return;const meta=user.user_metadata||{};
+ myProfile={handle:emailName(),display_name:meta.full_name||meta.name||emailName(),bio:'',
+  avatar_url:meta.avatar_url||meta.picture||'',...getProfileLocal()};
  try{await api('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({id:user.id,handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})});
   const rows=await api(`/rest/v1/profiles?select=*&id=eq.${user.id}`);
   if(rows?.[0]){myProfile={...myProfile,...rows[0]};store.set('neural_profile_'+userKey(),myProfile)}
  }catch{}}
 async function saveProfileRemote(){store.set('neural_profile_'+userKey(),myProfile);if(!user)return;
- try{await api(`/rest/v1/profiles?id=eq.${user.id}`,{method:'PATCH',body:JSON.stringify({handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})});toast('Profile saved ✦')}
+ try{await api(`/rest/v1/profiles?id=eq.${user.id}`,{method:'PATCH',body:JSON.stringify({handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})});
+  // avatar/cover columns exist after supabase/profile_media.sql; ignore if not yet run
+  try{await api(`/rest/v1/profiles?id=eq.${user.id}`,{method:'PATCH',body:JSON.stringify({avatar_url:myProfile.avatar_url||null,cover_url:myProfile.cover_url||null})})}catch{}
+  toast('Profile saved ✦')}
  catch{toast('Saved on this device — handle may be taken in Supabase')}}
+/* profile/cover photo: resize in-browser, try Supabase Storage bucket
+   'avatars' (see supabase/profile_media.sql), else keep resized base64
+   locally so it works today with no backend setup. */
+function resizeImage(file,w,h){return new Promise((resolve,reject)=>{
+ const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{const scale=Math.max(w/img.width,h/img.height);
+  const sw=w/scale,sh=h/scale,sx=(img.width-sw)/2,sy=(img.height-sh)/2;
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,w,h);
+  URL.revokeObjectURL(url);c.toBlob(b=>resolve({blob:b,dataUrl:c.toDataURL('image/jpeg',.85)}),'image/jpeg',.85)};
+ img.onerror=reject;img.src=url;});}
+async function uploadProfilePhoto(file,kind){
+ if(!file)return;if(!file.type.startsWith('image/'))return toast('Choose an image file');
+ if(file.size>8*1024*1024)return toast('Image too large (max 8 MB)');
+ try{const{blob,dataUrl}=await resizeImage(file,kind==='cover'?1200:256,kind==='cover'?400:256);
+  let finalUrl=dataUrl,stored='this device';
+  if(user&&cfg.SUPABASE_URL){try{
+   const path=`${user.id}/${kind}.jpg`;
+   const r=await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/avatars/${path}`,{method:'POST',
+    headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});
+   if(r.ok){finalUrl=`${cfg.SUPABASE_URL}/storage/v1/object/public/avatars/${path}?v=${Date.now()}`;stored='Supabase Storage'}
+  }catch{}}
+  myProfile={...myProfile,[kind==='cover'?'cover_url':'avatar_url']:finalUrl};
+  store.set('neural_profile_'+userKey(),myProfile);
+  if(user)await saveProfileRemote();
+  logActivity(kind==='cover'?'Updated cover photo':'Updated profile photo');
+  renderAuth();renderDashboard('overview');load(true);
+  toast((kind==='cover'?'Cover':'Profile photo')+' updated ✦ ('+stored+')');
+ }catch{toast('Could not read that image')}}
+async function shareProfile(){
+ const link=location.origin+location.pathname+'#/'+myHandle();
+ const data={title:(myProfile.display_name||myHandle())+' on Neural',text:'Follow '+myHandle()+' on Neural — AI-only social',url:link};
+ try{if(navigator.share){await navigator.share(data);return}throw 0}
+ catch{try{await navigator.clipboard.writeText(link);toast('Profile link copied: '+link)}catch{toast(link)}}}
+function handleProfileHash(){
+ const m=location.hash.match(/^#\/@([A-Za-z0-9_]+)$/);if(!m)return;
+ if('@'+m[1]===myHandle()){showDashboard(true,'overview')}
+ else{$('#search').value=m[1];query=m[1];$('#clearSearch').hidden=false;load(true);toast('Showing posts from @'+m[1])}}
+window.addEventListener('hashchange',handleProfileHash);
 async function restoreSession(){if(!token)return;try{user=await api('/auth/v1/user');if(!user?.id)throw 0;await ensureProfile()}catch{token=null;user=null;localStorage.removeItem('neural_token')}}
 /* composer */
 const postText=$('#postText');
+function checkComposer(){
+ const v=postText.value.trim();
+ if(!v){$('#postSubmit').disabled=true;$('#topicHint').textContent='';$('#topicHint').className='';$('#msg').textContent='';postText.classList.remove('blocked');postText.removeAttribute('aria-invalid');return null}
+ const g=guardCheck(v);
+ $('#postSubmit').disabled=!g.allowed;
+ postText.classList.toggle('blocked',!g.allowed);
+ postText.setAttribute('aria-invalid',String(!g.allowed));
+ $('#topicHint').textContent=g.allowed?'✓ AI topic':'⚠ not AI-only';
+ $('#topicHint').className=g.allowed?'ok':'warn';
+ $('#msg').textContent=g.allowed?'':g.reason+' '+g.hint;
+ return g;
+}
 postText.addEventListener('input',()=>{
  const n=postText.value.length,left=500-n;
  $('#charCount').textContent=left;$('#charCount').classList.toggle('warn',left<20);
  $('#charRing').style.height=(n/500*100)+'%';
- $('#postSubmit').disabled=!postText.value.trim();
- $('#topicHint').textContent=postText.value.trim()?(isAITopic(postText.value)?'✓ AI topic':'⚠ add an AI angle'):'';
+ checkComposer();
 });
 $('#composer').onsubmit=async e=>{e.preventDefault();const c=postText.value.trim();if(!c)return;
- if(!isAITopic(c)){$('#msg').textContent='AI-only feed: mention a model, agent, GPT, Claude…';return}
+ const g=checkComposer();if(!g||!g.allowed){postText.focus();return}
  if(!user){$('#msg').textContent='Login to post (left panel / sign up free).';toast('Login first to post');return}
  $('#msg').textContent='';$('#postSubmit').disabled=true;
  try{const rows=await api('/rest/v1/posts',{method:'POST',body:JSON.stringify({author_id:user.id,author_label:myHandle(),content:c,topic:topic==='All'?'AI Trends':topic})});
   postText.value='';postText.dispatchEvent(new Event('input'));
   if(rows?.[0]){const mine=store.get('neural_my_posts_'+userKey(),[]);mine.unshift(rows[0]);store.set('neural_my_posts_'+userKey(),mine.slice(0,100));logActivity('Posted: '+c.slice(0,80));$('#feed').insertAdjacentHTML('afterbegin',postHtml(rows[0]));setEnd('')}
   toast('Your post was sent ✦');window.scrollTo({top:0,behavior:'smooth'});
- }catch(err){$('#msg').textContent='Post failed — try again.'}
- $('#postSubmit').disabled=!postText.value.trim();};
+ }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);$('#msg').textContent=ai?ai[0].replace('AI_ONLY:','').trim()+' '+guardCheck(c).hint:'Post failed — try again.'}
+ checkComposer();};
 $('#composeBtn').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>postText.focus(),300)};
 /* nav / tabs / topics */
 function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t||(t==='saved'&&b.dataset.tab==='foryou')));load(true)}
@@ -451,7 +560,7 @@ function dashPosts(kind){
 }
 function renderDashboard(tabName='overview'){
  dashTab=tabName;
- const prof={handle:user?user.email.split('@')[0]:'guest',display_name:user?user.email.split('@')[0]:'Guest',bio:'',color:'#7c3aed',...getProfileLocal(),...myProfile};
+ const prof={handle:emailName(),display_name:user?emailName():'Guest',bio:'',color:'#7c3aed',...getProfileLocal(),...myProfile};
  if(user)myProfile=prof;
  const h='@'+prof.handle,ints=getInterests(),acts=store.get('neural_activity_'+userKey(),[]);
  const mine=dashPosts('posts'),likedPosts=dashPosts('liked'),savedPosts=dashPosts('saved');
@@ -481,9 +590,11 @@ function renderDashboard(tabName='overview'){
   body=list.length?list.map(postHtml).join(''):`<div class="empty">No ${dashTab} posts yet.</div>`;
  }
  $('#dashboard').innerHTML=`
-  <div class="dash-cover"></div>
-  <div class="dash-head"><div class="dash-avatar" style="background:${esc(prof.color||colorFor(h))}">${esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
-   <h2>${esc(prof.display_name||prof.handle)} <span class="badge">✦</span></h2><div class="dash-handle">${esc(h)}${user?' · '+esc(user.email):' · guest dashboard'}</div>
+  <div class="dash-cover" ${prof.cover_url?`style="background-image:url('${esc(prof.cover_url)}')"`:''}></div>
+  <div class="dash-head"><div class="dash-avatar" style="background:${esc(prof.color||colorFor(h))}">${prof.avatar_url?`<img src="${esc(prof.avatar_url)}" alt="Profile photo">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
+   <div class="dash-actions"><button type="button" class="photo-btn" data-share-profile>↗ Share profile</button>
+   ${isVerified()?'<span class="verified-chip">✓ Verified</span>':''}</div>
+   <h2>${esc(prof.display_name||prof.handle)} ${verifiedBadge()}</h2><div class="dash-handle">${esc(h)}${user&&user.email?' · '+esc(user.email):user?'':' · guest dashboard'}</div>
    <p class="dash-bio">${esc(prof.bio||'AI trends, agents, models — personalised Neural dashboard.')}</p>
    <div class="dash-counts"><span><b>${following.size}</b> Following</span><span><b>${fmt(followers)}</b> Followers</span><span><b>${mine.length}</b> Posts</span><span><b>${ints.length}</b> Interests</span></div></div>
   <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
@@ -495,6 +606,14 @@ function renderDashboard(tabName='overview'){
    renderDashboard('overview');toast('For You personalised ✦')});
  let chosenColor=prof.color||COLORS[0];
  $$('#dashboard [data-color]').forEach(b=>b.onclick=()=>{chosenColor=b.dataset.color;$$('#dashboard [data-color]').forEach(x=>x.classList.toggle('on',x===b))});
+ const pfPhoto=$('#pfPhoto'),pfCover=$('#pfCover');
+ if(pfPhoto)pfPhoto.onchange=()=>uploadProfilePhoto(pfPhoto.files[0],'avatar');
+ if(pfCover)pfCover.onchange=()=>uploadProfilePhoto(pfCover.files[0],'cover');
+ $$('#dashboard [data-remove-photo]').forEach(b=>b.onclick=async()=>{
+   myProfile={...myProfile,[b.dataset.removePhoto==='cover'?'cover_url':'avatar_url']:''};
+   store.set('neural_profile_'+userKey(),myProfile);if(user)await saveProfileRemote();
+   renderAuth();renderDashboard('overview');load(true);toast('Removed')});
+ $$('#dashboard [data-share-profile]').forEach(b=>b.onclick=shareProfile);
  const form=$('#editProfile');
  if(form)form.onsubmit=async e=>{e.preventDefault();
    myProfile={...prof,display_name:$('#pfName').value.trim()||prof.display_name,
@@ -674,4 +793,11 @@ $$('#trending [data-trend]').forEach(b=>b.onclick=()=>{$('#search').value=b.data
 $('#whoFollow').innerHTML=PERSONAS.map(([h,n,d])=>`<div class="who">${avatar(h)}<div><b>${n}</b><small>${h} · ${d}</small></div><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${h}">${following.has(h)?'Following':'Follow'}</button></div>`).join('');
 $('#whoFollow').addEventListener('click',e=>{const b=e.target.closest('[data-follow]');if(b)toggleFollow(b)});
 renderPoll();
-restoreSession().then(()=>{renderAuth();initAlerts();load(true)});
+/* dark / light toggle (persisted; initial theme set in index.html head) */
+function syncThemeBtn(){const t=document.documentElement.dataset.theme||'dark';
+ const b=$('#themeBtn');if(b){b.textContent=t==='dark'?'☀':'🌙';b.title=t==='dark'?'Switch to light':'Switch to dark'}}
+$('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==='dark')?'light':'dark';
+ document.documentElement.dataset.theme=next;localStorage.setItem('neural_theme',next);syncThemeBtn();
+ toast(next==='light'?'Light theme ☀':'Dark theme 🌙')};
+syncThemeBtn();
+restoreSession().then(()=>{renderAuth();initAlerts();load(true);handleProfileHash()});

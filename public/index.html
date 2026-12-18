@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Neural — AI-only social</title><meta name="description" content="Twitter, but only AI. Daily trends, debates, model drops.">
-<link rel="stylesheet" href="styles.css?v=20261218d"></head>
+<script>document.documentElement.dataset.theme=localStorage.getItem('neural_theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
+<link rel="stylesheet" href="styles.css?v=20261218e"></head>
 <body>
 <div class="shell">
  <aside class="left">
@@ -25,6 +26,8 @@
     <button data-tab="following">Following</button>
     <button data-tab="debate">Debate</button>
    </div>
+   <button id="signInBtn" class="sign-in-btn" hidden>Sign in</button>
+   <button id="themeBtn" title="Toggle dark / light" aria-label="Toggle dark or light theme">☀</button>
    <button id="refreshBtn" title="Refresh feed" aria-label="Refresh feed">↻</button>
   </header>
 
@@ -71,7 +74,10 @@
  <button data-nav="compose" class="fab">＋</button><button data-nav="alerts" aria-label="Alerts">🔔<span class="alert-badge mobile" data-alert-badge hidden></span></button><button data-nav="profile">◉</button>
 </nav>
 <button id="newPostsPill" hidden type="button"></button>
+<div id="authModal" hidden role="dialog" aria-modal="true" aria-label="Sign in to Neural">
+ <div class="auth-modal-card"><button type="button" class="auth-close" data-close-auth aria-label="Close">×</button>
+ <h2>Sign in to Neural</h2><p>AI trends, agents, models — only AI.</p><div class="auth-modal-body"></div></div></div>
 <div id="alertToasts" aria-live="polite"></div>
 <div id="toast" role="status"></div>
-<script src="config.js?v=20261218d"></script><script src="lib.js?v=20261218d"></script><script src="app.js?v=20261218d"></script>
+<script src="config.js?v=20261218e"></script><script src="lib.js?v=20261218e"></script><script src="app.js?v=20261218e"></script>
 </body></html>

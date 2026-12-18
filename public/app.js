@@ -58,6 +58,103 @@ function updateLocalPost(post){postCache.set(post.id,post);
  if(mine.some(x=>x.id===post.id))store.set(mk,mine.map(x=>x.id===post.id?{...x,...post}:x));
  const sk='neural_snapshots_'+userKey(),snaps=store.get(sk,{});
  if(snaps[post.id]){snaps[post.id]={...snaps[post.id],...post};store.set(sk,snaps)}}
+/* premium phase 2: analytics — honest, local-first, never faked.
+   Views are counted on this device (once per post per session);
+   likes/reposts/replies sync from the server when available. */
+const analyticsKey=()=>'neural_analytics_'+userKey();
+const dayKey=(d=new Date())=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+function getAnalytics(){const a=store.get(analyticsKey(),{});return{views:a.views||{},daily:a.daily||{},snapshots:a.snapshots||{}}}
+function saveAnalytics(a){store.set(analyticsKey(),a)}
+const seenThisSession=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('neural_seen_own')||'[]')}catch{return[]}})());
+function trackOwnView(post){try{if(!post||seenThisSession.has(post.id))return;
+ seenThisSession.add(post.id);
+ sessionStorage.setItem('neural_seen_own',JSON.stringify([...seenThisSession].slice(-300)));
+ const a=getAnalytics();a.views[post.id]=(a.views[post.id]||0)+1;
+ const d=dayKey();a.daily[d]={...(a.daily[d]||{}),views:((a.daily[d]||{}).views||0)+1};
+ saveAnalytics(a)}catch{}}
+function recordFollowerSnapshot(n){if(n==null||!user)return;const a=getAnalytics(),d=dayKey();
+ if(a.snapshots[d]?.followers!==n){a.snapshots[d]={...(a.snapshots[d]||{}),followers:n};saveAnalytics(a)}}
+let dashAnalytics=null,analyticsFetching=false;
+async function fetchAnalytics(mine){
+ if(!user||demoMode||analyticsFetching)return;
+ const ids=(mine||[]).map(x=>x.id).filter(id=>id>0).slice(0,50);
+ if(!ids.length){dashAnalytics={ok:true,likes:0,reposts:0,replies:0,perPost:{}};return}
+ analyticsFetching=true;
+ try{
+  const q=t=>api(`/rest/v1/${t}?select=post_id&post_id=in.(${ids.join(',')})&limit=1000`);
+  const [likesR,repostsR,commentsR]=await Promise.allSettled([q('likes'),q('reposts'),q('comments')]);
+  const perPost={};const tally=(res,key)=>{let n=0;
+   if(res.status==='fulfilled'&&Array.isArray(res.value))for(const r of res.value){n++;
+    perPost[r.post_id]=perPost[r.post_id]||{likes:0,reposts:0,replies:0};perPost[r.post_id][key]++}
+   return n};
+  const likes=tally(likesR,'likes'),reposts=tally(repostsR,'reposts'),replies=tally(commentsR,'replies');
+  const ok=[likesR,repostsR,commentsR].some(r=>r.status==='fulfilled');
+  dashAnalytics={ok,likes,reposts,replies,perPost,at:Date.now()};
+ }catch{dashAnalytics={ok:false,likes:0,reposts:0,replies:0,perPost:{}}}
+ analyticsFetching=false;
+}
+function analyticsHtml({mine,acts,ints,followersKnown}){
+ if(followersKnown!=null)recordFollowerSnapshot(followersKnown);
+ const a=getAnalytics();
+ const totalViews=Object.values(a.views).reduce((x,y)=>x+(+y||0),0);
+ const server=dashAnalytics?.ok?dashAnalytics:null;
+ const snaps=store.get('neural_snapshots_'+userKey(),{});
+ const snapLikes=mine.reduce((n,x)=>n+(x.likes_count??x.like_count??snaps[x.id]?.likes_count??0),0);
+ const likes=server?server.likes:(snapLikes||mine.filter(x=>liked.has(x.id)).length);
+ const reposts=server?server.reposts:mine.filter(x=>reposted.has(x.id)).length;
+ const replies=server?server.replies:0;
+ const engagement=likes+reposts+replies;
+ const rate=totalViews?((engagement/totalViews)*100).toFixed(1)+'%':'—';
+ const srcLabel=server?'Synced from Neural':'On this device';
+ const cards=[
+  ['👁',fmt(totalViews),'Post views','On this device · once per session'],
+  ['♥',fmt(likes),'Likes received',srcLabel],
+  ['🔁',fmt(reposts),'Reposts',srcLabel],
+  ['💬',fmt(replies),'Replies',srcLabel],
+  ['👥',followersKnown==null?'—':fmt(followersKnown),'Followers',followersKnown==null?(user?'Syncing…':'Login to sync'):'Synced from Neural'],
+  ['✦',rate,'Engagement rate',totalViews?'Engagement ÷ views':'Needs views first']];
+ /* 7-day activity: your actions + alerts + posts + views, per local day */
+ const localAlerts=store.get('neural_alerts_'+userKey(),[]);
+ const days=[];let maxDay=1;
+ for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=dayKey(d);
+  const n=acts.filter(x=>dayKey(x.at)===k).length
+   +localAlerts.filter(x=>x&&x.at&&dayKey(x.at)===k).length
+   +mine.filter(x=>x.created_at&&dayKey(x.created_at)===k).length
+   +((a.daily[k]||{}).views||0);
+  maxDay=Math.max(maxDay,n);
+  days.push({label:d.toLocaleDateString('en-IN',{weekday:'short'}),date:d.getDate(),n,today:i===0})}
+ const chart=days.map(d=>`<div class="ana-day${d.today?' today':''}"><span class="ana-count">${d.n||''}</span><div class="ana-bar-wrap"><div class="ana-bar" style="--h:${Math.max(4,Math.round(d.n/maxDay*100))}%"></div></div><span class="ana-label">${d.label}</span><span class="ana-date">${d.date}</span></div>`).join('');
+ /* top post + best topic by real engagement + views */
+ const score=x=>{const sp=server?.perPost?.[x.id];
+  return (sp?sp.likes+sp.reposts+sp.replies:(x.likes_count??x.like_count??0))+(a.views[x.id]||0)};
+ const ranked=[...mine].sort((x,y)=>score(y)-score(x));
+ const top=ranked[0]||null,topScore=top?score(top):0;
+ const topicAgg={};mine.forEach(x=>{const t=x.topic||'AI Trends';
+  topicAgg[t]=topicAgg[t]||{posts:0,score:0};topicAgg[t].posts++;topicAgg[t].score+=score(x)});
+ const bestTopic=Object.entries(topicAgg).sort((x,y)=>(y[1].score-y[1].posts)-(x[1].score-x[1].posts))[0];
+ /* follower growth from daily snapshots recorded on this device */
+ const growth=Object.entries(a.snapshots).filter(([,v])=>v&&v.followers!=null).sort(([x],[y])=>x.localeCompare(y));
+ let growthHtml;
+ if(growth.length>=2){
+  const vals=growth.map(([,v])=>v.followers),lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(1,hi-lo);
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*100).toFixed(1)},${(34-(v-lo)/span*28).toFixed(1)}`).join(' ');
+  const delta=vals[vals.length-1]-vals[0];
+  growthHtml=`<svg class="ana-spark" viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>
+   <p><b style="color:var(--text)">${fmt(vals[vals.length-1])}</b> followers · ${delta>=0?'+':''}${delta} since ${esc(growth[0][0])} (recorded on this device)</p>`;
+ }else{
+  growthHtml=`<p>Growth tracking starts now${followersKnown!=null?` — <b style="color:var(--text)">${fmt(followersKnown)}</b> followers recorded today`:''}. Come back tomorrow and your growth line begins here.</p>`;
+ }
+ return `<div class="ana-head"><h3>📊 Analytics</h3><p>Your reach on Neural — real numbers only, labelled by source.</p></div>
+ <div class="ana-grid">${cards.map(([ic,v,l,sub])=>`<div class="ana-card"><span class="ana-ic">${ic}</span><b>${v}</b><span class="ana-name">${l}</span><small>${sub}</small></div>`).join('')}</div>
+ <div class="dash-sec ana-sec"><h3>Last 7 days</h3><p>Your actions, alerts, posts and post views per day.</p>
+  <div class="ana-chart">${chart}</div></div>
+ <div class="dash-sec ana-sec"><h3>Follower growth</h3>${growthHtml}</div>
+ ${bestTopic?`<div class="dash-sec ana-sec"><h3>Best topic</h3><p><span class="topic-tag">${esc(bestTopic[0])}</span> ${bestTopic[1].posts} post${bestTopic[1].posts===1?'':'s'}${bestTopic[1].score?` · ${fmt(bestTopic[1].score)} engagement + views`:''}</p></div>`
+  :ints.length?`<div class="dash-sec ana-sec"><h3>Best topic</h3><p><span class="topic-tag">${esc(ints[0])}</span> your top interest — post in it to start measuring.</p></div>`:''}
+ ${top?`<div class="ana-head"><h3>${topScore?'🏆 Top post':'Latest post'}</h3><p>${topScore?'Most engagement + views among your posts.':'Engagement tracking just started — this is your latest take.'}</p></div>${postHtml(top)}`
+  :'<div class="empty">Post your first AI take and analytics will light up here.</div>'}
+ <p class="ana-note">Views are counted on this device, once per post per session, when your post renders. Likes, reposts and replies sync from Neural when available; otherwise they reflect this device. Nothing here is estimated.</p>`;
+}
 function rerenderPostInstances(id){const post=postCache.get(id);if(!post)return;
  $$(`.post[data-id="${id}"]`).forEach(el=>el.outerHTML=postHtml(post))}
 const demo=[
@@ -239,6 +336,7 @@ const nameFor=h=>NAMES[h]||PERSONAS.find(p=>p[0]===h)?.[1]||String(h).replace('@
 function postHtml(p){postCache.set(p.id,p);
  const h=p.author_label||'@member',isMe=user&&(p.author_id===user.id||h===myHandle());
  const pinned=isMe&&getPinnedId()===p.id;
+ if(isMe)trackOwnView(p);
  return `<article class="post${pinned?' is-pinned':''}" data-id="${p.id}">${avatar(h)}
  <div class="post-main">
   ${pinned?'<div class="pinned-label">📌 Pinned</div>':''}
@@ -487,7 +585,7 @@ function renderAuth(){
  $('#auth').innerHTML=user
   ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
   :authOptionsHtml();
- const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();toast('Logged out')};
+ const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();toast('Logged out')};
 }
 async function ensureProfile(){if(!user)return;const meta=user.user_metadata||{};
  myProfile={handle:emailName(),display_name:meta.full_name||meta.name||emailName(),bio:'',
@@ -872,9 +970,11 @@ function showDashboard(on,tabName){
 async function refreshDashData(){
  if(!user||demoMode)return;
  try{const f=await api(`/rest/v1/follows?select=follower&followee=eq.${user.id}`);dashFollowers=f.length}catch{}
+ recordFollowerSnapshot(dashFollowers);
  try{dashAlerts=await api(`/rest/v1/notifications?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=30`)}catch{}
  try{const mine=await api(`/rest/v1/posts?select=*&author_id=eq.${user.id}&order=created_at.desc&limit=50`);
   if(mine?.length)store.set('neural_my_posts_'+userKey(),mine)}catch{}
+ await fetchAnalytics(store.get('neural_my_posts_'+userKey(),[]));
  await fetchVerification();
  if(!$('#dashboard').hidden)renderDashboard(dashTab);
 }
@@ -909,6 +1009,10 @@ function renderDashboard(tabName='overview'){
     <button class="primary">Save profile</button></form></div>
   <div class="dash-sec"><h3>Following (${following.size})</h3>${following.size?[...following].map(x=>`<div class="who">${avatar(x)}<div><b>${esc(nameFor(x))}</b><small>${esc(x)}</small></div><button class="follow-btn following" data-follow="${esc(x)}">Following</button></div>`).join(''):'<p>Not following anyone yet. Follow AI voices from the feed.</p>'}</div>
   ${verifySectionHtml()}${adminVerifySectionHtml()}`;
+ }else if(dashTab==='analytics'){
+  body=analyticsHtml({mine,acts,ints,followersKnown:dashFollowers});
+  if(user&&!demoMode&&!dashAnalytics&&!analyticsFetching)
+   fetchAnalytics(mine).then(()=>{if(!$('#dashboard').hidden&&dashTab==='analytics')renderDashboard('analytics')});
  }else if(dashTab==='activity'){
   const alerts=dashAlerts.map(a=>({text:a.body,at:a.created_at}));
   const all=[...alerts,...acts].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
@@ -941,7 +1045,7 @@ function renderDashboard(tabName='overview'){
    <h2>${esc(prof.display_name||prof.handle)} ${verifiedBadge()}</h2><div class="dash-handle">${esc(h)}${user&&user.email?' · '+esc(user.email):user?'':' · guest dashboard'}</div>
    <p class="dash-bio">${esc(prof.bio||'AI trends, agents, models — personalised Neural dashboard.')}</p>
    <div class="dash-counts"><span><b>${following.size}</b> Following</span><span><b>${fmt(followers)}</b> Followers</span><span><b>${mine.length}</b> Posts</span><span><b>${ints.length}</b> Interests</span></div></div>
-  <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['highlights','Highlights'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
+  <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['highlights','Highlights'],['analytics','Analytics'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
   ${body}`;
  $$('#dashboard [data-dashtab]').forEach(b=>b.onclick=()=>renderDashboard(b.dataset.dashtab));
  $$('#dashboard [data-interest]').forEach(b=>b.onclick=()=>{

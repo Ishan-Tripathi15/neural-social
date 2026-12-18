@@ -551,44 +551,92 @@ function navTo(n){
  if(n==='compose')$('#composeBtn').click();
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navTo(b.dataset.nav));
-/* iOS Liquid Glass tab bar: press, slide, release to select (tap still works) */
+/* iOS Liquid Glass tab bar: press, glide, release to select (tap still works) */
 (function(){
  const nav=document.querySelector('.bottom-nav');if(!nav)return;
  const btns=[...nav.querySelectorAll('button[data-nav]')];
  const pill=document.createElement('div');pill.className='glass-pill';pill.setAttribute('aria-hidden','true');nav.prepend(pill);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let drag=null,suppressClick=false;
- const centers=()=>{const nr=nav.getBoundingClientRect();return btns.map(b=>{const r=b.getBoundingClientRect();return r.left-nr.left+r.width/2})};
- const nearest=(x,cs)=>cs.reduce((bi,c,i)=>Math.abs(c-x)<Math.abs(cs[bi]-x)?i:bi,0);
- function paint(x){
-  const cs=centers(),i=nearest(x,cs);
-  const px=cs[i]+(x-cs[i])*.35; /* magnetize toward nearest tab */
-  pill.style.transform=`translateX(${px-pill.offsetWidth/2}px) scale(${drag&&drag.moved?1.06:1})`;
-  btns.forEach((b,j)=>{
-   b.classList.toggle('drag-hover',j===i);
-   if(!reduced){const d=Math.abs(cs[j]-x);const s=1+Math.max(0,1-d/90)*.38;b.style.transform=`scale(${s.toFixed(3)}) translateY(${(-Math.max(0,1-d/90)*4).toFixed(1)}px)`}
-  });
-  return i;
+ /* spring physics: near-critically damped, pill trails finger slightly then settles */
+ const K=650, DAMP=2*Math.sqrt(K)*0.88; /* stiffness, damping ratio .88: ~31px trail at 600px/s, settles ~0.37s, no overshoot jitter */
+ let drag=null,suppressClick=false,raf=0,lastT=0;
+ let cs=[],navLeft=0,navW=0,pillW=66; /* cached on drag start / resize: no layout thrash */
+ let pos=0,vel=0,target=0,stretch=1,settling=false,hoverI=-1;
+ let scales=btns.map(()=>1),lifts=btns.map(()=>0);
+ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+ const nearest=x=>cs.reduce((bi,c,i)=>Math.abs(c-x)<Math.abs(cs[bi]-x)?i:bi,0);
+ function cache(){const nr=nav.getBoundingClientRect();navLeft=nr.left;navW=nr.width;pillW=pill.offsetWidth||66;
+  cs=btns.map(b=>{const r=b.getBoundingClientRect();return r.left-nr.left+r.width/2})}
+ addEventListener('resize',()=>{if(drag||settling)cache()});
+ function fingerTarget(x,speed){
+  /* soft magnetism: fast finger -> pill follows finger; slow/stopped -> gentle pull to tab center */
+  const i=nearest(x),m=0.08+0.37*clamp(1-speed/900,0,1);
+  return {i,t:clamp(x+(cs[i]-x)*m,24,Math.max(24,navW-24))};
  }
- function reset(){nav.classList.remove('dragging');btns.forEach(b=>{b.classList.remove('drag-hover');b.style.transform=''});drag=null}
+ function render(){
+  const base=drag&&drag.moved?1.04:1;
+  pill.style.transform=`translateX(${(pos-pillW/2).toFixed(2)}px) scale(${(stretch*base).toFixed(3)},${((1-(stretch-1)*.45)*base).toFixed(3)})`;
+  btns.forEach((b,j)=>{b.style.transform=`scale(${scales[j].toFixed(3)}) translateY(${lifts[j].toFixed(2)}px)`});
+ }
+ function frame(t){
+  raf=0;const dt=clamp((t-lastT)/1000,0.001,1/30);lastT=t;
+  /* semi-implicit Euler spring toward target */
+  vel+=(K*(target-pos)-DAMP*vel)*dt;pos+=vel*dt;
+  /* liquid stretch from velocity, eased back to round at rest */
+  const st=1+clamp(Math.abs(vel)/2600,0,.18);
+  stretch+=(st-stretch)*(1-Math.exp(-dt*14));
+  /* icon magnification eased per frame, driven by pill position */
+  const ease=1-Math.exp(-dt*18);
+  btns.forEach((b,j)=>{const f=Math.max(0,1-Math.abs(cs[j]-pos)/90);
+   scales[j]+=(1+f*.38-scales[j])*ease;lifts[j]+=(-f*4-lifts[j])*ease});
+  render();
+  const done=settling&&Math.abs(vel)<6&&Math.abs(target-pos)<.4&&Math.abs(stretch-1)<.01;
+  if(done){settling=false;cleanup();return}
+  if(drag||settling)raf=requestAnimationFrame(frame);
+ }
+ function kick(){if(!raf){lastT=performance.now();raf=requestAnimationFrame(frame)}}
+ function setHover(i){
+  if(i===hoverI)return;const first=hoverI<0;hoverI=i;
+  btns.forEach((b,j)=>b.classList.toggle('drag-hover',j===i));
+  if(!first&&drag){try{navigator.vibrate&&navigator.vibrate(5)}catch(_){}}
+ }
+ function cleanup(){
+  nav.classList.remove('dragging');hoverI=-1;stretch=1;vel=0;
+  btns.forEach((b,j)=>{b.classList.remove('drag-hover');b.style.transform='';scales[j]=1;lifts[j]=0});
+ }
+ function paintInstant(x){ /* reduced motion: no spring, no stretch */
+  const i=nearest(x);pos=cs[i]+(x-cs[i])*.35;setHover(i);
+  pill.style.transform=`translateX(${pos-pillW/2}px)`;
+  btns.forEach((b,j)=>b.style.transform='');
+ }
  nav.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return;
-  const nr=nav.getBoundingClientRect();
-  drag={id:e.pointerId,startX:e.clientX,moved:false};
+  cache();settling=false;
+  const x=e.clientX-navLeft;
+  drag={id:e.pointerId,startX:e.clientX,moved:false,lastX:x,lastT:e.timeStamp,speed:0};
   nav.setPointerCapture?.(e.pointerId);
-  nav.classList.add('dragging');paint(e.clientX-nr.left);
+  nav.classList.add('dragging');
+  if(reduced){paintInstant(x);return}
+  if(!raf){pos=x;vel=0;stretch=1} /* fresh press starts under finger; re-press mid-settle keeps momentum */
+  const ft=fingerTarget(x,0);target=ft.t;setHover(ft.i);kick();
  });
  nav.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
+  const x=e.clientX-navLeft;
   if(Math.abs(e.clientX-drag.startX)>6)drag.moved=true;
-  const nr=nav.getBoundingClientRect();paint(e.clientX-nr.left);
+  if(reduced){paintInstant(x);return}
+  const dt=Math.max(1,e.timeStamp-drag.lastT)/1000;
+  drag.speed=drag.speed*.6+Math.abs(x-drag.lastX)/dt*.4; /* smoothed finger speed px/s */
+  drag.lastX=x;drag.lastT=e.timeStamp;
+  const ft=fingerTarget(x,drag.speed);target=ft.t;setHover(ft.i);kick();
  });
  function finish(e,select){
   if(!drag||e.pointerId!==drag.id)return;
-  const nr=nav.getBoundingClientRect();
-  const i=nearest(e.clientX-nr.left,centers());
-  reset();
+  const x=e.clientX-navLeft,i=nearest(x);drag=null;
   if(select){suppressClick=true;setTimeout(()=>suppressClick=false,350);navTo(btns[i].dataset.nav)}
+  if(reduced||!select){if(raf)cancelAnimationFrame(raf),raf=0;cleanup();return}
+  /* spring-settle pill into selected tab center, then fade out */
+  target=cs[i];settling=true;setHover(i);kick();
  }
  nav.addEventListener('pointerup',e=>finish(e,true));
  nav.addEventListener('pointercancel',e=>finish(e,false));

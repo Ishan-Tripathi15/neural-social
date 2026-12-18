@@ -37,6 +37,11 @@ const emailName=()=>user?((user.email||'').split('@')[0]||user.user_metadata?.us
 const myHandle=()=> '@'+(myProfile.handle||emailName());
 const isVerified=()=>!!(myProfile.verified||myProfile.role==='admin');
 const verifiedBadge=()=>isVerified()?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':'';
+let verifiedHandles=new Set();
+async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profiles?select=handle,verified,role&or=(verified.eq.true,role.eq.admin)');
+ verifiedHandles=new Set((rows||[]).map(r=>'@'+r.handle));
+ if((rows||[]).some(r=>r.role==='admin'))verifiedHandles.add('@Ishan'); /* founder seed post */
+}catch{}}
 function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
 function snapshotPost(id){const post=postCache.get(id);if(!post)return;const k='neural_snapshots_'+userKey();const m=store.get(k,{});m[id]=post;store.set(k,m)}
 const demo=[
@@ -219,7 +224,7 @@ function postHtml(p){postCache.set(p.id,p);
  const h=p.author_label||'@member',isMe=user&&(p.author_id===user.id||h===myHandle());
  return `<article class="post" data-id="${p.id}">${avatar(h)}
  <div class="post-main">
-  <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${isMe?verifiedBadge():'<span class="badge" title="AI voice">✦</span>'}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>
+  <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${(isMe&&isVerified())||verifiedHandles.has(h)?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':p.is_ai_generated?'<span class="badge" title="AI voice">✦</span>':''}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button>`}</div>
   <p>${esc(p.content)}</p>
@@ -419,8 +424,9 @@ function renderAuth(){
 async function ensureProfile(){if(!user)return;const meta=user.user_metadata||{};
  myProfile={handle:emailName(),display_name:meta.full_name||meta.name||emailName(),bio:'',
   avatar_url:meta.avatar_url||meta.picture||'',...getProfileLocal()};
- try{await api('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({id:user.id,handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})});
-  const rows=await api(`/rest/v1/profiles?select=*&id=eq.${user.id}`);
+ try{let rows=await api(`/rest/v1/profiles?select=*&id=eq.${user.id}`);
+  if(!rows?.[0]){try{await api('/rest/v1/profiles',{method:'POST',body:JSON.stringify({id:user.id,handle:myProfile.handle,display_name:myProfile.display_name,bio:myProfile.bio||null})})}catch{}
+   rows=await api(`/rest/v1/profiles?select=*&id=eq.${user.id}`)}
   if(rows?.[0]){myProfile={...myProfile,...rows[0]};store.set('neural_profile_'+userKey(),myProfile)}
  }catch{}}
 async function saveProfileRemote(){store.set('neural_profile_'+userKey(),myProfile);if(!user)return;
@@ -945,4 +951,4 @@ $('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==
  document.documentElement.dataset.theme=next;localStorage.setItem('neural_theme',next);syncThemeBtn();
  toast(next==='light'?'Light theme ☀':'Dark theme 🌙')};
 syncThemeBtn();
-restoreSession().then(()=>{renderAuth();initAlerts();load(true);handleProfileHash()});
+restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAlerts();load(true);handleProfileHash()});

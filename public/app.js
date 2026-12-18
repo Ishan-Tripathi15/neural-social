@@ -24,9 +24,23 @@ function appendLoop(){
  if(!posts.length)return true;
  const label=authors?`✦ New from ${authors.map(esc).join(', ')} — generated, labelled AI`:`✦ New AI takes${t?' · '+esc(t):''} — generated for you, labelled AI`;
  $('#feed').insertAdjacentHTML('beforeend',`<div class="loop-divider" style="padding:18px 16px;text-align:center;color:#71767b;font-size:14px;border-bottom:1px solid #2f3336">${label}</div>`+posts.map(postHtml).join(''));
- return true;
+ trimFeed();return true;
 }
-function maybeFill(){requestAnimationFrame(()=>{const r=$('#sentinel').getBoundingClientRect();if(loopEnabled()&&exhausted&&r.top<innerHeight+600)load()})}
+const FEED_MAX_POSTS=60;
+function trimFeed(){ /* cap endless DOM: paint/layout cost stays flat */
+ const feed=$('#feed');if(!feed)return;
+ let posts=feed.querySelectorAll(':scope > .post');
+ if(posts.length<=FEED_MAX_POSTS)return;
+ let removedH=0;
+ while(posts.length>FEED_MAX_POSTS){
+  const el=posts[0];removedH+=el.offsetHeight+14;el.remove();
+  const d=feed.querySelector(':scope > .loop-divider');
+  if(d&&d===feed.firstElementChild){removedH+=d.offsetHeight;d.remove()}
+  posts=feed.querySelectorAll(':scope > .post');
+ }
+ if(removedH&&scrollY>removedH)scrollTo({top:scrollY-removedH,behavior:'instant'});
+}
+function maybeFill(){if(isPushAnimating()||panelIsOpen())return;requestAnimationFrame(()=>{const r=$('#sentinel').getBoundingClientRect();if(loopEnabled()&&exhausted&&r.top<innerHeight+600)load()})}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
@@ -404,11 +418,17 @@ function initPushPanels(){PUSH_PANELS.forEach(sel=>{const el=$(sel);if(!el)retur
  el.classList.add('push-panel');document.body.appendChild(el)});
  if(!$('#pushDim')){const d=document.createElement('div');d.id='pushDim';
   d.setAttribute('aria-hidden','true');document.body.appendChild(d)}}
-let pushAnimT=0;
-function pushAnimating(){ /* will-change + no backdrop blur only while moving */
+let pushAnimT=0,pushAnimUntil=0,capsuleSyncQueued=false;
+const isPushAnimating=()=>performance.now()<pushAnimUntil;
+function pushAnimating(){ /* will-change + no backdrop blur only while moving;
+   pause endless-feed observer + timers so nothing reflows mid-slide */
  document.body.classList.add('push-animating');
+ pushAnimUntil=performance.now()+(reducedMotion()?0:400);
+ if(window.__sentinelObs)window.__sentinelObs.disconnect();
  clearTimeout(pushAnimT);
- pushAnimT=setTimeout(()=>document.body.classList.remove('push-animating'),
+ pushAnimT=setTimeout(()=>{document.body.classList.remove('push-animating');
+  if(window.__sentinelObs&&$('#sentinel'))window.__sentinelObs.observe($('#sentinel'));
+  if(capsuleSyncQueued){capsuleSyncQueued=false;syncCapsules()}},
   reducedMotion()?0:400);
 }
 initPushPanels();
@@ -506,6 +526,7 @@ function scrollCapsuleIntoView(group,btn,opts){
  group.scrollTo({left:Math.max(0,target),behavior:reducedMotion()?'auto':'smooth'});
 }
 function syncCapsules(){
+ if(isPushAnimating()){capsuleSyncQueued=true;return}
  syncCapsule($('.tabs'),{noScroll:true});
  syncCapsule($('#topics'));
  syncCapsule($('.dash-tabs'));
@@ -601,7 +622,7 @@ async function load(reset=false){
   if(reset)$('#feed').innerHTML='';
   if(rows.length){cursor=rows[rows.length-1].id;
     rows.forEach(p=>{shownContent.add(normContent(p.content));if(!pool.some(x=>x.id===p.id))pool.push(p)});
-    $('#feed').insertAdjacentHTML('beforeend',rows.map(postHtml).join(''))}
+    $('#feed').insertAdjacentHTML('beforeend',rows.map(postHtml).join(''));trimFeed()}
   if(rows.length<20){
     exhausted=true;
     if(loopEnabled()){setEnd('');appendLoop()}
@@ -1109,7 +1130,7 @@ $('#searchForm').onsubmit=e=>{e.preventDefault();query=$('#search').value.trim()
 $('#clearSearch').onclick=()=>{$('#search').value='';query='';$('#clearSearch').hidden=true;load(true)};
 $('#refreshBtn').onclick=()=>{load(true);toast('Feed refreshed')};
 $('#more').onclick=()=>load();
-new IntersectionObserver(es=>{if(es[0].isIntersecting&&(!exhausted||loopEnabled()))load()},{rootMargin:'600px'}).observe($('#sentinel'));
+window.__sentinelObs=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!isPushAnimating()&&!panelIsOpen()&&(!exhausted||loopEnabled()))load()},{rootMargin:'600px'});window.__sentinelObs.observe($('#sentinel'));
 
 /* verified badge: application + admin approval (supabase/verification.sql).
    AI founders/researchers/creators/companies apply with a proof link to an
@@ -1216,8 +1237,14 @@ const ALL_INTERESTS=['GPT','Claude','Gemini','Agents','Voice AI','Video AI','Rob
 function showDashboard(on,tabName){
  const d=$('#dashboard');
  if(on){hidePanelAnimated($('#alertsPanel'));hidePanelAnimated($('#messagesPanel'));hidePanelAnimated($('#settingsPanel'));hidePanelAnimated($('#communitiesPanel'));
-  dashTab=tabName||dashTab;d.hidden=false;renderDashboard(dashTab);
-  animatePanelIn(d);refreshDashData()}
+  dashTab=tabName||dashTab;const wasIn=d.classList.contains('in')&&!d.hidden;
+  d.hidden=false;
+  /* header+tabs paint first; heavy body fills after the slide lands */
+  renderDashboard(dashTab,!wasIn&&!reducedMotion());
+  animatePanelIn(d);
+  clearTimeout(d._fillT);
+  d._fillT=setTimeout(()=>{if(!d.hidden){renderDashboard(dashTab);refreshDashData()}},
+   wasIn||reducedMotion()?0:430)}
  else hidePanelAnimated(d);
  syncOverlayChrome();
 }
@@ -1238,7 +1265,7 @@ function dashPosts(kind){
  const ids=kind==='liked'?[...liked]:[...saved];
  return ids.map(id=>postCache.get(id)||snaps[id]).filter(Boolean);
 }
-function renderDashboard(tabName='overview'){
+function renderDashboard(tabName='overview',light=false){
  dashTab=tabName;
  const prof={handle:emailName(),display_name:user?emailName():'Guest',bio:'',color:'#7c3aed',...getProfileLocal(),...myProfile};
  if(user)myProfile=prof;
@@ -1303,7 +1330,7 @@ function renderDashboard(tabName='overview'){
    <p class="dash-bio">${esc(prof.bio||'AI trends, agents, models — personalised Neural dashboard.')}</p>
    <div class="dash-counts"><span><b>${following.size}</b> Following</span><span><b>${fmt(followers)}</b> Followers</span><span><b>${mine.length}</b> Posts</span><span><b id="intsCount">${ints.length}</b> Interests</span></div></div>
   <nav class="dash-tabs">${[['overview','Overview'],['posts','Posts'],['highlights','Highlights'],['analytics','Analytics'],['liked','Liked'],['saved','Saved'],['activity','Activity']].map(([k,l])=>`<button data-dashtab="${k}" class="${dashTab===k?'on':''}">${l}</button>`).join('')}</nav>
-  ${body}`;
+  ${light?'<div class="dash-body-skel" aria-hidden="true"><div class="skeleton"><div class="sk-lines"><div class="sk sk-line" style="width:42%"></div><div class="sk sk-line" style="width:88%"></div><div class="sk sk-line" style="width:64%"></div></div></div></div>':body}`;
  syncCapsule($('.dash-tabs'));
  $$('#dashboard [data-dashtab]').forEach(b=>b.onclick=()=>{
    const from=capsuleFrom($('.dash-tabs'));
@@ -1457,6 +1484,7 @@ function pushLivePost(post){
   pendingLive.unshift(post);updateNewPill();}
 }
 function pushSimulatedLive(){
+ if(isPushAnimating())return;
  if(alertsPaused||document.hidden)return;
  alertTick++;
  const ints=getInterests();
@@ -1474,6 +1502,7 @@ function pushSimulatedLive(){
  pushLivePost(post);
 }
 async function pollSupabaseAlerts(){
+ if(isPushAnimating())return;
  if(!user||demoMode)return;
  try{const rows=await api(`/rest/v1/notifications?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=30`);
   dashAlerts=rows||[];
@@ -1759,7 +1788,7 @@ function initDM(){
  updateDmBadge();
  if(!user)return;
  fetchDmRemote();
- dmPollTimer=setInterval(()=>{if(user&&!$('#messagesPanel').hidden)fetchDmRemote()},20000);}
+ dmPollTimer=setInterval(()=>{if(user&&!isPushAnimating()&&!$('#messagesPanel').hidden)fetchDmRemote()},20000);}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-dm]');
  if(b){e.preventDefault();openDmThread(b.dataset.dm,b.dataset.author||null);return}
@@ -2333,7 +2362,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261219z','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261220a','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',

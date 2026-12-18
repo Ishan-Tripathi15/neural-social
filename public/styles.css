@@ -1380,3 +1380,40 @@ body.push-animating .center *{backdrop-filter:none!important;-webkit-backdrop-fi
  .push-panel,.push-panel.in,.center,.bottom-nav,#pushDim{transition:none}
  body.push-open .center{transform:none}
 }
+
+/* ===== animation smoothness deep fix + pill label (v20261220a) =====
+   Pill strictly below labels; mobile blur cut hard; aurora/feed paint
+   paused while a sheet slides; posts skip offscreen rendering. */
+/* 1) capsule pill below text, every group */
+.tabs,.dash-tabs,.set-seg,#topics,.comm-topic-chips,.report-reasons,.bookmark-folders{isolation:isolate}
+.capsule-pill{z-index:0!important}
+.tabs>button,.dash-tabs>button,.set-seg>button,#topics>button,
+.comm-topic-chips>button,.report-reasons>button,.bookmark-folders>button{
+ position:relative;z-index:2;transform:translateZ(0)}
+.tabs>button.active,.dash-tabs>button.on,.set-seg>button.on,
+.comm-topic-chips>button.on,.bookmark-folders>button.on{
+ color:#fff;text-shadow:0 1px 8px rgba(30,10,90,.45)}
+#topics>button.active{color:var(--bg);text-shadow:none}
+html[data-theme="dark"] #topics>button.active{color:#05050f}
+.report-reasons>button.sel{color:var(--text)}
+/* 2) offscreen posts cost ~nothing to paint/layout */
+.post{content-visibility:auto;contain-intrinsic-size:auto 240px}
+/* 3) while a sheet slides: freeze aurora + cover shimmer, skip feed paint on mobile */
+body.push-animating::before,body.push-open::before{animation-play-state:paused}
+body.push-animating .dash-cover,body.push-open .dash-cover{animation-play-state:paused}
+@media(max-width:640px){
+ body.push-animating #feed{content-visibility:hidden}
+ /* 4) mobile glass: cards 13->8px blur, chrome 30->18px, sheet near-opaque */
+ :root{--glass-blur:blur(18px) saturate(150%);--glass-blur-sm:blur(8px) saturate(140%)}
+ html[data-theme="dark"] .topbar,html[data-theme="dark"] .bottom-nav{
+  backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)}
+ .push-panel{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  background:linear-gradient(180deg,rgba(20,20,40,.97),rgba(5,5,14,.99) 40%),var(--bg)}
+ html[data-theme="light"] .push-panel{
+  background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(238,240,247,.99) 40%),var(--bg)}
+ .dash-head,.dash-sec,.stat,.ana-card,.dm-wrap{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+}
+/* dashboard light first paint while sliding in */
+.dash-body-skel{margin:0 10px 16px;min-height:46vh}
+.dash-body-skel .skeleton{margin:0}
+@media(prefers-reduced-motion:reduce){body.push-animating #feed{content-visibility:visible}}

@@ -1144,7 +1144,7 @@ restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAl
       else if(open){lastT=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}});
   }
   function initParts(){
-    const n=W<480?48:W<900?64:84;parts=[];
+    const n=W<480?62:W<900?80:100;parts=[];
     for(let j=0;j<n;j++)parts.push({
       x:Math.random()*W,y:Math.random()*H,
       vx:(Math.random()-.5)*.32,vy:(Math.random()-.5)*.32,
@@ -1161,16 +1161,16 @@ function buildPalette(hueBase){
   }
   function drawNet(t,overall,finale){
     if(!nctx||!parts.length)return;
-    const dpr=Math.min(devicePixelRatio||1,1.25);
+    const dpr=Math.min(devicePixelRatio||1,1.4);
     nctx.setTransform(dpr,0,0,dpr,0,0);
     nctx.clearRect(0,0,W,H);
     const energy=1+Math.min(2.2,Math.abs(vel)/34),
           hueBucket=Math.round(overall*12),
           key=hueBucket+'|'+(light?1:0),
-          linkD=(W<480?94:118)*(0.72+0.28*quality),linkD2=linkD*linkD,
+          linkD=(W<480?113:142)*(0.8+0.2*quality),linkD2=linkD*linkD,
           conv=Math.pow(finale,2),cx=W/2,cy=H*.46,
           active=Math.max(18,Math.round(parts.length*quality)),
-          lineCap=Math.round(260*quality);
+          lineCap=Math.round(312*quality);
     if(key!==paletteKey){paletteKey=key;buildPalette(262+hueBucket*12.5)}
     ptr.s=lerp(ptr.s,ptr.on?1:0,.08);
     tiltX=lerp(tiltX,ptr.on?(ptr.x/W-.5)*2:0,.06);
@@ -1240,7 +1240,7 @@ function buildPalette(hueBase){
     offsets=secs.map(s=>s.offsetTop);heights=secs.map(s=>s.offsetHeight);
     maxScroll=Math.max(1,scroller.scrollHeight-H);
     light=document.documentElement.dataset.theme==='light';
-    if(net&&!reduced){const dpr=Math.min(devicePixelRatio||1,1.25);
+    if(net&&!reduced){const dpr=Math.min(devicePixelRatio||1,1.4);
       const nw=Math.round(W*dpr),nh=Math.round(H*dpr);
       if(net.width!==nw||net.height!==nh){net.width=nw;net.height=nh;initParts()}
       else if(!parts.length)initParts()}
@@ -1251,9 +1251,9 @@ function buildPalette(hueBase){
     const y=scroller.scrollTop,rawDt=t-(lastT||t),dt=Math.max(1,rawDt);lastT=t;frameNo++;
     /* adaptive quality: sustained slow frames -> fewer particles/shorter links */
     if(rawDt>26){slowRun++;goodRun=0;
-      if(slowRun>=18&&quality>.55){quality=Math.max(.55,quality-.15);slowRun=0}}
+      if(slowRun>=18&&quality>.7){quality=Math.max(.7,quality-.1);slowRun=0}}
     else if(rawDt>0&&rawDt<19){goodRun++;slowRun=0;
-      if(goodRun>=300&&quality<1){quality=Math.min(1,quality+.15);goodRun=0}}
+      if(goodRun>=300&&quality<1){quality=Math.min(1,quality+.1);goodRun=0}}
     const dy=y-lastY;
     vel=lerp(vel,clamp(dy/dt*16.7,-90,90),.16);lastY=y;
     const overall=clamp(y/maxScroll,0,1),skew=clamp(vel*-.055,-2.4,2.4);
@@ -1261,14 +1261,14 @@ function buildPalette(hueBase){
     const finD=offsets[5]!==undefined?(offsets[5]+heights[5]/2-(y+H/2))/H:1,
           finale=clamp(1-Math.abs(finD),0,1);
     page.classList.toggle('finale',finale>.55);
-    if(dy!==0||ptr.on||finale>.55||frameNo%2===0)drawNet(t,overall,finale); /* idle: canvas at half rate */
+    if(dy!==0||ptr.on||finale>.55||y<H*.6||frameNo%2===0)drawNet(t,overall,finale); /* idle half rate except hero/finale */
     mqTracks.forEach((tr,i)=>{mqX[i]+=((i?-.5:.55)+Math.abs(vel)*.34)*(vel<0?-1:1)*1.0;
       const half=mqHalf[i]||600,off=((mqX[i]%half)+half)%half;
       tr.style.transform=`translate3d(${(-off).toFixed(1)}px,0,0) skewX(${clamp(vel*-.09,-5,5).toFixed(2)}deg)`});
     blobs.forEach((b,i)=>{
       const ph=overall*Math.PI*2+i*2.1;
-      b.style.transform=`translate3d(${Math.sin(ph)*(6+i*4)}vw,${y*(.04+i*.035)+Math.cos(ph)*26}px,0) scale(${1+overall*.28+i*.05})`;
-      b.style.opacity=(Math.round((.55+.45*Math.abs(Math.sin(overall*Math.PI*(i+1))))*40)/40)});
+      b.style.transform=`translate3d(${Math.sin(ph)*(6+i*4)}vw,${y*(.04+i*.035)+Math.cos(ph)*26}px,0) scale(${1.08+overall*.4+i*.07})`;
+      b.style.opacity=(Math.round((.35+.65*Math.abs(Math.sin(overall*Math.PI*(i+1))))*40)/40)});
     let nearest=0,nd=1e9;
     S.forEach((o,i)=>{
       const top=offsets[i],h=heights[i],
@@ -1283,7 +1283,7 @@ function buildPalette(hueBase){
       const scale=d>0?.92+.08*c:.96+.04*c;
       o.inner.style.transform=`translate3d(0,${(d*56).toFixed(1)}px,0) scale(${scale.toFixed(3)}) rotateX(${(clamp(d,-1,1)*-7).toFixed(2)}deg) skewY(${skew.toFixed(2)}deg)`;
       o.inner.style.opacity=(.16+.84*Math.pow(c,.65)).toFixed(3);
-      o.inner.style.filter=ad>.55?`blur(${((ad-.55)*4.4).toFixed(2)}px)`:'none'; /* max ~2px, only when far */
+      o.inner.style.filter=ad>.55?`blur(${((ad-.55)*7.8).toFixed(2)}px)`:'none'; /* max ~3.5px, only when far */
       o.rvs.forEach((el,j)=>{
         const e=easeOut(enter*1.4-j*.11);
         el.style.opacity=e.toFixed(3);
@@ -1298,13 +1298,13 @@ function buildPalette(hueBase){
         hw.forEach((el,j)=>{const e=easeOut(enter*1.5-.12-j*.13);
           el.style.opacity=e.toFixed(3);
           el.style.transform=`translate3d(0,${((1-e)*112).toFixed(1)}%,0) rotate(${((1-e)*(j%2?4:-4)).toFixed(2)}deg)`;
-          el.style.filter=e>.04&&e<.9?`blur(${((1-e)*3).toFixed(2)}px)`:'none'})}
+          el.style.filter=e>.04&&e<.9?`blur(${((1-e)*5).toFixed(2)}px)`:'none'})}
       if(i===0&&y<H*1.75){const leave=clamp(y/(H*1.02),0,1),
           fade=clamp((y-H*.62)/(H*.62),0,1),
           bob=leave<.04?Math.sin(t/720)*7:0;
         o.inner.style.transform=`translate3d(0,${(-fade*70).toFixed(1)}px,0) scale(${(1+leave*.06-fade*.1).toFixed(3)}) skewY(${skew.toFixed(2)}deg)`;
         o.inner.style.opacity=(1-fade).toFixed(3);
-        o.inner.style.filter=fade>.25?`blur(${((fade-.25)*3.3).toFixed(2)}px)`:'none';
+        o.inner.style.filter=fade>.25?`blur(${((fade-.25)*4.7).toFixed(2)}px)`:'none';
         const nScale=1+Math.sin(Math.min(1,leave*1.6)*Math.PI)*.34-leave*.52;
         heroN.style.transform=`translate3d(0,${(bob-leave*46).toFixed(1)}px,0) scale(${nScale.toFixed(3)}) rotate(${(leave*24+Math.sin(t/900)*1.4*(1-leave)).toFixed(2)}deg)`;
         heroN.style.borderRadius=(28+leave*44)+'%';

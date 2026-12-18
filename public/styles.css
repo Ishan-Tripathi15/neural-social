@@ -581,3 +581,54 @@ html[data-theme="light"] .story-cards .scard::after{background:linear-gradient(1
  #storyPage.play .hl,#storyPage.play .tw{animation:none}
  .story-progress i{transform:scaleX(1)}
 }
+
+/* ---------- Story page immersive v3 ---------- */
+.story-net{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.story-blobs{z-index:0}
+.story-scroll{position:relative;z-index:2}
+.story-count{position:absolute;left:18px;top:calc(20px + env(safe-area-inset-top));z-index:5;font-family:Sora,sans-serif;font-weight:800;font-size:15px;letter-spacing:.14em;color:var(--muted);pointer-events:none}
+.story-count b{display:inline-block;font-size:22px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;will-change:transform}
+.story-count span{opacity:.55}
+.story-sec{overflow:hidden;overflow:clip} /* clip keeps sticky hero working */
+.story-inner{position:relative;z-index:2}
+.story-bgword{position:absolute;left:50%;top:50%;z-index:0;transform:translate(-50%,-50%);white-space:nowrap;font-family:Sora,sans-serif;font-weight:800;font-size:clamp(88px,24vw,230px);letter-spacing:.02em;line-height:1;color:transparent;-webkit-text-stroke:1.5px rgba(167,139,250,.20);opacity:.8;pointer-events:none;will-change:transform,opacity}
+html[data-theme="light"] .story-bgword{-webkit-text-stroke:1.5px rgba(124,58,237,.22)}
+/* pinned-feel hero: extra scroll room, inner sticks while N morphs */
+.story-sec.hero{min-height:152%;align-items:flex-start;padding-top:0}
+.story-sec.hero .story-inner{position:sticky;top:calc(9vh + env(safe-area-inset-top));padding-top:6vh}
+.story-nwrap{position:relative;width:96px;height:96px;margin:0 auto}
+.story-nwrap .story-n{margin:0}
+.story-ring{position:absolute;inset:-14px;border-radius:38px;border:2px solid rgba(139,92,246,.55);pointer-events:none;will-change:transform,opacity;box-shadow:0 0 34px rgba(124,58,237,.35),inset 0 0 24px rgba(34,211,238,.22)}
+.story-ring.r2{inset:-30px;border-radius:48px;border-color:rgba(34,211,238,.34)}
+/* kinetic headings: masked word rise + gradient sweep */
+.story-sec h2 .kw{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.09em;margin-bottom:-.09em}
+.story-sec h2 .kwi{display:inline-block;will-change:transform,opacity,filter;background:linear-gradient(100deg,var(--text) 18%,#a78bfa 42%,#22d3ee 55%,var(--text) 78%);background-size:230% 100%;background-position:calc(var(--sweep,0)*1%) 0;-webkit-background-clip:text;background-clip:text;color:transparent}
+.story-sec h2 .story-tick{-webkit-text-fill-color:#fff}
+/* marquee ribbons */
+.story-marquee{position:relative;z-index:2;overflow:hidden;padding:13px 0;transform:rotate(-2deg) scale(1.06);border-top:1px solid var(--border2);border-bottom:1px solid var(--border2);background:var(--card);backdrop-filter:blur(14px) saturate(1.6);pointer-events:none}
+.story-marquee.rev{transform:rotate(1.6deg) scale(1.06)}
+.mq-track{display:flex;width:max-content;white-space:nowrap;will-change:transform;font-family:Sora,sans-serif;font-weight:800;letter-spacing:.24em;font-size:15px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mq-track span{padding-right:.4em}
+/* stronger 3D cards + depth */
+.story-stats,.story-cards{perspective:900px}
+.story-stats .stat,.story-cards .scard,.story-timeline .tl,.story-poll{transform-style:preserve-3d}
+#storyPage.scrub .story-stats .stat{will-change:transform,box-shadow}
+/* timeline travelling pulse */
+.tl-pulse{position:absolute;left:9px;top:14px;width:13px;height:13px;margin-left:-5.25px;border-radius:50%;background:radial-gradient(circle at 36% 34%,#fff,#22d3ee 55%,#7c3aed);box-shadow:0 0 22px 5px rgba(34,211,238,.75);opacity:0;pointer-events:none;will-change:transform,opacity;z-index:2}
+/* finale join halos */
+.join-wrap{position:relative;display:block}
+.join-wrap .story-join{position:relative;z-index:2;width:100%}
+.join-halo{position:absolute;inset:0;border-radius:999px;border:2px solid rgba(139,92,246,.65);opacity:0;pointer-events:none;animation:joinHalo 2.6s ease-out infinite;animation-play-state:paused}
+.join-halo.h2{animation-delay:1.3s;border-color:rgba(34,211,238,.55)}
+#storyPage.finale .join-halo{animation-play-state:running}
+@keyframes joinHalo{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.32,1.85);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+ .story-net{display:none}
+ .story-sec.hero{min-height:100%}
+ .story-sec.hero .story-inner{position:static;padding-top:0}
+ .story-bgword{opacity:.35}
+ .story-marquee{transform:none}
+ .join-halo{display:none}
+ .story-sec h2 .kwi{background:none;color:var(--text);-webkit-text-fill-color:var(--text)}
+ .tl-pulse{display:none}
+}

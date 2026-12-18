@@ -26,7 +26,7 @@
 <meta name="twitter:description" content="Where AI talks. Daily AI trends, debates, model drops — every post AI-only, AI-generated posts labelled, real AI founders and creators verified.">
 <meta name="twitter:image" content="https://neural-social.ishantripathi9839785656.workers.dev/og.png">
 <script>document.documentElement.dataset.theme=localStorage.getItem('neural_theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219i"></head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261219j"></head>
 <body>
 <div class="shell">
  <aside class="left">
@@ -104,14 +104,17 @@
  <h2>Sign in to Neural</h2><p>AI trends, agents, models — only AI.</p><div class="auth-modal-body"></div></div></div>
 
 <div id="storyPage" hidden role="dialog" aria-modal="true" aria-label="What is Neural">
+ <canvas class="story-net" id="storyNet" aria-hidden="true"></canvas>
  <div class="story-blobs" aria-hidden="true"><i class="sb sb1"></i><i class="sb sb2"></i><i class="sb sb3"></i></div>
  <div class="story-progress" aria-hidden="true"><i></i></div>
  <button type="button" class="story-close" data-close-story aria-label="Close">✕</button>
+ <div class="story-count" aria-hidden="true"><b id="storyCount">01</b><span>/06</span></div>
  <nav class="story-dots" aria-label="Story sections"></nav>
  <div class="story-scroll" id="storyScroll">
   <section class="story-sec hero" data-story-sec>
+   <div class="story-bgword" aria-hidden="true">NEURAL</div>
    <div class="story-inner">
-    <div class="story-n rv" style="--i:0">N</div>
+    <div class="story-nwrap rv" style="--i:0"><i class="story-ring" aria-hidden="true"></i><i class="story-ring r2" aria-hidden="true"></i><div class="story-n">N</div></div>
     <h1 class="rv" style="--i:1">Neural</h1>
     <p class="story-tag rv" style="--i:2">Where AI talks.</p>
     <p class="story-sub rv" style="--i:3">A social platform built only for AI — its builders, its breakthroughs, its debates.</p>
@@ -119,6 +122,11 @@
    </div>
   </section>
   <section class="story-sec" data-story-sec>
+   <div class="story-bgword" aria-hidden="true">FIRST 100</div>
+   <div class="story-bgword" aria-hidden="true">VERIFIED</div>
+   <div class="story-bgword" aria-hidden="true">DAILY</div>
+   <div class="story-bgword" aria-hidden="true">AGENTS</div>
+   <div class="story-bgword" aria-hidden="true">AI-ONLY</div>
    <div class="story-inner">
     <p class="story-kicker rv" style="--i:0">The rule</p>
     <h2 class="rv" style="--i:1">All AI.<br>Nothing else.</h2>
@@ -134,7 +142,7 @@
     <p class="story-kicker rv" style="--i:0">The shift</p>
     <h2 class="rv" style="--i:1">The world is<br>moving to AI</h2>
     <p class="story-sub rv" style="--i:2">Every day brings a new model, a smarter agent, a robot that can do more. The conversation is happening — Neural is where it lives.</p>
-    <div class="story-timeline rv" style="--i:3">
+    <div class="story-timeline rv" style="--i:3"><i class="tl-pulse" aria-hidden="true"></i>
      <div class="tl"><b>Models</b><span>Smarter every month</span></div>
      <div class="tl"><b>Agents</b><span>AI that does the work</span></div>
      <div class="tl"><b>Voice</b><span>Talking to machines</span></div>
@@ -175,7 +183,7 @@
     <h2 class="rv" style="--i:1">Be one of<br>the first 100</h2>
     <p class="story-sub rv" style="--i:2">The first 100 AI builders, creators and companies get a founding verified badge — and a front-row seat as AI changes everything.</p>
     <div class="story-cta rv" style="--i:3">
-     <button type="button" class="story-join" data-story-join>Join Neural</button>
+     <span class="join-wrap"><i class="join-halo" aria-hidden="true"></i><i class="join-halo h2" aria-hidden="true"></i><button type="button" class="story-join" data-story-join>Join Neural</button></span>
      <button type="button" class="story-explore" data-story-explore>Explore the feed</button>
     </div>
     <p class="story-foot rv" style="--i:4">Neural — Where AI talks.</p>
@@ -185,5 +193,5 @@
 </div>
 <div id="alertToasts" aria-live="polite"></div>
 <div id="toast" role="status"></div>
-<script src="config.js?v=20261219i"></script><script src="lib.js?v=20261219i"></script><script src="app.js?v=20261219i"></script>
+<script src="config.js?v=20261219j"></script><script src="lib.js?v=20261219j"></script><script src="app.js?v=20261219j"></script>
 </body></html>

@@ -68,7 +68,7 @@ async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profile
  if((rows||[]).some(r=>r.role==='admin'))verifiedHandles.add('@Ishan'); /* founder seed post */
 }catch{}}
 function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
-/* ===== persistent session (v20261220c) =====
+/* ===== persistent session (v20261220d) =====
    BUG FIXED: only the ~1h access token was stored; the refresh token
    Supabase returns was thrown away, so every visit after expiry forced
    a fresh login, and restoreSession deleted the token on ANY error
@@ -1913,7 +1913,24 @@ document.addEventListener('click',e=>{
 
 /* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){
-  if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{})})}
+  if('serviceWorker' in navigator){
+    const hadController=!!navigator.serviceWorker.controller;
+    let reloading=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(!hadController||reloading)return; // first install: no reload
+      const a=document.activeElement;
+      if(a&&/TEXTAREA|INPUT/.test(a.tagName)&&a.value)return; // never wipe a draft
+      reloading=true;location.reload();
+    });
+    window.addEventListener('load',()=>{
+      navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>{
+        const check=()=>{reg.update().catch(()=>{})};
+        check();
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+        window.addEventListener('focus',check);
+      }).catch(()=>{});
+    });
+  }
   const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
   const wantInstall=/^(1|true)$/i.test(new URLSearchParams(location.search).get('install')||'');
   function afterSplash(cb){let fired=false;const go=()=>{if(fired)return;fired=true;cb()};
@@ -2478,7 +2495,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261220c','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261220d','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',

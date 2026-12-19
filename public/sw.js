@@ -4,9 +4,9 @@
    - Other static: stale-while-revalidate.
    - skipWaiting + clients.claim: new deploy takes over immediately.
    - NEVER cache API/auth: cross-origin + /auth + /rest go to network. */
-const CACHE = 'neural-v20261220c';
-const CORE = ['/', '/index.html', '/styles.css?v=20261220c', '/app.js?v=20261220c',
-  '/lib.js?v=20261220c', '/config.js?v=20261220c', '/manifest.json',
+const CACHE = 'neural-v20261220d';
+const CORE = ['/', '/index.html', '/styles.css?v=20261220d', '/app.js?v=20261220d',
+  '/lib.js?v=20261220d', '/config.js?v=20261220d', '/manifest.json',
   '/icon.svg', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/og.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

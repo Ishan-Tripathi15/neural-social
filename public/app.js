@@ -68,6 +68,67 @@ async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profile
  if((rows||[]).some(r=>r.role==='admin'))verifiedHandles.add('@Ishan'); /* founder seed post */
 }catch{}}
 function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
+/* ===== persistent session (v20261220c) =====
+   BUG FIXED: only the ~1h access token was stored; the refresh token
+   Supabase returns was thrown away, so every visit after expiry forced
+   a fresh login, and restoreSession deleted the token on ANY error
+   (incl. a network blip). Now the full session (access + refresh +
+   expiry + user snapshot) is stored synchronously, auto-refreshed
+   before expiry, refreshed+retried on 401, and only cleared on a
+   definitive invalid-grant or explicit logout. */
+let session=null,refreshPromise=null,refreshTimer=0;
+function jwtExp(t){try{const b=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+ return JSON.parse(atob(b+'='.repeat((4-b.length%4)%4))).exp||0}catch{return 0}}
+function loadSession(){
+ try{session=JSON.parse(localStorage.getItem('neural_session')||'null')}catch{session=null}
+ if(!session?.access_token&&token)session={access_token:token,refresh_token:null,expires_at:jwtExp(token),user:null};
+ if(session?.access_token)token=session.access_token;
+ return session}
+function saveSession(d){
+ if(!d?.access_token)return;
+ const prev=session||loadSession()||{};
+ session={access_token:d.access_token,
+  refresh_token:d.refresh_token||prev.refresh_token||null,
+  expires_at:d.expires_at||(d.expires_in?Math.floor(Date.now()/1000)+(+d.expires_in):jwtExp(d.access_token)),
+  user:d.user||prev.user||user||null};
+ token=session.access_token;
+ try{localStorage.setItem('neural_session',JSON.stringify(session));
+     localStorage.setItem('neural_token',token)}catch{}
+ scheduleTokenRefresh()}
+function clearSession(){session=null;token=null;clearTimeout(refreshTimer);
+ try{localStorage.removeItem('neural_session');localStorage.removeItem('neural_token')}catch{}}
+function persistUserSnapshot(){if(session&&user){session.user={id:user.id,email:user.email,user_metadata:user.user_metadata||{}};
+ try{localStorage.setItem('neural_session',JSON.stringify(session))}catch{}}}
+function hydrateCachedUser(){loadSession();
+ if(session?.user?.id&&!user){user=session.user;
+  myProfile={...store.get('neural_profile_'+userKey(),{}),...myProfile};
+  scheduleTokenRefresh()}
+ return !!user}
+function scheduleTokenRefresh(){clearTimeout(refreshTimer);
+ const exp=session?.expires_at;if(!exp||!session?.refresh_token)return;
+ const ms=Math.max(5000,exp*1000-Date.now()-120000);
+ refreshTimer=setTimeout(()=>{refreshSession()},Math.min(ms,2147483647))}
+async function refreshSession(){
+ if(refreshPromise)return refreshPromise;
+ const rt=(session||loadSession())?.refresh_token;
+ if(!rt||!cfg.SUPABASE_URL)return false;
+ refreshPromise=(async()=>{
+  try{
+   const r=await fetch(cfg.SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',
+    {method:'POST',headers:{apikey:cfg.SUPABASE_ANON_KEY,'Content-Type':'application/json'},
+     body:JSON.stringify({refresh_token:rt})});
+   if(r.ok){const d=await r.json();if(d.access_token){saveSession(d);return true}return false}
+   const txt=await r.text().catch(()=>'');
+   if((r.status===400||r.status===401||r.status===403)&&/invalid|revoked|expired|not.?found/i.test(txt)){
+    clearSession();return 'invalid'}
+   return false; /* transient (5xx etc): keep session, retry later */
+  }catch{return false} /* network blip: never log the user out */
+  finally{refreshPromise=null}})();
+ return refreshPromise}
+async function ensureFreshToken(){
+ const exp=(session||loadSession())?.expires_at;
+ if(exp&&session?.refresh_token&&exp*1000-Date.now()<120000)await refreshSession()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ensureFreshToken()});
 function snapshotPost(id){const post=postCache.get(id);if(!post)return;const k='neural_snapshots_'+userKey();const m=store.get(k,{});m[id]=post;store.set(k,m)}
 /* bookmark folders (per user, local): All + folders, counts, picker */
 let activeBookmarkFolder='All';
@@ -456,6 +517,7 @@ function animatePanelIn(el){
   return;
  }
  clearTimeout(el._exitT);el.classList.remove('panel-exit');
+ const gen=(el._pushGen=(el._pushGen||0)+1);
  const wasIn=el.classList.contains('in');
  el.hidden=false;
  if(wasIn){syncPushChrome();return}
@@ -465,12 +527,15 @@ function animatePanelIn(el){
  el.classList.remove('in');pushAnimating();
  void el.offsetWidth; /* paint off-canvas first so the slide is always seen */
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(el._pushGen!==gen)return; /* back tapped mid-enter: don't resurrect */
   el.classList.add('in');syncPushChrome()}));
  syncPushChrome();
 }
 function hidePanelAnimated(el){
  if(!el||el.hidden||el.classList.contains('panel-exit'))return;
  if(!el.classList.contains('push-panel')){el.hidden=true;return}
+ el._pushGen=(el._pushGen||0)+1; /* cancel any pending enter */
+ clearTimeout(el._fillT); /* no heavy dashboard fill during/after exit */
  el.classList.add('panel-exit');el.classList.remove('in');pushAnimating();
  syncPushChrome(); /* feed parallax returns while the sheet slides out */
  clearTimeout(el._exitT);
@@ -478,6 +543,7 @@ function hidePanelAnimated(el){
   syncPushChrome();if(typeof syncOverlayChrome==='function')syncOverlayChrome();return}
  el._exitT=setTimeout(()=>{
   el.hidden=true;el.classList.remove('panel-exit');
+  el.style.transform='';el.style.transition='';
   syncPushChrome();
   if(typeof syncOverlayChrome==='function')syncOverlayChrome();
  },400);
@@ -504,6 +570,7 @@ function capsuleFrom(group){
 }
 function syncCapsule(group,opts={}){
  if(!group)return;
+ if(group.closest('.push-panel')?.hidden)return; /* never measure a hidden sheet */
  const pill=capsulePill(group);
  const btn=group.querySelector(':scope > button.active,:scope > button.on,:scope > button.sel');
  if(!btn){pill.style.opacity='0';return}
@@ -536,16 +603,28 @@ function syncCapsules(){
  syncCapsule($('.tabs'),{noScroll:true});
  syncCapsule($('#topics'));
  syncCapsule($('.dash-tabs'));
- $$('#dashboard [data-dash-close]').forEach(b=>b.onclick=()=>navTo('home'));
  syncCapsule($('.set-seg'),{noScroll:true});
  syncCapsule($('.comm-topic-chips'));
  $$('.bookmark-folders').forEach(g=>syncCapsule(g));
 }
+/* Back/close for every push panel via ONE delegated capture handler.
+   BUG FIXED: the dashboard back button was only bound inside
+   syncCapsules(), and every dashboard re-render (deferred fill,
+   refreshDashData) recreated it unbound -> taps did nothing.
+   Delegation survives re-renders; capture + stopPropagation also
+   pre-empts the per-render onclick bindings so nav fires once. */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-dash-close],[data-set-close],[data-comm-close],[data-dm-close],#alertCloseBtn');
+ if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ navTo('home',{pop:true});
+},true);
 /* edge swipe-back: drag from the left edge, release past 90px to pop */
 PUSH_PANELS.forEach(sel=>{const el=$(sel);if(!el)return;
  let sx=null,dx=0;
  el.addEventListener('pointerdown',e=>{
-  if(reducedMotion()||e.clientX>26||!el.classList.contains('in'))return;
+  if(reducedMotion()||e.clientX>18||!el.classList.contains('in'))return;
+  if(e.target.closest('button,a,[role=button]'))return; /* taps stay taps */
   if(e.target.closest('input,textarea,select,.dash-tabs,#topics,.comm-topic-chips,.chips'))return;
   sx=e.clientX;dx=0});
  el.addEventListener('pointermove',e=>{
@@ -553,15 +632,20 @@ PUSH_PANELS.forEach(sel=>{const el=$(sel);if(!el)return;
   if(dx>4){document.body.classList.add('push-animating');el.style.transition='none';el.style.transform=`translate3d(${dx}px,0,0)`}});
  const end=()=>{if(sx===null)return;const go=dx>90;sx=null;dx=0;
   el.style.transition='';el.style.transform='';pushAnimating();
-  if(go)navTo('home')};
+  if(go)navTo('home',{pop:true})};
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 });
 let capsuleRaf=0;addEventListener('resize',()=>{cancelAnimationFrame(capsuleRaf);capsuleRaf=requestAnimationFrame(()=>syncCapsules())},{passive:true});
 if(document.fonts?.ready)document.fonts.ready.then(()=>syncCapsules());
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
-async function api(path,opts={}){if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_'))throw new Error('demo');
- const r=await fetch(cfg.SUPABASE_URL+path,{...opts,headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+(token||cfg.SUPABASE_ANON_KEY),'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
- if(!r.ok)throw new Error(await r.text());return r.status===204?null:r.json();}
+async function api(path,opts={},_retried=false){if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_'))throw new Error('demo');
+ const isAuth=path.startsWith('/auth/')&&path!=='/auth/v1/user';
+ if(token&&!isAuth)await ensureFreshToken();
+ const r=await fetch(cfg.SUPABASE_URL+path,{...opts,headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+(!isAuth&&token?token:cfg.SUPABASE_ANON_KEY),'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
+ if(r.status===401&&token&&!isAuth&&!_retried&&(session||loadSession())?.refresh_token){
+  if(await refreshSession()===true)return api(path,opts,true)}
+ if(!r.ok){const e=new Error(await r.text());e.status=r.status;throw e}
+ return r.status===204?null:r.json();}
 /* deterministic base counts so counters feel alive; own toggles add ±1 */
 const base=(id,salt)=>{let h=id*2654435761+salt*40503;h=(h^(h>>13))>>>0;return h%180+3};
 const fmt=n=>n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+'K':n;
@@ -824,7 +908,7 @@ document.addEventListener('submit',async e=>{
  try{let d;try{d=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
   catch{d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
   if(!d.access_token){toast('Check your email to confirm, then login');return}
-  token=d.access_token;user=d.user;localStorage.setItem('neural_token',token);
+  user=d.user;saveSession(d);persistUserSnapshot();
   await ensureProfile();logActivity('Signed in to Neural');closeAuthModal();renderAuth();initAlerts();initDM();toast('Welcome to Neural ✦');load(true);
  }catch(err){toast('Auth failed — check email/password')}});
 /* OAuth / magic-link return: Supabase puts tokens in the URL hash */
@@ -832,7 +916,8 @@ document.addEventListener('submit',async e=>{
  if(!location.hash.includes('access_token='))return;
  const params=new URLSearchParams(location.hash.slice(1));
  const at=params.get('access_token');
- if(at){token=at;localStorage.setItem('neural_token',at);
+ if(at){saveSession({access_token:at,refresh_token:params.get('refresh_token'),
+   expires_at:+params.get('expires_at')||0,expires_in:+params.get('expires_in')||0});
   history.replaceState(null,'',location.pathname+location.search);}
 })();
 function renderAuth(){try{syncComposerLimit()}catch{}
@@ -845,7 +930,7 @@ function renderAuth(){try{syncComposerLimit()}catch{}
   ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="chipMenuBtn" title="Menu" aria-label="Open menu">☰</button><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
   :authOptionsHtml();
  if(typeof syncDrawerAvatar==='function'){syncDrawerAvatar();applyThemePref(getSettings().theme)}
- const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{token=null;user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showMessages(false);showCommunities(false);showDashboard(false);localStorage.removeItem('neural_token');renderAuth();initAlerts();initDM();toast('Logged out')};
+ const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{const _t=token;if(_t&&cfg.SUPABASE_URL)fetch(cfg.SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+_t}}).catch(()=>{});clearSession();user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showMessages(false);showCommunities(false);showDashboard(false);renderAuth();initAlerts();initDM();toast('Logged out')};
 }
 async function ensureProfile(){if(!user)return;const meta=user.user_metadata||{};
  myProfile={handle:emailName(),display_name:meta.full_name||meta.name||emailName(),bio:'',
@@ -900,7 +985,23 @@ function handleProfileHash(){
  if('@'+m[1]===myHandle()){showDashboard(true,'overview')}
  else{$('#search').value=m[1];query=m[1];$('#clearSearch').hidden=false;load(true);toast('Showing posts from @'+m[1])}}
 window.addEventListener('hashchange',handleProfileHash);
-async function restoreSession(){if(!token)return;try{user=await api('/auth/v1/user');if(!user?.id)throw 0;await ensureProfile()}catch{token=null;user=null;localStorage.removeItem('neural_token')}}
+async function restoreSession(){loadSession();if(!token)return;
+ hydrateCachedUser(); /* cached identity shows instantly, no guest flash */
+ try{
+  await ensureFreshToken();
+  try{user=await api('/auth/v1/user')}
+  catch(e){
+   if(e?.status===401&&session?.refresh_token){
+    if(await refreshSession()===true)user=await api('/auth/v1/user');else throw e}
+   else if(e?.status===401||e?.status===403)throw e;
+   else{await new Promise(r=>setTimeout(r,800));user=await api('/auth/v1/user')} /* one retry on network/5xx */}
+  if(!user?.id)throw Object.assign(new Error('no user'),{status:401});
+  persistUserSnapshot();await ensureProfile();persistUserSnapshot();
+ }catch(e){
+  if(!token){user=null;myProfile={}} /* refresh proved the grant invalid */
+  else if(e?.status===401||e?.status===403){clearSession();user=null;myProfile={}}
+  else hydrateCachedUser(); /* transient failure: stay signed in on cache */
+ }}
 /* composer */
 const postText=$('#postText');
 function syncComposerLimit(){
@@ -1003,14 +1104,20 @@ function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('activ
  syncCapsule($('.tabs'),{noScroll:true});
  contentFade($('#feed'));load(true)}
 $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='debate'){$('#poll').scrollIntoView({behavior:'smooth'});return}setTab(b.dataset.tab)});
-function navTo(n){
+function navTo(n,opts={}){
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===n));
+ const panelWasOpen=panelIsOpen();
  if(n!=='messages')showMessages(false);
  if(n!=='alerts')showAlerts(false);
  if(n!=='settings')showSettings(false);
  if(n!=='communities')showCommunities(false);
  if(n!=='profile'&&n!=='alerts'&&n!=='messages'&&n!=='settings'&&n!=='communities')showDashboard(false);
- if(n==='home'){query='';$('#search').value='';topic='All';syncTopics();setTab('foryou');window.scrollTo({top:0,behavior:'smooth'})}
+ if(n==='home'&&!opts.pop){ /* explicit Home: reset feed AFTER the sheet
+    has slid out, never a heavy re-render mid-exit (was the back lag) */
+  const reset=()=>{query='';$('#search').value='';topic='All';syncTopics();setTab('foryou');window.scrollTo({top:0,behavior:'smooth'})};
+  if(panelWasOpen&&!reducedMotion())setTimeout(reset,430);else reset()}
+ /* opts.pop (back button / edge swipe): iOS-style pop only — feed,
+    tab, query and scroll position stay exactly as left. */
  if(n==='explore'){$('#search').focus();window.scrollTo({top:0,behavior:'smooth'});toast('Search GPT, Claude, agents…')}
  if(n==='saved')setTab('saved');
  if(n==='alerts')showAlerts(true);
@@ -1249,13 +1356,15 @@ function showDashboard(on,tabName){
   renderDashboard(dashTab,!wasIn&&!reducedMotion());
   animatePanelIn(d);
   clearTimeout(d._fillT);
-  d._fillT=setTimeout(()=>{if(!d.hidden){renderDashboard(dashTab);refreshDashData()}},
+  d._fillT=setTimeout(()=>{if(!d.hidden&&!d.classList.contains('panel-exit')){renderDashboard(dashTab);refreshDashData()}},
    wasIn||reducedMotion()?0:430)}
- else hidePanelAnimated(d);
+ else{clearTimeout(d._fillT);d._dashGen=(d._dashGen||0)+1;hidePanelAnimated(d)}
  syncOverlayChrome();
 }
 async function refreshDashData(){
  if(!user||demoMode)return;
+ const gen=$('#dashboard')._dashGen||0;
+ const stale=()=>($('#dashboard')._dashGen||0)!==gen||$('#dashboard').hidden;
  try{const f=await api(`/rest/v1/follows?select=follower&followee=eq.${user.id}`);dashFollowers=f.length}catch{}
  recordFollowerSnapshot(dashFollowers);
  try{dashAlerts=await api(`/rest/v1/notifications?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=30`)}catch{}
@@ -1263,7 +1372,7 @@ async function refreshDashData(){
   if(mine?.length)store.set('neural_my_posts_'+userKey(),mine)}catch{}
  await fetchAnalytics(store.get('neural_my_posts_'+userKey(),[]));
  await fetchVerification();
- if(!$('#dashboard').hidden)renderDashboard(dashTab);
+ if(!stale())renderDashboard(dashTab);
 }
 function dashPosts(kind){
  const snaps=store.get('neural_snapshots_'+userKey(),{});
@@ -1578,6 +1687,7 @@ $('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==
  if(typeof saveSettings==='function')saveSettings({theme:next});
  toast(next==='light'?'Light theme ☀':'Dark theme 🌙')};
 syncThemeBtn();
+hydrateCachedUser();if(user)renderAuth(); /* no login flash while session verifies */
 restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAlerts();initDM();load(true);handleProfileHash()});
 
 /* premium phase 3: DMs — real members via Supabase messages table
@@ -2361,14 +2471,14 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>Your data</h3>
-   ${setRow('Download my data','JSON of everything Neural stores on this device (never your login token)',
+   ${setRow('Download my data','JSON of everything Neural stores on this device (never your login session)',
     '<button type="button" class="set-btn" data-set="download">⬇ Download</button>')}
    ${setRow('Clear local data','Likes, saves, interests, alerts, chats on this device. You stay signed in.',
     '<button type="button" class="set-btn danger" data-set="clear">Clear…</button>')}
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261220b','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261220c','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',
@@ -2408,7 +2518,7 @@ function renderSettings(){
   else if(act==='download'){
    const data={exported_at:new Date().toISOString(),handle:user?myHandle():'guest',stores:{}};
    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
-    if(k&&k.startsWith('neural_')&&k!=='neural_token'){
+    if(k&&k.startsWith('neural_')&&k!=='neural_token'&&k!=='neural_session'){
      try{data.stores[k]=JSON.parse(localStorage.getItem(k))}catch{data.stores[k]=localStorage.getItem(k)}}}
    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
@@ -2418,7 +2528,7 @@ function renderSettings(){
   else if(act==='clear'){
    if(!confirm('Clear Neural data stored on this device? Likes, saves, interests, alerts and chats here will reset. You stay signed in.'))return;
    const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
-    if(k&&k.startsWith('neural_')&&k!=='neural_token')keys.push(k)}
+    if(k&&k.startsWith('neural_')&&k!=='neural_token'&&k!=='neural_session')keys.push(k)}
    keys.forEach(k=>localStorage.removeItem(k));
    toast('Local data cleared — reloading…');setTimeout(()=>location.reload(),600);
   }

@@ -1423,3 +1423,26 @@ html{color-scheme:dark}html[data-theme="light"]{color-scheme:light}
 .post{contain:layout paint style}
 .push-panel,.dash-sec,.stat,.ana-card{contain:layout paint style}
 body.aurora-paused::before{animation-play-state:paused}
+
+/* ===== back-button + session fixes (v20261220c) =====
+   Exit is transform-only: the generic .panel-exit keyframe animation
+   (fade+drop) was overriding the slide-out transform, so sheets
+   stuttered instead of gliding right. Visuals stay rich. */
+.push-panel.panel-exit{animation:none!important}
+.push-panel{touch-action:pan-y} /* vertical scroll native, edge-swipe gets horizontal */
+.push-back-btn{width:44px;height:44px;cursor:pointer;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+ transition:transform .16s ease,background .16s ease}
+.push-back-btn:active{transform:scale(.92);background:rgba(3,3,12,.62)}
+[data-set-close],[data-comm-close],[data-dm-close],#alertCloseBtn{
+ min-width:40px;min-height:40px;cursor:pointer;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+/* heavy below-fold content skips paint while the sheet slides out;
+   cover/head stay visible so the exit still looks like the page */
+.push-panel.panel-exit .dash-sec,.push-panel.panel-exit .post,
+.push-panel.panel-exit .comm-card,.push-panel.panel-exit .set-sec{
+ content-visibility:hidden}
+@media(prefers-reduced-motion:reduce){
+ .push-panel.panel-exit .dash-sec,.push-panel.panel-exit .post,
+ .push-panel.panel-exit .comm-card,.push-panel.panel-exit .set-sec{
+  content-visibility:visible}}

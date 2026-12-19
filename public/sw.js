@@ -1,47 +1,35 @@
-/* Neural service worker — strong base, rich visuals, fast updates.
-   - Versioned assets (?v=...): cache-first (immutable per version).
-   - Navigations: network-first w/ navigation preload, cached fallback.
-   - Other static: stale-while-revalidate.
-   - skipWaiting + clients.claim: new deploy takes over immediately.
-   - NEVER cache API/auth: cross-origin + /auth + /rest go to network. */
-const CACHE = 'neural-v20261220d';
-const CORE = ['/', '/index.html', '/styles.css?v=20261220d', '/app.js?v=20261220d',
-  '/lib.js?v=20261220d', '/config.js?v=20261220d', '/manifest.json',
-  '/icon.svg', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/og.png'];
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+/* Neural service worker — KILL SWITCH (v20261220e, 2026-12-19).
+   WHY: phones (iOS Safari / home-screen PWA) got stuck on a stale build:
+   old SW + immutable-cached sw.js served mismatched index/app.js, and the
+   controllerchange auto-reload could loop. This worker exists only to
+   clean up: on activate it deletes ALL caches, unregisters itself, and
+   navigates every open client to a fresh network page exactly once.
+   Fetch is network-only passthrough — nothing is cached, ever.
+   PWA install still works via manifest.json (no SW required on iOS;
+   on Chrome the install prompt may not fire without a SW — acceptable
+   trade-off until re-enabled).
+   TO RE-ENABLE a real SW later: replace this file with a caching worker
+   under a NEW cache version, bump ?v= in index.html, restore the
+   registration code in app.js (search "SW KILL SWITCH"), and remove the
+   one-time cleanup flag logic. Do NOT re-add controllerchange reload. */
+self.addEventListener('install', () => {
+  self.skipWaiting();
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
-    await self.clients.claim();
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    } catch (err) { /* caches unavailable: still unregister below */ }
+    try { await self.registration.unregister(); } catch (err) {}
+    try {
+      const clients = await self.clients.matchAll({ type: 'window' });
+      await Promise.all(clients.map(c => {
+        try { return c.navigate(c.url); } catch (err) { return null; }
+      }));
+    } catch (err) {}
   })());
 });
-self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET') return;
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/auth') || url.pathname.startsWith('/rest')) return;
-  if (e.request.mode === 'navigate') {
-    e.respondWith((async () => {
-      try {
-        const preload = await e.preloadResponse;
-        if (preload) return preload;
-        return await fetch(e.request);
-      } catch { return caches.match('/index.html'); }
-    })());
-    return;
-  }
-  const versioned = url.searchParams.has('v');
-  e.respondWith(caches.open(CACHE).then(async cache => {
-    const hit = await cache.match(e.request, { ignoreSearch: false });
-    if (versioned && hit) return hit;
-    const network = fetch(e.request).then(res => {
-      if (res && res.ok) cache.put(e.request, res.clone());
-      return res;
-    }).catch(() => hit);
-    return hit || network;
-  }));
+self.addEventListener('fetch', () => {
+  /* Network-only passthrough: do not respondWith, browser goes to network. */
 });

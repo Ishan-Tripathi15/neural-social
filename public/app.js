@@ -1,3 +1,60 @@
+/* ===== SW KILL SWITCH + stuck-screen recovery (v20261220e) =====
+   Phones got stuck on stale builds (old SW serving mismatched files,
+   controllerchange reload loop). No SW is registered anymore; existing
+   registrations/caches are cleared ONCE (flag-guarded, no loop), the
+   splash can never outlive 2.5s, and any early error shows a reload
+   bar instead of a dead screen. See sw.js for how to re-enable. */
+(function(){
+  function hideSplash(){var sp=document.getElementById('splash');
+    if(sp){sp.classList.add('skip');sp.style.pointerEvents='none';
+      setTimeout(function(){if(sp.parentNode)sp.remove()},200)}
+    window.__neuralSplashDone=true;
+    try{window.dispatchEvent(new Event('neural:splash-done'))}catch(e){}}
+  setTimeout(hideSplash,2500); /* hard cap, whatever else happens */
+  var errShown=false;
+  function onError(){
+    hideSplash();
+    if(errShown||document.getElementById('neuralReloadBar'))return;
+    errShown=true;
+    var bar=document.createElement('div');bar.id='neuralReloadBar';
+    bar.setAttribute('role','alert');
+    bar.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:rgba(20,16,40,.92);color:#f4f4fb;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.5);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)';
+    bar.innerHTML='<span>Something hiccuped. Reload to get the fresh Neural.</span>';
+    var btn=document.createElement('button');btn.textContent='Reload';
+    btn.style.cssText='flex:none;border:0;border-radius:999px;padding:8px 16px;font:700 14px Inter,system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#7c3aed,#2563eb);cursor:pointer';
+    btn.onclick=function(){location.reload()};
+    var x=document.createElement('button');x.textContent='\u2715';x.setAttribute('aria-label','Dismiss');
+    x.style.cssText='flex:none;border:0;background:none;color:#c9c9dd;font-size:15px;cursor:pointer;padding:4px';
+    x.onclick=function(){bar.remove()};
+    bar.appendChild(btn);bar.appendChild(x);
+    (document.body||document.documentElement).appendChild(bar);
+    setTimeout(function(){if(bar.parentNode)bar.remove()},12000);
+  }
+  window.addEventListener('error',onError);
+  window.addEventListener('unhandledrejection',onError);
+  /* One-time SW/cache cleanup. Flag is set BEFORE acting so the reload
+     triggered by the kill-switch worker can never loop back here. */
+  try{
+    var FLAG='neural_sw_kill_20261220e';
+    if(!localStorage.getItem(FLAG)){
+      localStorage.setItem(FLAG,'1');
+      if('caches' in window)caches.keys().then(function(ks){
+        return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){});
+      if('serviceWorker' in navigator){
+        navigator.serviceWorker.getRegistrations().then(function(regs){
+          var had=regs.length>0||!!navigator.serviceWorker.controller;
+          return Promise.all(regs.map(function(r){return r.unregister()}))
+            .then(function(){
+              /* Registering the kill-switch sw.js forces an update check
+                 on any stubborn old worker; it clears caches, unregisters
+                 itself and reloads clients once. Flag above stops loops. */
+              if(had)return navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
+            });
+        }).catch(function(){});
+      }
+    }
+  }catch(e){/* private mode / storage blocked: page still works */}
+})();
 const cfg=window.NEURAL_CONFIG||{};
 let token=localStorage.getItem('neural_token'),user=null,cursor=null,query='',topic='All',tab='foryou',loading=false,exhausted=false,demoMode=false;
 let pool=[],loopCount=0,instanceSeq=0,shownContent=new Set(),genSeq=0,genSeedIdx=0;
@@ -68,7 +125,7 @@ async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profile
  if((rows||[]).some(r=>r.role==='admin'))verifiedHandles.add('@Ishan'); /* founder seed post */
 }catch{}}
 function logActivity(text){const k='neural_activity_'+userKey();const a=store.get(k,[]);a.unshift({text,at:new Date().toISOString()});store.set(k,a.slice(0,60))}
-/* ===== persistent session (v20261220d) =====
+/* ===== persistent session (v20261220e) =====
    BUG FIXED: only the ~1h access token was stored; the refresh token
    Supabase returns was thrown away, so every visit after expiry forced
    a fresh login, and restoreSession deleted the token on ANY error
@@ -1913,24 +1970,10 @@ document.addEventListener('click',e=>{
 
 /* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){
-  if('serviceWorker' in navigator){
-    const hadController=!!navigator.serviceWorker.controller;
-    let reloading=false;
-    navigator.serviceWorker.addEventListener('controllerchange',()=>{
-      if(!hadController||reloading)return; // first install: no reload
-      const a=document.activeElement;
-      if(a&&/TEXTAREA|INPUT/.test(a.tagName)&&a.value)return; // never wipe a draft
-      reloading=true;location.reload();
-    });
-    window.addEventListener('load',()=>{
-      navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>{
-        const check=()=>{reg.update().catch(()=>{})};
-        check();
-        document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
-        window.addEventListener('focus',check);
-      }).catch(()=>{});
-    });
-  }
+  /* SW KILL SWITCH (v20261220e): no service worker is registered and
+     there is deliberately NO controllerchange auto-reload (it could
+     loop on iOS). Cleanup of old workers/caches happens once at the
+     top of this file; sw.js is a self-unregistering kill switch. */
   const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
   const wantInstall=/^(1|true)$/i.test(new URLSearchParams(location.search).get('install')||'');
   function afterSplash(cb){let fired=false;const go=()=>{if(fired)return;fired=true;cb()};
@@ -1944,12 +1987,12 @@ document.addEventListener('click',e=>{
   function wireGo(b){let go=b.querySelector('.install-go');
     if(!go){go=document.createElement('button');go.className='install-go';go.textContent='Install';
       b.insertBefore(go,b.querySelector('.install-x'));
-      const t=b.querySelector('.install-text span');if(t)t.textContent='One tap \u2014 opens like an app, works offline.'}
+      const t=b.querySelector('.install-text span');if(t)t.textContent='One tap \u2014 opens like an app.'}
     go.onclick=async()=>{closeBanner(b,true);try{deferred.prompt();await deferred.userChoice}catch(e){}deferred=null}}
   function show(){
     if(shown||(!wantInstall&&localStorage.getItem('neural_install_dismissed')))return;shown=true;
     const b=document.createElement('div');b.className='install-banner'+(wantInstall?' prominent':'');b.setAttribute('role','dialog');b.setAttribute('aria-label','Install Neural');
-    const hint=deferred?'One tap \u2014 opens like an app, works offline.'
+    const hint=deferred?'One tap \u2014 opens like an app.'
       :isIOS?'Tap Share \u2b06 below, then \u201cAdd to Home Screen\u201d, then Add.'
       :'Open your browser menu, then \u201cInstall app\u201d / \u201cAdd to Home Screen\u201d.';
     b.innerHTML='<img src="/icon-192.png" alt="" width="40" height="40"><div class="install-text"><b>Add Neural to your home screen</b><span>'+hint+'</span></div>'+(deferred?'<button class="install-go">Install</button>':'')+'<button class="install-x" aria-label="Dismiss">\u2715</button>';
@@ -2495,7 +2538,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261220d','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261220e','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',

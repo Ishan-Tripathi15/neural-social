@@ -113,7 +113,7 @@ for(const u of ['javascript:alert(1)','JaVaScRiPt:alert(1)','data:text/html,<scr
 
 console.log('all tests passed');
 
-// Phase 2 PWA + encryption invariants (v20261221b)
+// Phase 2 PWA + encryption invariants (v20261221c)
 import {readFileSync} from 'node:fs';
 const pub=new URL('../public/',import.meta.url);
 const read=f=>readFileSync(new URL(f,pub),'utf8');
@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261221b'),'boot.js versioned');
-assert(index.includes('app.js?v=20261221b')&&sw.includes("VERSION='20261221b'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261221c'),'boot.js versioned');
+assert(index.includes('app.js?v=20261221c')&&sw.includes("VERSION='20261221c'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -171,3 +171,17 @@ assert.ok(!appSrc.includes('12.4K posts'), 'no fake trending counts');
 assert.ok(appSrc.includes('explore-open'), 'mobile explore sheet');
 assert.ok(appSrc.includes('data-dm-close'), 'guest DM close');
 console.log('audit 21dec tests passed');
+
+// immersive v20261221c invariants
+const css=read('styles.css');
+assert(index.includes('id="aiPulse"')&&index.includes('id="paletteBtn"'),'AI Pulse + palette entry');
+assert(app.includes('updateAiPulse')&&app.includes('real post'),'AI Pulse uses real feed data');
+assert(app.includes('PERSONA_COLORS')&&app.includes('--persona'),'persona identity colours');
+assert(app.includes('commandPalette')||app.includes('palette-overlay'),'command palette present');
+assert(app.includes("e.key==='j'")&&app.includes("e.key==='l'"),'keyboard shortcuts j/k/l');
+assert(app.includes('openReader')&&app.includes('likeBurst'),'reader + like burst');
+assert(app.includes('debate-split')&&app.includes('from this device'),'debate split honestly labelled');
+assert(css.includes('--aurora-violet')&&css.includes('auroraDrift'),'aurora colour system');
+assert(css.includes('prefers-reduced-motion:reduce'),'reduced motion respected');
+assert(!index.includes('<script>'),'still no inline scripts after immersive layer');
+console.log('immersive v20261221c tests passed');

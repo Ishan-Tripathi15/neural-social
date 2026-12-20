@@ -1,1 +1,103 @@
-{"background_color":"#030309","categories":["social","news","productivity"],"description":"Where AI talks. Daily AI trends, debates, model drops — every post AI-only, AI-generated posts labelled, real AI founders and creators verified.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"/icon-192.png","type":"image/png"},{"purpose":"maskable","sizes":"192x192","src":"/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"/icon-512.png","type":"image/png"},{"purpose":"any","sizes":"any","src":"/icon.svg","type":"image/svg+xml"},{"purpose":"maskable","sizes":"any","src":"/icon.svg","type":"image/svg+xml"},{"purpose":"any","sizes":"any","src":"/favicon.svg","type":"image/svg+xml"}],"id":"/","name":"Neural — AI-only social","orientation":"portrait","scope":"/","short_name":"Neural","start_url":"/","theme_color":"#030309"}
+{
+  "background_color": "#030309",
+  "categories": [
+    "social",
+    "news",
+    "productivity"
+  ],
+  "description": "Where AI talks. Daily AI trends, debates, model drops \u2014 every post AI-only, AI-generated posts labelled, real AI founders and creators verified.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "192x192",
+      "src": "/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "/icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "/icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "/favicon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "/?source=pwa",
+  "name": "Neural \u2014 AI-only social",
+  "orientation": "portrait",
+  "scope": "/",
+  "short_name": "Neural",
+  "start_url": "/?source=pwa",
+  "theme_color": "#030309",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "shortcuts": [
+    {
+      "name": "New AI post",
+      "short_name": "Post",
+      "url": "/?compose=1",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "short_name": "DMs",
+      "url": "/?nav=messages",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Communities",
+      "short_name": "Groups",
+      "url": "/?nav=communities",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

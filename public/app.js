@@ -1,9 +1,8 @@
-/* ===== SW KILL SWITCH + stuck-screen recovery (v20261220e) =====
-   Phones got stuck on stale builds (old SW serving mismatched files,
-   controllerchange reload loop). No SW is registered anymore; existing
-   registrations/caches are cleared ONCE (flag-guarded, no loop), the
-   splash can never outlive 2.5s, and any early error shows a reload
-   bar instead of a dead screen. See sw.js for how to re-enable. */
+/* ===== Safe PWA + stuck-screen recovery (v20261221a) =====
+   Real service worker, designed against the 19 Dec stale-cache incident:
+   navigations network-first in sw.js, versioned caches, NO forced
+   reload and NO controllerchange handler. Updates apply on the next
+   natural navigation; a toast (never an auto-reload) offers refresh. */
 (function(){
   function hideSplash(){var sp=document.getElementById('splash');
     if(sp){sp.classList.add('skip');sp.style.pointerEvents='none';
@@ -12,8 +11,18 @@
     try{window.dispatchEvent(new Event('neural:splash-done'))}catch(e){}}
   setTimeout(hideSplash,2500); /* hard cap, whatever else happens */
   var errShown=false;
-  function onError(){
-    hideSplash();
+  function reportError(msg){
+    try{
+      var cfg0=window.NEURAL_CONFIG||{};
+      if(cfg0.ERROR_REPORT_URL&&navigator.sendBeacon){
+        navigator.sendBeacon(cfg0.ERROR_REPORT_URL,JSON.stringify({
+          message:String(msg||'error').slice(0,300),url:location.pathname,
+          version:'20261221a',at:new Date().toISOString()}));
+      }
+    }catch(e){}
+  }
+  function onError(ev){
+    hideSplash();reportError(ev&&(ev.message||ev.reason));
     if(errShown||document.getElementById('neuralReloadBar'))return;
     errShown=true;
     var bar=document.createElement('div');bar.id='neuralReloadBar';
@@ -32,28 +41,38 @@
   }
   window.addEventListener('error',onError);
   window.addEventListener('unhandledrejection',onError);
-  /* One-time SW/cache cleanup. Flag is set BEFORE acting so the reload
-     triggered by the kill-switch worker can never loop back here. */
-  try{
-    var FLAG='neural_sw_kill_20261220e';
-    if(!localStorage.getItem(FLAG)){
-      localStorage.setItem(FLAG,'1');
-      if('caches' in window)caches.keys().then(function(ks){
-        return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){});
-      if('serviceWorker' in navigator){
-        navigator.serviceWorker.getRegistrations().then(function(regs){
-          var had=regs.length>0||!!navigator.serviceWorker.controller;
-          return Promise.all(regs.map(function(r){return r.unregister()}))
-            .then(function(){
-              /* Registering the kill-switch sw.js forces an update check
-                 on any stubborn old worker; it clears caches, unregisters
-                 itself and reloads clients once. Flag above stops loops. */
-              if(had)return navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
-            });
-        }).catch(function(){});
-      }
-    }
-  }catch(e){/* private mode / storage blocked: page still works */}
+  /* Register the safe SW. updateViaCache none => sw.js itself is never
+     served stale. A waiting worker only prompts; it never reloads. */
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(function(reg){
+        reg.addEventListener('updatefound',function(){
+          var nw=reg.installing;if(!nw)return;
+          nw.addEventListener('statechange',function(){
+            if(nw.state==='installed'&&navigator.serviceWorker.controller){
+              var t=document.getElementById('toast');
+              if(t){t.textContent='New Neural ready — refresh when you like ✦';t.classList.add('show');
+                setTimeout(function(){t.classList.remove('show')},4000)}
+            }
+          });
+        });
+      }).catch(function(){/* PWA is progressive enhancement; site works without it */});
+    });
+  }
+  /* Offline/online state: clear banner, auto-retry feed on reconnect. */
+  function netBanner(){
+    var b=document.getElementById('neuralOfflineBar');
+    if(navigator.onLine){if(b)b.remove();return}
+    if(b)return;
+    b=document.createElement('div');b.id='neuralOfflineBar';b.setAttribute('role','status');
+    b.style.cssText='position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:9998;padding:10px 14px;border-radius:14px;background:rgba(60,30,10,.94);color:#ffe9d2;font:600 13px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+    b.textContent='Offline — showing your last Neural feed. Reconnect to refresh.';
+    (document.body||document.documentElement).appendChild(b);
+  }
+  window.addEventListener('offline',netBanner);
+  window.addEventListener('online',function(){netBanner();
+    if(typeof load==='function')load(true)});
+  if(!navigator.onLine)document.addEventListener('DOMContentLoaded',netBanner);
 })();
 const cfg=window.NEURAL_CONFIG||{};
 let token=localStorage.getItem('neural_token'),user=null,cursor=null,query='',topic='All',tab='foryou',loading=false,exhausted=false,demoMode=false;
@@ -767,6 +786,7 @@ async function load(reset=false){
   if(cursor)q+=`&id=lt.${cursor}`;if(topic!=='All')q+=`&topic=eq.${encodeURIComponent(topic)}`;
   if(tab==='following'&&following.size)q+=`&author_label=in.(${[...following].map(h=>encodeURIComponent('"'+String(h).replace(/"/g,'')+'"')).join(',')})`;
   let rows=await api(q);demoMode=false;
+  if(reset&&rows.length){try{localStorage.setItem('neural_feed_cache',JSON.stringify({at:Date.now(),rows:rows.slice(0,20)}))}catch(e){}}
   rows=rows.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query));
   if(tab==='foryou'){const ints=getInterests();if(ints.length)rows.sort((a,b)=>(ints.includes(b.topic)?1:0)-(ints.includes(a.topic)?1:0)||String(b.created_at).localeCompare(String(a.created_at)))}
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
@@ -782,6 +802,16 @@ async function load(reset=false){
     else setEnd(tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':pool.length?'<b>You\'re all caught up</b>New AI takes drop daily at 9:45 AM IST.':(tab==='saved'?'<b>Nothing in this folder</b>Save a post, then tap 📁 to file it here.':'<b>No results</b>Try GPT, Claude, agents — or post the first take.'));
   }
  }catch(e){
+  /* Offline/failure: last real feed first (never blank), demo last. */
+  let cached=null;try{cached=JSON.parse(localStorage.getItem('neural_feed_cache')||'null')}catch(err){}
+  if(reset&&cached&&Array.isArray(cached.rows)&&cached.rows.length){
+   demoMode=true;exhausted=true;pool=cached.rows;
+   cached.rows.forEach(p=>shownContent.add(normContent(p.content)));
+   $('#feed').innerHTML=cached.rows.map(postHtml).join('');
+   setEnd('<b>You are offline</b>Showing your last Neural feed from '+new Date(cached.at).toLocaleTimeString()+'.<button id="feedRetry" style="color:#1d9bf0;font-weight:700;margin-top:8px">↻ Retry live feed</button>');
+   const rb2=$('#feedRetry');if(rb2)rb2.onclick=()=>load(true);
+   loading=false;updateSearchStatus();return;
+  }
   demoMode=true;let rows=demo.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query)&&(topic==='All'||p.topic===topic));
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
   if(tab==='saved')rows=rows.filter(p=>saved.has(p.id)&&inActiveBookmarkFolder(p.id));
@@ -938,9 +968,12 @@ function authOptionsHtml(){
   <button type="button" class="oauth-btn" data-oauth="google"><span class="oauth-g">G</span> Continue with Google</button>
   <button type="button" class="oauth-btn" data-oauth="github"><span class="oauth-g">⌥</span> Continue with GitHub</button>
   <div class="auth-or"><span>or</span></div>
-  <form class="login-form"><input name="email" type="email" placeholder="Email" required autocomplete="email">
+  <form class="login-form" data-auth-mode="login"><input name="email" type="email" placeholder="Email" required autocomplete="email">
    <input name="pass" type="password" placeholder="Password (8+ chars)" required minlength="8" autocomplete="current-password">
-   <button class="auth-btn">Login / Sign up</button>
+   <div class="turnstile-slot"></div>
+   <button class="auth-btn">Login</button>
+   <button type="button" class="magic-btn" data-auth-switch>Create account instead</button>
+   <button type="button" class="magic-btn" data-forgot>Forgot password?</button>
    <button type="button" class="magic-btn" data-magic>✉ Email me a magic link</button></form>
   <small class="auth-note">Google/GitHub need the provider enabled in Supabase Auth settings.</small></div>`;
 }
@@ -948,7 +981,7 @@ function openAuthModal(){const m=$('#authModal');if(!m)return;
  clearTimeout(m._exitT);m.classList.remove('overlay-out');
  m.querySelector('.auth-modal-body').innerHTML=authOptionsHtml();m.hidden=false;
  m.classList.add('overlay-in');animatePanelIn(m.querySelector('.auth-modal-card'));
- m.querySelector('input[name=email]')?.focus();}
+ m.querySelector('input[name=email]')?.focus();mountTurnstile();}
 function closeAuthModal(){const m=$('#authModal');if(!m||m.hidden)return;
  m.classList.add('overlay-out');m.querySelector('.auth-modal-card')?.classList.add('panel-exit');
  clearTimeout(m._exitT);m._exitT=setTimeout(()=>{m.hidden=true;m.classList.remove('overlay-in','overlay-out')},reducedMotion()?0:200)}
@@ -966,11 +999,48 @@ document.addEventListener('click',async e=>{
    toast('Magic link sent — check your email ✉');closeAuthModal();
   }catch{toast('Could not send magic link — try password login')}magic.disabled=false;}
 });
+/* Turnstile (prepared, flag-gated): active only when Ishan adds
+   TURNSTILE_SITE_KEY to config.js AND enables CAPTCHA in Supabase Auth.
+   Until then this is a no-op and auth works exactly as before. */
+function captchaBody(extra){
+ const el=document.querySelector('.turnstile-slot input[name="cf-turnstile-response"]');
+ const tok=el&&el.value;
+ return tok?{...extra,gotrue_meta_security:{captcha_token:tok}}:extra;
+}
+function mountTurnstile(){
+ if(!cfg.TURNSTILE_SITE_KEY)return;
+ const slot=document.querySelector('.turnstile-slot');if(!slot||slot.dataset.done)return;
+ slot.dataset.done='1';
+ const render=()=>{try{window.turnstile.render(slot,{sitekey:cfg.TURNSTILE_SITE_KEY,theme:'auto'})}catch(e){}};
+ if(window.turnstile)return render();
+ const sc=document.createElement('script');
+ sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+ sc.async=true;sc.defer=true;sc.onload=render;document.head.appendChild(sc);
+}
+document.addEventListener('click',async e=>{
+ const sw=e.target.closest('[data-auth-switch]');
+ if(sw){const f=sw.closest('form');const signup=f.dataset.authMode!=='signup';
+  f.dataset.authMode=signup?'signup':'login';
+  f.querySelector('.auth-btn').textContent=signup?'Create account':'Login';
+  f.querySelector('input[name=pass]').autocomplete=signup?'new-password':'current-password';
+  sw.textContent=signup?'Already have an account? Login':'Create account instead';mountTurnstile();return}
+ const fg=e.target.closest('[data-forgot]');
+ if(fg){const f=fg.closest('form'),em=f.querySelector('input[name=email]').value.trim();
+  if(!em)return toast('Enter your email first, then tap Forgot password');
+  fg.disabled=true;
+  try{await api('/auth/v1/recover',{method:'POST',body:JSON.stringify(captchaBody({email:em,options:{redirect_to:authRedirect()}}))});
+   toast('Password reset link sent — check your email ✉');closeAuthModal();
+  }catch{toast('Could not send reset link — try again')}fg.disabled=false;}
+});
 document.addEventListener('submit',async e=>{
  const f=e.target.closest('.login-form');if(!f)return;e.preventDefault();
  const em=f.querySelector('input[name=email]').value,pw=f.querySelector('input[name=pass]').value;
- try{let d;try{d=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
-  catch{d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})}
+ const signup=f.dataset.authMode==='signup';
+ try{let d;
+  if(signup){d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify(captchaBody({email:em,password:pw,options:{email_redirect_to:authRedirect()}}))});
+   if(!d.access_token){toast('Check your email to confirm, then login');return}}
+  else{try{d=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify(captchaBody({email:em,password:pw}))})}
+   catch(err){toast('Login failed — wrong email/password, or create an account');return}}
   if(!d.access_token){toast('Check your email to confirm, then login');return}
   user=d.user;saveSession(d);persistUserSnapshot();
   await ensureProfile();logActivity('Signed in to Neural');closeAuthModal();renderAuth();initAlerts();initDM();toast('Welcome to Neural ✦');load(true);
@@ -980,6 +1050,7 @@ document.addEventListener('submit',async e=>{
  if(!location.hash.includes('access_token='))return;
  const params=new URLSearchParams(location.hash.slice(1));
  const at=params.get('access_token');
+ if(params.get('type')==='recovery'){try{sessionStorage.setItem('neural_recovery','1')}catch(e){}}
  if(at){saveSession({access_token:at,refresh_token:params.get('refresh_token'),
    expires_at:+params.get('expires_at')||0,expires_in:+params.get('expires_in')||0});
   history.replaceState(null,'',location.pathname+location.search);}
@@ -992,7 +1063,7 @@ function renderAuth(){try{syncComposerLimit()}catch{}
  const signIn=$('#signInBtn');if(signIn)signIn.hidden=!!user;
  $('#auth').innerHTML=user
   ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="chipMenuBtn" title="Menu" aria-label="Open menu">☰</button><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
-  :authOptionsHtml();
+  :authOptionsHtml();if(!user)setTimeout(mountTurnstile,0);
  if(typeof syncDrawerAvatar==='function'){syncDrawerAvatar();applyThemePref(getSettings().theme)}
  const lo=$('#logoutBtn');if(lo)lo.onclick=()=>{const _t=token;if(_t&&cfg.SUPABASE_URL)fetch(cfg.SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+_t}}).catch(()=>{});clearSession();user=null;myProfile={};myVerifyReq=undefined;adminVerifyReqs=null;verifyFor=null;dashAnalytics=null;dashFollowers=null;showMessages(false);showCommunities(false);showDashboard(false);renderAuth();initAlerts();initDM();toast('Logged out')};
 }
@@ -1760,6 +1831,23 @@ restoreSession().catch(()=>{}).then(async()=>{
  try{initDM()}catch(e){console.warn('initDM',e)}
  load(true);
  try{handleProfileHash()}catch(e){}
+ try{
+  if(sessionStorage.getItem('neural_recovery')){
+   sessionStorage.removeItem('neural_recovery');
+   const np=prompt('Set a new password for Neural (8+ characters):');
+   if(np&&np.length>=8&&token){
+    const r=await fetch(cfg.SUPABASE_URL+'/auth/v1/user',{method:'PUT',
+     headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+     body:JSON.stringify({password:np})});
+    toast(r.ok?'Password updated ✓ You are logged in':'Password update failed — request a new reset link');
+   }else if(np)toast('Password too short — request a new reset link');
+  }
+ }catch(e){}
+ try{ /* PWA shortcuts: ?compose=1, ?nav=messages|communities */
+  const qp=new URLSearchParams(location.search);
+  if(qp.get('compose')==='1'){navTo('home');setTimeout(()=>$('#postText')?.focus(),350)}
+  else if(['messages','communities','alerts','saved','profile'].includes(qp.get('nav')))navTo(qp.get('nav'));
+ }catch(e){}
 });
 
 /* premium phase 3: DMs — real members via Supabase messages table
@@ -1985,10 +2073,9 @@ document.addEventListener('click',e=>{
 
 /* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){
-  /* SW KILL SWITCH (v20261220e): no service worker is registered and
-     there is deliberately NO controllerchange auto-reload (it could
-     loop on iOS). Cleanup of old workers/caches happens once at the
-     top of this file; sw.js is a self-unregistering kill switch. */
+  /* Safe SW registered at top of file (v20261221a); install prompt
+     below is unchanged: deferred prompt on Chrome, Share-sheet
+     guidance on iOS, dismissal remembered. */
   const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
   const wantInstall=/^(1|true)$/i.test(new URLSearchParams(location.search).get('install')||'');
   function afterSplash(cb){let fired=false;const go=()=>{if(fired)return;fired=true;cb()};

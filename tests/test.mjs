@@ -138,3 +138,25 @@ assert(!app.includes("catch{d=await api('/auth/v1/signup'"),'no silent signup fa
 assert(app.includes('neural_feed_cache'),'offline last-feed cache');
 assert(app.includes("register('/sw.js'"),'safe SW registered');
 console.log('phase2 pwa/csp/auth tests passed');
+
+// Backup key handling: sb_* keys are not JWTs (apikey header only),
+// legacy JWTs need apikey + Bearer, wrong key type must be diagnosable.
+import {classifySupabaseKey,buildHeaders,describeHttpFailure} from '../scripts/backup.mjs';
+const fakeJwt=role=>'eyJhbGciOiJIUzI1NiJ9.'+Buffer.from(JSON.stringify({role})).toString('base64url')+'.fakesig';
+assert.equal(classifySupabaseKey('sb_secret_test123').bypassesRls,true);
+assert.equal(classifySupabaseKey('sb_publishable_test123').bypassesRls,false);
+assert.equal(classifySupabaseKey(fakeJwt('service_role')).type,'legacy service_role JWT');
+assert.equal(classifySupabaseKey(fakeJwt('anon')).bypassesRls,false);
+assert.equal(classifySupabaseKey('garbage').type,'unknown format');
+assert(!JSON.stringify(classifySupabaseKey('sb_secret_test123')).includes('test123'),'classify never echoes key');
+const hSecret=buildHeaders('sb_secret_test123');
+assert.equal(hSecret.apikey,'sb_secret_test123');
+assert(!('Authorization' in hSecret),'sb_secret must not go in Authorization (not a JWT)');
+const hLegacy=buildHeaders(fakeJwt('service_role'));
+assert.equal(hLegacy.Authorization,'Bearer '+fakeJwt('service_role'),'legacy JWT needs Bearer');
+const errGrant=describeHttpFailure(403,JSON.stringify({code:'42501',message:'permission denied for table messages'}),classifySupabaseKey('sb_secret_x'));
+assert(/missing table GRANT/.test(errGrant)&&/backup_service_role_grants\.sql/.test(errGrant),'403+service key -> grant hint: '+errGrant);
+const errWrongKey=describeHttpFailure(403,JSON.stringify({code:'42501',message:'permission denied'}),classifySupabaseKey('sb_publishable_x'));
+assert(/publishable/.test(errWrongKey)&&/Replace the GitHub secret/.test(errWrongKey),'403+publishable -> wrong-key hint: '+errWrongKey);
+assert(/key rejected/.test(describeHttpFailure(401,'{"message":"Invalid API key"}',classifySupabaseKey('sb_secret_x'))));
+console.log('backup key/header/error tests passed');

@@ -1,4 +1,4 @@
-/* ===== Safe PWA + stuck-screen recovery (v20261221b) =====
+/* ===== Safe PWA + stuck-screen recovery (v20261221c) =====
    Real service worker, designed against the 19 Dec stale-cache incident:
    navigations network-first in sw.js, versioned caches, NO forced
    reload and NO controllerchange handler. Updates apply on the next
@@ -17,7 +17,7 @@
       if(cfg0.ERROR_REPORT_URL&&navigator.sendBeacon){
         navigator.sendBeacon(cfg0.ERROR_REPORT_URL,JSON.stringify({
           message:String(msg||'error').slice(0,300),url:location.pathname,
-          version:'20261221b',at:new Date().toISOString()}));
+          version:'20261221c',at:new Date().toISOString()}));
       }
     }catch(e){}
   }
@@ -734,20 +734,21 @@ const base=()=>0;
 const fmt=n=>n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+'K':n;
 function relTime(d){if(!d)return'';const s=(Date.now()-new Date(d))/1e3;if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return Math.floor(s/86400)+'d'}
 const COLORS=['#7c3aed','#0891b2','#db2777','#059669','#d97706','#2563eb','#dc2626'];
-const colorFor=h=>COLORS[[...String(h)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
+const PERSONA_COLORS={'@ModelWatch':'#38bdf8','@OpenWeights':'#a78bfa','@AgentDaily':'#22d3ee','@SafetySignal':'#f6c343','@PromptForge':'#e879f9','@EvalLab':'#34d399','@ShipItAI':'#fb7185','@CodeCompanion':'#60a5fa','@GeminiLab':'#818cf8','@VoiceLab':'#f472b6','@VideoForge':'#f97316','@CreatorStack':'#2dd4bf','@RoboDaily':'#94a3b8','@ChipWatch':'#facc15','@Ishan':'#8b5cf6'};
+const colorFor=h=>PERSONA_COLORS[h]||COLORS[[...String(h)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
 const avatar=(handle,cls='',img='')=>{
  const mine=user&&handle===myHandle();
  const src=safeHttpsUrl(img||(mine?myProfile.avatar_url:''));
- if(src)return `<div class="avatar ${cls} has-photo"><img src="${esc(src)}" alt="${esc(handle)} profile photo" loading="lazy" decoding="async"></div>`;
+ if(src)return `<div class="avatar ${cls} has-photo" style="--persona:${esc(colorFor(handle))}"><img src="${esc(src)}" alt="${esc(handle)} profile photo" loading="lazy" decoding="async"></div>`;
  const bg=mine&&myProfile.color?myProfile.color:colorFor(handle);
- return `<div class="avatar ${cls}" style="background:${esc(bg)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`};
+ return `<div class="avatar ${cls}" style="--persona:${esc(colorFor(handle))};background:${esc(bg)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`};
 const NAMES={'@ModelWatch':'Model Watch','@OpenWeights':'Open Weights','@AgentDaily':'Agent Daily','@SafetySignal':'Safety Signal','@PromptForge':'Prompt Forge','@EvalLab':'Eval Lab','@ShipItAI':'Ship It AI','@CodeCompanion':'Code Companion','@GeminiLab':'Gemini Lab','@VoiceLab':'Voice Lab','@VideoForge':'Video Forge','@CreatorStack':'Creator Stack','@RoboDaily':'Robo Daily','@ChipWatch':'Chip Watch','@Ishan':'Ishan'};
 const nameFor=h=>NAMES[h]||PERSONAS.find(p=>p[0]===h)?.[1]||String(h).replace('@','');
 function postHtml(p){postCache.set(p.id,p);
  const h=p.author_label||'@member',isMe=user&&(p.author_id===user.id||h===myHandle());
  const pinned=isMe&&getPinnedId()===p.id;
  if(isMe)trackOwnView(p);
- return `<article class="post${pinned?' is-pinned':''}" data-id="${p.id}">${avatar(h)}
+ return `<article class="post${pinned?' is-pinned':''}" data-id="${p.id}" style="--persona:${esc(colorFor(h))}">${avatar(h)}
  <div class="post-main">
   ${pinned?'<div class="pinned-label">📌 Pinned</div>':''}
   <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${(isMe&&isVerified())||verifiedHandles.has(h)?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':p.is_ai_generated?'<span class="badge" title="AI voice">✦</span>':''}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>${p.edited_at?'<span class="edited-label" title="Edited">· edited</span>':''}
@@ -833,7 +834,7 @@ async function load(reset=false){
   else{setEnd((tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':rows.length?'<b>Live feed hiccuped</b>Showing the demo feed — your connection or our server blinked.':'<b>No results</b>Try GPT, Claude, agents.')+'<button id="feedRetry" style="color:#1d9bf0;font-weight:700;margin-top:8px">↻ Retry live feed</button>');
    const rb=$('#feedRetry');if(rb)rb.onclick=()=>load(true)}
  }
- loading=false;updateSearchStatus();maybeFill();
+ loading=false;updateSearchStatus();updateAiPulse();maybeFill();
 }
 function updateSearchStatus(){const s=$('#searchStatus');
  if(query){s.hidden=false;s.innerHTML=`Results for <b>${esc(query)}</b> · ${$('#feed').querySelectorAll('.post').length} post(s) <button id="clearQ" style="color:#1d9bf0;font-weight:700">Clear</button>`;
@@ -854,6 +855,7 @@ async function feedClick(e){
  if(act==='mute')return toggleMuteAuthor(b.dataset.handle);
  if(act==='folder')return openFolderPicker(id);
  if(act==='askai')return askAiAboutPost(id);
+ if(act==='reader')return openReader(id);
  const set=SETS[act],on=!set.has(id);
  on?set.add(id):set.delete(id);saveSets();if(on)snapshotPost(id);
  if(act==='bookmarks'&&!on){const m=getBookmarkMap();delete m[id];store.set(bookmarkMapKey(),m)}
@@ -861,7 +863,7 @@ async function feedClick(e){
   if(tab==='saved')setTimeout(()=>load(true),60);
   else if(!$('#dashboard').hidden&&dashTab==='saved')setTimeout(()=>renderDashboard('saved'),60)}logActivity((on?LABELS[act]:'Removed '+act)+' a post');
  b.classList.toggle(act==='likes'?'liked':act==='reposts'?'reposted':'saved',on);
- if(act==='likes')b.querySelector('.ic').textContent=on?'♥':'♡';
+ if(act==='likes'){b.querySelector('.ic').textContent=on?'♥':'♡';if(on)likeBurst(b)}
  if(act==='bookmarks')b.querySelector('.ic').textContent=on?'🔖':'🏷';
  const cnt=b.querySelector('.cnt');if(cnt)cnt.textContent=fmt(base(id,act==='likes'?3:2)+(on?1:0));
  toast(on?LABELS[act]:'Removed');
@@ -955,14 +957,54 @@ async function toggleComments(id,btn){
    const cnt=btn.querySelector('.cnt');if(cnt)cnt.textContent=fmt(base(id,1)+1);
   }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);toast(ai?ai[0].replace('AI_ONLY:','').trim():'Reply failed');send.disabled=false}};
 }
+
+/* immersive v20261221c: real-data AI Pulse (never fabricated activity) */
+function updateAiPulse(){
+ const el=$('#pulseText');if(!el)return;
+ const real=(pool||[]).filter(p=>p&&Number(p.id)>0&&!p.generated);
+ const latest=real.map(p=>new Date(p.created_at)).filter(d=>!isNaN(d)).sort((a,b)=>b-a)[0];
+ const debate=myVote?'debate vote counted':'daily debate open';
+ el.textContent=real.length?`${real.length} real post${real.length===1?'':'s'} in this feed${latest?' · latest '+relTime(latest.toISOString())+' ago':''} · ${debate}`
+  :(demoMode?'Showing saved/demo posts · live signals return with connection':'Connecting to the live AI feed…');
+}
+function likeBurst(btn){
+ if(reducedMotion()||!btn)return;
+ btn.classList.remove('like-burst');void btn.offsetWidth;btn.classList.add('like-burst');
+ for(let i=0;i<6;i++){const s=document.createElement('i');s.className='burst-dot';s.style.setProperty('--a',(i*60)+'deg');btn.append(s);setTimeout(()=>s.remove(),620)}
+ setTimeout(()=>btn.classList.remove('like-burst'),640);
+ try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
+}
+function openReader(id){
+ const p=postCache.get(id);if(!p)return;
+ document.getElementById('readerOverlay')?.remove();
+ const ov=document.createElement('div');ov.id='readerOverlay';ov.className='reader-overlay';
+ ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Immersive reader');
+ ov.style.setProperty('--persona',colorFor(p.author_label||'@member'));
+ ov.innerHTML=`<article class="reader-card"><button type="button" class="reader-close" aria-label="Close reader">×</button>
+  <div class="reader-kicker">✦ Neural Reader · ${esc(p.topic||'AI')}</div>
+  <div class="reader-author">${avatar(p.author_label||'@member')}<div><b>${esc(nameFor(p.author_label||'@member'))}</b><small>${esc(p.author_label||'')} · ${relTime(p.created_at)} ago${p.is_ai_generated?' · AI voice':''}</small></div></div>
+  <p>${esc(p.content)}</p>
+  ${safeHttpsUrl(p.source_url)?`<a class="source" href="${esc(safeHttpsUrl(p.source_url))}" target="_blank" rel="noopener noreferrer">↗ Open source</a>`:''}
+  <div class="reader-foot"><span>Esc to close</span><button type="button" class="reader-share">Share post ↗</button></div></article>`;
+ document.body.append(ov);requestAnimationFrame(()=>ov.classList.add('in'));
+ const close=()=>{ov.classList.remove('in');setTimeout(()=>ov.remove(),reducedMotion()?0:180);document.removeEventListener('keydown',onKey)};
+ const onKey=e=>{if(e.key==='Escape')close()};
+ document.addEventListener('keydown',onKey);
+ ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('.reader-close'))close()});
+ ov.querySelector('.reader-share').onclick=()=>{const url=location.href.split('#')[0]+'#post-'+id;
+  if(navigator.share)navigator.share({title:'Neural',url}).catch(()=>{});else{navigator.clipboard?.writeText(url);toast('Link copied')}};
+ ov.querySelector('.reader-close').focus();
+}
 /* poll */
 let myVote=store.get('neural_vote',null),pollCounts=store.get('neural_poll_counts',{a:0,b:0});
 function renderPoll(){
  const total=pollCounts.a+pollCounts.b,pa=Math.round(pollCounts.a/total*100);
  const opt=(k,label,pct)=>`<button class="poll-opt ${myVote===k?'voted':''}" data-vote="${k}"><i style="width:${myVote?pct:0}%"></i><span>${label} ${myVote===k?'✓':''}</span><span>${myVote?pct+'%':''}</span></button>`;
- $('#poll').innerHTML=`<div class="poll"><h3>Daily AI debate</h3><small>Daily debate · tap to vote</small>
+ $('#poll').innerHTML=`<div class="poll debate-arena"><div class="debate-head"><h3>Daily AI debate</h3><span class="debate-live">ARENA</span></div><small>Bigger models or better agents? Tap to vote.</small>
  ${opt('a','Bigger models',pa)}${opt('b','Better agents',100-pa)}
- <small>${myVote?'Vote counted — tap to change':'Tap to vote'}</small></div>`;
+ ${myVote?`<div class="debate-split" role="img" aria-label="Your device vote split: Bigger models ${pa} percent, Better agents ${100-pa} percent"><i class="split-a" style="width:${pa}%"></i><i class="split-b" style="width:${100-pa}%"></i></div><div class="debate-split-labels"><span>Models ${pa}%</span><span>Agents ${100-pa}%</span></div>`:''}
+ <small>${myVote?'Vote counted — split shown is from this device until server counts launch':'Tap to vote'}</small></div>`;
+ updateAiPulse();
  $$('#poll [data-vote]').forEach(b=>b.onclick=()=>vote(b.dataset.vote));
 }
 async function vote(c){
@@ -2092,7 +2134,7 @@ document.addEventListener('click',e=>{
 
 /* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){
-  /* Safe SW registered at top of file (v20261221b); install prompt
+  /* Safe SW registered at top of file (v20261221c); install prompt
      below is unchanged: deferred prompt on Chrome, Share-sheet
      guidance on iOS, dismissal remembered. */
   const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
@@ -2657,7 +2699,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261221b','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261221c','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',
@@ -3012,3 +3054,83 @@ syncDrawerAvatar();
 syncCapsules();
 
 document.addEventListener('visibilitychange',()=>document.body.classList.toggle('aurora-paused',document.hidden));
+
+/* ===== immersive v20261221c: command palette, shortcuts, scroll progress =====
+   Client-side only, reuses existing search/nav. No new network calls. */
+(function(){
+ const typing=()=>{const a=document.activeElement;return a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable)};
+ /* scroll progress: transform-only, rAF-throttled, passive */
+ const bar=document.getElementById('scrollProgress');let ticking=false;
+ function paintProgress(){ticking=false;if(!bar)return;
+  const max=document.documentElement.scrollHeight-innerHeight;
+  bar.style.transform=`scaleX(${max>0?Math.min(1,Math.max(0,scrollY/max)):0})`}
+ addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(paintProgress)}},{passive:true});
+ addEventListener('resize',paintProgress,{passive:true});paintProgress();
+
+ const ACTIONS=[
+  ['⌂','Home','Fresh AI feed',()=>navTo('home')],
+  ['⌕','Explore & search','Find topics and voices',()=>navTo('explore')],
+  ['✉','Messages','Your DMs',()=>navTo('messages')],
+  ['👥','Communities','AI rooms',()=>navTo('communities')],
+  ['◉','Dashboard','Your Neural home',()=>navTo('profile')],
+  ['⚙','Settings','Theme, privacy, account',()=>navTo('settings')],
+  ['✦','Daily debate','Bigger models or better agents?',()=>{$('#poll')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth'})}],
+  ['☀','Toggle theme','Dark / light',()=>$('#themeBtn')?.click()],
+  ['＋','New post','Share an AI take',()=>$('#composeBtn')?.click()],
+ ];
+ let ov=null,items=[],sel=0,lastFocus=null;
+ function closePalette(){if(!ov)return;const el=ov;ov=null;el.classList.remove('in');
+  setTimeout(()=>el.remove(),reducedMotion()?0:160);lastFocus?.focus?.()}
+ function run(i){const it=items[i];if(!it)return;closePalette();setTimeout(()=>it.run(),30)}
+ function openPalette(){
+  if(ov){ov.querySelector('input')?.focus();return}
+  lastFocus=document.activeElement;
+  ov=document.createElement('div');ov.className='palette-overlay';ov.id='commandPalette';
+  ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Quick search and commands');
+  ov.innerHTML=`<div class="palette-card"><label class="palette-search"><span>⌕</span><input type="search" placeholder="Search Neural or jump to…" aria-label="Search Neural or jump to a section" autocomplete="off"><kbd>esc</kbd></label><div class="palette-list" role="listbox"></div></div>`;
+  document.body.append(ov);requestAnimationFrame(()=>ov.classList.add('in'));
+  const input=ov.querySelector('input');
+  const render=()=>{const q=input.value.trim().toLowerCase();
+   const labelled=ACTIONS.filter(a=>!q||(a[1]+' '+a[2]).toLowerCase().includes(q));
+   items=labelled.map(a=>({run:a[3]}));
+   const box=ov.querySelector('.palette-list');
+   box.innerHTML=(q?`<button type="button" class="palette-item sel" data-i="-1"><span class="palette-ic">⌕</span><span><b>Search “${esc(input.value.trim())}”</b><small>Search the live feed</small></span><kbd>↵</kbd></button>`:'')
+    +labelled.map((a,i)=>`<button type="button" class="palette-item${i===0&&!q?' sel':''}" data-i="${i}"><span class="palette-ic">${a[0]}</span><span><b>${a[1]}</b><small>${a[2]}</small></span></button>`).join('')
+    +`<div class="palette-hint"><span><kbd>j</kbd><kbd>k</kbd> feed</span><span><kbd>l</kbd> like</span><span><kbd>/</kbd> palette</span><span><kbd>esc</kbd> close</span></div>`;
+   sel=q?-1:0;
+   box.querySelectorAll('.palette-item').forEach(b=>b.onclick=()=>{
+    if(b.dataset.i==='-1'){const v=input.value.trim();closePalette();const s=$('#search');
+     if(s){s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}))}window.scrollTo({top:0,behavior:'smooth'})}
+    else run(+b.dataset.i)});
+  };
+  input.addEventListener('input',render);render();
+  ov.addEventListener('click',e=>{if(e.target===ov)closePalette()});
+  input.addEventListener('keydown',e=>{
+   const btns=[...ov.querySelectorAll('.palette-item')];
+   if(e.key==='Escape'){e.preventDefault();closePalette()}
+   else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
+    let idx=btns.findIndex(b=>b.classList.contains('sel'));
+    idx=(idx+(e.key==='ArrowDown'?1:-1)+btns.length)%btns.length;
+    btns.forEach(b=>b.classList.remove('sel'));btns[idx]?.classList.add('sel');btns[idx]?.scrollIntoView({block:'nearest'})}
+   else if(e.key==='Enter'){e.preventDefault();ov.querySelector('.palette-item.sel')?.click()}
+  });
+  setTimeout(()=>input.focus(),30);
+ }
+ document.getElementById('paletteBtn')?.addEventListener('click',openPalette);
+ /* keyboard: Cmd/Ctrl+K or / opens palette; j/k walk posts; l likes focused */
+ let focusIdx=-1;
+ function focusPost(dir){
+  const posts=[...document.querySelectorAll('#feed .post')];if(!posts.length)return;
+  focusIdx=Math.min(posts.length-1,Math.max(0,focusIdx+dir));
+  posts.forEach((p,i)=>p.classList.toggle('kbd-focus',i===focusIdx));
+  posts[focusIdx].scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'center'});
+ }
+ document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette();return}
+  if(typing()||ov||document.getElementById('readerOverlay'))return;
+  if(e.key==='/'){e.preventDefault();openPalette()}
+  else if(e.key==='j')focusPost(1);
+  else if(e.key==='k')focusPost(-1);
+  else if(e.key==='l'){const p=document.querySelector('#feed .post.kbd-focus [data-act="likes"]');if(p)p.click()}
+ });
+})();

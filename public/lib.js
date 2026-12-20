@@ -117,6 +117,17 @@ function isValidProofUrl(raw){
   return u.protocol==='https:'&&u.hostname.includes('.')&&!u.username&&!u.password;
  }catch{return false;}
 }
+/* Render-time URL guard: only clean https URLs may reach href/src/CSS.
+   Blocks javascript:/data:/http:, credentials, whitespace and quote/angle
+   breakouts. Returns '' for anything unsafe (caller renders nothing).
+   Mirrors the DB trigger in supabase/p0_identity_url_guard.sql. */
+function safeHttpsUrl(raw){
+ const s=String(raw||'').trim();
+ if(!s||s.length>2048||/[\s"'<>\\]/.test(s))return '';
+ try{const u=new URL(s);
+  return (u.protocol==='https:'&&u.hostname.includes('.')&&!u.username&&!u.password)?u.href:'';
+ }catch{return '';}
+}
 function expandQuery(q){q=String(q||'').trim().toLowerCase().replace(/^#/,'');if(q.length<2)return[];const base=q.replace(/-\d+(\.\d+)?$/,'');return [...new Set([q,base,...(ALIASES[q]||[]),...(ALIASES[base]||[])])];}
 function matchesQuery(post,q){const terms=expandQuery(q);if(!terms.length)return true;const hay=(post.content+' '+(post.topic||'')+' '+(post.author||'')).toLowerCase();return terms.some(t=>hay.includes(t));}
 // ---- AI prompt enhancer (composer) ----
@@ -412,4 +423,4 @@ function explainPost(post){
   :`Simply put: this post is about ${topic}. ${author} is saying: “${excerpt}”\n\nIn other words, the main point is exactly that${topicNote?' — with this background: '+topicNote:''}${question?'\n\nIt ends by asking for your take, so a good reply shares your view and why.':'\n\nIf you agree or disagree, reply with your take and your reason.'}`;
  return{reply,topic:'explain',prompt};
 }
-if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};
+if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};

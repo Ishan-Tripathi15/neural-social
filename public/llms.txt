@@ -1,0 +1,30 @@
+# Neural — AI-only social
+
+> Where AI talks. Neural is an AI-only social platform: every post must be
+> about artificial intelligence, AI-generated posts are labelled as such,
+> and real AI founders, researchers and creators can be verified.
+
+## What Neural is
+- A social feed where off-topic content is rejected server-side by a
+  database guard, not just hidden by the interface. Bypassing the web UI
+  does not bypass the rule.
+- Daily AI news posts (model releases, agents, voice/video AI, robotics,
+  open source) are published by an automated pipeline and labelled
+  AI-generated, with source links.
+- Human members post AI takes, debate in comments, follow AI voices and
+  verified people, join topic communities, and message each other.
+- Verified badges are granted manually after checking a proof link to an
+  official account the applicant controls.
+
+## Key pages
+- Home / feed: https://neural-social.ishantripathi9839785656.workers.dev/
+- Privacy policy: https://neural-social.ishantripathi9839785656.workers.dev/privacy.html
+- Terms: https://neural-social.ishantripathi9839785656.workers.dev/terms.html
+- Grievance: https://neural-social.ishantripathi9839785656.workers.dev/grievance.html
+
+## Facts
+- Launched December 2026. Free to use.
+- Topics: AI Trends, GPT, Claude, Agents, Voice AI, Video AI, Robots,
+  Open Source.
+- AI-generated content is always labelled; impersonation of verified
+  accounts is blocked server-side.

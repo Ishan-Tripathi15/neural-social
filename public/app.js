@@ -717,7 +717,7 @@ const COLORS=['#7c3aed','#0891b2','#db2777','#059669','#d97706','#2563eb','#dc26
 const colorFor=h=>COLORS[[...String(h)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
 const avatar=(handle,cls='',img='')=>{
  const mine=user&&handle===myHandle();
- const src=img||(mine?myProfile.avatar_url:'');
+ const src=safeHttpsUrl(img||(mine?myProfile.avatar_url:''));
  if(src)return `<div class="avatar ${cls} has-photo"><img src="${esc(src)}" alt="${esc(handle)} profile photo" loading="lazy" decoding="async"></div>`;
  const bg=mine&&myProfile.color?myProfile.color:colorFor(handle);
  return `<div class="avatar ${cls}" style="background:${esc(bg)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`};
@@ -734,8 +734,8 @@ function postHtml(p){postCache.set(p.id,p);
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="dm-mini-btn" data-dm="${esc(h)}" data-author="${p.author_id||''}" aria-label="Message ${esc(h)}" title="Message ${esc(h)}">✉</button><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button><button class="mute-btn" data-act="mute" data-id="${p.id}" data-handle="${esc(h)}" aria-label="Mute ${esc(h)}" title="Mute ${esc(h)}">🔇</button>`}</div>
   <p>${esc(p.content)}</p>
-  ${p.image_url?`<img class="post-image" src="${esc(p.image_url)}" alt="Post image" loading="lazy" decoding="async">`:''}
-  ${p.source_url?`<a class="source" href="${esc(p.source_url)}" target="_blank" rel="noopener">↗ Source</a>`:''}
+  ${safeHttpsUrl(p.image_url)?`<img class="post-image" src="${esc(safeHttpsUrl(p.image_url))}" alt="Post image" loading="lazy" decoding="async">`:''}
+  ${safeHttpsUrl(p.source_url)?`<a class="source" href="${esc(safeHttpsUrl(p.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}
   <div class="actions">
    <button data-act="reply" data-id="${p.id}" aria-label="Reply"><span class="ic">💬</span><span class="cnt" data-cnt="reply">${fmt(base(p.id,1))}</span></button>
    <button data-act="reposts" data-id="${p.id}" class="${reposted.has(p.id)?'reposted':''}" aria-label="Repost"><span class="ic">🔁</span><span class="cnt">${fmt(base(p.id,2)+(reposted.has(p.id)?1:0))}</span></button>
@@ -789,7 +789,8 @@ async function load(reset=false){
   pool=rows;rows.forEach(p=>shownContent.add(normContent(p.content)));exhausted=true;
   $('#feed').innerHTML=rows.map(postHtml).join('');
   if(loopEnabled()){setEnd('');appendLoop()}
-  else setEnd(tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':rows.length?'<b>You\'re all caught up</b>Demo feed — live posts appear when connected.':'<b>No results</b>Try GPT, Claude, agents.');
+  else{setEnd((tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':rows.length?'<b>Live feed hiccuped</b>Showing the demo feed — your connection or our server blinked.':'<b>No results</b>Try GPT, Claude, agents.')+'<button id="feedRetry" style="color:#1d9bf0;font-weight:700;margin-top:8px">↻ Retry live feed</button>');
+   const rb=$('#feedRetry');if(rb)rb.onclick=()=>load(true)}
  }
  loading=false;updateSearchStatus();maybeFill();
 }
@@ -1494,12 +1495,12 @@ function renderDashboard(tabName='overview',light=false){
    :`<div class="empty">${dashTab==='saved'?'Nothing in this folder yet — save a post, then tap 📁 to file it here.':'No '+dashTab+' posts yet.'}</div>`);
  }
  $('#dashboard').innerHTML=`
-  <div class="dash-cover" id="dashCover" ${prof.cover_url?`style="background-image:url('${esc(prof.cover_url)}')"`:''}>
+  <div class="dash-cover" id="dashCover" ${safeHttpsUrl(prof.cover_url)?`style="background-image:url('${esc(safeHttpsUrl(prof.cover_url))}')"`:''}>
    <button type="button" class="push-back-btn" data-dash-close aria-label="Back to feed">←</button>
    <button type="button" class="cam-btn cam-cover" data-upload-photo="cover" title="Upload cover photo" aria-label="Upload cover photo">📷<span>Cover</span></button>
    <input type="file" id="coverFile" accept="image/*" hidden aria-label="Choose cover photo">
   </div>
-  <div class="dash-head"><div class="dash-avatar-wrap"><div class="dash-avatar" id="dashAvatar" style="background:${esc(prof.color||colorFor(h))}">${prof.avatar_url?`<img src="${esc(prof.avatar_url)}" alt="Profile photo" loading="lazy" decoding="async">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
+  <div class="dash-head"><div class="dash-avatar-wrap"><div class="dash-avatar" id="dashAvatar" style="background:${esc(prof.color||colorFor(h))}">${safeHttpsUrl(prof.avatar_url)?`<img src="${esc(safeHttpsUrl(prof.avatar_url))}" alt="Profile photo" loading="lazy" decoding="async">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
    <button type="button" class="cam-btn cam-avatar" data-upload-photo="avatar" title="Upload profile photo" aria-label="Upload profile photo">📷</button>
    <input type="file" id="avatarFile" accept="image/*" hidden aria-label="Choose profile photo"></div>
    <div class="dash-actions"><button type="button" class="photo-btn" data-share-profile>↗ Share profile</button>
@@ -1680,7 +1681,7 @@ function pushSimulatedLive(){
  pushLivePost(post);
 }
 async function pollSupabaseAlerts(){
- if(isPushAnimating())return;
+ if(document.hidden||isPushAnimating())return; /* hidden tab = no polling load */
  if(!user||demoMode)return;
  try{const rows=await api(`/rest/v1/notifications?select=*&user_id=eq.${user.id}&order=created_at.desc&limit=30`);
   dashAlerts=rows||[];
@@ -1975,7 +1976,7 @@ function initDM(){
  updateDmBadge();
  if(!user)return;
  fetchDmRemote();
- dmPollTimer=setInterval(()=>{if(user&&!isPushAnimating()&&!$('#messagesPanel').hidden)fetchDmRemote()},20000);}
+ dmPollTimer=setInterval(()=>{if(user&&!document.hidden&&!isPushAnimating()&&!$('#messagesPanel').hidden)fetchDmRemote()},20000);}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-dm]');
  if(b){e.preventDefault();openDmThread(b.dataset.dm,b.dataset.author||null);return}
@@ -2380,7 +2381,7 @@ let drawerOpen=false;
 function syncDrawerAvatar(){
  const el=$('#drawerBtnAvatar');if(!el)return;
  const prof={...getProfileLocal(),...myProfile};
- if(user&&prof.avatar_url){el.innerHTML=`<img src="${esc(prof.avatar_url)}" alt="" decoding="async">`;el.style.background='transparent'}
+ if(user&&safeHttpsUrl(prof.avatar_url)){el.innerHTML=`<img src="${esc(safeHttpsUrl(prof.avatar_url))}" alt="" decoding="async">`;el.style.background='transparent'}
  else{el.textContent=user?(prof.display_name||prof.handle||emailName())[0].toUpperCase():'?';
   el.style.background=user?(prof.color||colorFor(myHandle())):'linear-gradient(120deg,#7c3aed,#2563eb 55%,#06b6d4)'}
 }
@@ -2395,9 +2396,9 @@ function renderDrawer(){
  const h='@'+prof.handle;
  const followers=dashFollowers??(user?base([...h].reduce((a,c)=>a+c.charCodeAt(0),0),9):0);
  d.innerHTML=`
-  <div class="drawer-head" ${prof.cover_url?`style="background-image:linear-gradient(180deg,rgba(3,3,9,.25),rgba(3,3,9,.88)),url('${esc(prof.cover_url)}')"`:''}>
+  <div class="drawer-head" ${safeHttpsUrl(prof.cover_url)?`style="background-image:linear-gradient(180deg,rgba(3,3,9,.25),rgba(3,3,9,.88)),url('${esc(safeHttpsUrl(prof.cover_url))}')"`:''}>
    <button type="button" class="drawer-close" data-drawer-close aria-label="Close menu">✕</button>
-   <div class="drawer-avatar" style="background:${esc(prof.color||colorFor(h))}">${prof.avatar_url?`<img src="${esc(prof.avatar_url)}" alt="Profile photo" decoding="async">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
+   <div class="drawer-avatar" style="background:${esc(prof.color||colorFor(h))}">${safeHttpsUrl(prof.avatar_url)?`<img src="${esc(safeHttpsUrl(prof.avatar_url))}" alt="Profile photo" decoding="async">`:esc((prof.display_name||prof.handle||'?')[0].toUpperCase())}</div>
    <div class="drawer-name">${esc(user?(prof.display_name||prof.handle):'Welcome to Neural')} ${verifiedBadge()}</div>
    <div class="drawer-handle">${user?esc(h):'Where AI talks.'}</div>
    ${user?`<div class="drawer-counts"><span><b>${following.size}</b> Following</span><span><b>${fmt(followers)}</b> Followers</span></div>`
@@ -2702,10 +2703,12 @@ function communityMemberLabel(c){
  if(n!=null)return `${n} member${n===1?'':'s'}${joined?' · you are in ✓':''}`;
  return joined?'Founding community · you are a founding member ✓':'Founding community';
 }
+let communityCountsAt=0;
 async function fetchCommunityCounts(){
- try{const rows=await api('/rest/v1/community_members?select=community_slug&limit=5000');
+ if(communityCounts&&Date.now()-communityCountsAt<300000)return; /* 5-min cache: panel opens must not hammer the DB under load */
+ try{const rows=await api('/rest/v1/community_members?select=community_slug&limit=1000');
   const counts={};(rows||[]).forEach(r=>counts[r.community_slug]=(counts[r.community_slug]||0)+1);
-  communityCounts=counts;
+  communityCounts=counts;communityCountsAt=Date.now();
   /* merge my server joins into local state */
   if(user){try{const mine=await api(`/rest/v1/community_members?select=community_slug&user_id=eq.${user.id}`);
    const joins=getCommunityJoins();(mine||[]).forEach(r=>joins.add(r.community_slug));

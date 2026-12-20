@@ -16,6 +16,13 @@ name: Daily logical backup
 # Ishan setup (once): GitHub repo -> Settings -> Secrets and variables ->
 # Actions -> New repository secret -> name BACKUP_PASSPHRASE, value = a
 # long passphrase he stores in his password manager. Never in chat/code.
+# SUPABASE_SERVICE_KEY must hold the secret (sb_secret_...) or legacy
+# service_role key — NOT the publishable/anon key. scripts/backup.mjs
+# detects the key type, logs only the type, fails fast on a wrong key,
+# and sends sb_* keys on the apikey header only (they are not JWTs).
+# If export still 403s on a table with the right key, that table is
+# missing a SELECT grant for service_role: run
+# supabase/backup_service_role_grants.sql in the Supabase SQL Editor.
 # Restore decrypt: see neural-system-design.md section 12.
 on:
   schedule: [{cron: "30 18 * * *"}] # 00:00 IST daily

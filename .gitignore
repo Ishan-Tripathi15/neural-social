@@ -1,0 +1,9 @@
+public/config.js
+.env
+node_modules/
+.env.*
+!.env.example
+*.pem
+*.key
+.dev.vars
+.wrangler/

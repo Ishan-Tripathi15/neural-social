@@ -1,0 +1,140 @@
+import assert from 'node:assert';import {createRequire} from 'node:module';const {isAITopic,guardCheck,matchesQuery,expandQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost}=createRequire(import.meta.url)('../public/lib.js');
+// search aliases (existing behaviour)
+assert(matchesQuery({content:'ChatGPT update',topic:'AI'},'gpt'));assert(matchesQuery({content:'OpenAI release',topic:'AI'},'gpt-5'));assert(matchesQuery({content:'Anthropic news',topic:'AI'},'claude'));
+assert(!matchesQuery({content:'voice tools',topic:'AI'},'gpt'));assert.deepEqual(expandQuery('g'),[]);
+// legit AI posts pass
+for(const t of ['GPT agents are improving','Claude vs Llama benchmark','How to use ChatGPT for coding',
+ 'Neural networks for computer vision research','Sora video generation physics failure analysis',
+ 'AI will change jobs','Nvidia GPU shortage affects inference costs','Open source models win on cost',
+ 'Hindi voice AI agents for banking calls','AI safety regulation and deepfake detection policy'])
+ assert(isAITopic(t),'should allow: '+t);
+// legit cross-topic AI substance passes (AI side outweighs blocked topic)
+for(const t of ['Can machine learning models predict cricket outcomes from ball-by-ball data?',
+ 'I tested ChatGPT to generate a biryani recipe and the LLM hallucinated ingredients',
+ 'AI deepfakes threaten elections: detection models and policy',
+ 'AI agents for crypto fraud detection research'])
+ assert(isAITopic(t),'should allow cross-topic AI: '+t);
+// off-topic / blocked topics fail, even with AI word stuffing
+for(const t of ['cricket match today','best biryani recipe','AI AI AI cricket match today who wins',
+ 'best biryani recipe ai','GPT Claude Gemini cricket biryani recipe','Vote for Modi, AI GPT Claude election rally',
+ 'hello everyone good morning','my holiday photos from Goa','bollywood movie review box office ai',
+ 'AI','GPT is amazing','ai ai ai ai is the future of ai ai'])
+ assert(!isAITopic(t),'should block: '+t);
+// spam / sales always blocked
+for(const t of ['Buy bitcoin now, AI trading bot guaranteed profit','check my profile, free followers, AI',
+ 'DM me to buy this AI course, link in bio','casino betting tips with AI'])
+ assert(!isAITopic(t),'should block spam: '+t);
+// guardCheck gives reason + rewrite hint for the composer UI
+const g=guardCheck('AI AI cricket match today');
+assert.equal(g.allowed,false);assert(g.reason.includes('Blocked'));assert(g.hint.length>10);
+assert.equal(guardCheck('buy now ai course').code,'spam');
+assert.equal(guardCheck('best biryani recipe ai').category,'food');
+// comments: short conversational replies ok, blocked topics still blocked
+assert(isAITopic('Totally agree, great point!',{kind:'comment'}));
+assert(!isAITopic('nice biryani recipe bro',{kind:'comment'}));
+assert(!isAITopic('dm me free followers',{kind:'comment'}));
+// verified-badge proof links: https official-account URLs only
+assert.equal(VERIFY_CATEGORIES.length,5);
+for(const u of ['https://x.com/elonmusk','https://www.linkedin.com/in/some-founder',
+ 'https://openai.com/about',' https://example.co.in/team '])
+ assert(isValidProofUrl(u),'should accept proof: '+u);
+for(const u of ['','http://x.com/elonmusk','x.com/elonmusk','javascript:alert(1)',
+ 'https://localhost/admin','https://exa mple.com','https://user:pass@x.com/elonmusk',
+ 'not a url','ftp://example.com/file'])
+ assert(!isValidProofUrl(u),'should reject proof: '+u);
+// AI prompt enhancer: casual blocked text gets an AI angle and passes
+for(const t of ['cricket match today','best biryani recipe','my new shop opened today',
+ 'exam kal hai padhai nahi hui','new phone liya hai','bollywood movie dekhi kal',
+ 'job interview kal hai','hello everyone','AI AI AI cricket match today',
+ 'buy now my ai course link in bio','GPT Claude Gemini cricket biryani recipe election rally casino']){
+ const r=enhancePost(t);
+ assert(r.changed,'enhancer should change: '+t);
+ assert(isAITopic(r.enhanced),'enhanced should pass guard: '+t+' -> '+r.enhanced);
+ assert(r.enhanced.length<=500&&r.topic&&r.note,'enhanced shape: '+t);
+}
+// vague AI text expands into a proper take that passes
+for(const t of ['ai is good','chatgpt wow','GPT is amazing','I think AI will change everything']){
+ const r=enhancePost(t);
+ assert(isAITopic(r.enhanced),'vague enhanced should pass: '+t+' -> '+r.enhanced);
+ assert(r.enhanced.includes('?'),'vague enhanced asks a question: '+t);
+}
+assert.equal(enhancePost('chatgpt wow').topic,'GPT');
+// already-good post: meaning preserved, only polish + question/hashtags
+const good='Claude vs Llama benchmark results are interesting for open source models';
+const gp=enhancePost(good);
+assert(gp.enhanced.startsWith(good),'polish preserves original wording');
+assert(isAITopic(gp.enhanced)&&gp.enhanced.includes('#Claude'));
+// Hinglish stays Hinglish
+const hi=enhancePost('cricket match aaj kya hoga bhai');
+assert(/aapka kya take hai/i.test(hi.enhanced),'hinglish enhanced stays hinglish: '+hi.enhanced);
+assert(isAITopic(hi.enhanced));
+const hi2=enhancePost('ai bahut acha hai yaar');
+assert(/aapka kya take hai/i.test(hi2.enhanced)&&isAITopic(hi2.enhanced));
+// length cap: very long input still returns <=500 chars that passes
+const long=enhancePost('cricket '.repeat(80)+'match today');
+assert(long.enhanced.length<=500&&isAITopic(long.enhanced),'long input capped: '+long.enhanced.length);
+const longGood=enhancePost(('GPT agents improving workflow accuracy and trust in daily work. ').repeat(12));
+assert(longGood.enhanced.length<=500,'long good post capped');
+assert.equal(enhancePost('').changed,false);
+
+// Neural AI chatbot: topics, compare, platform help, hinglish, no invented news
+assert.equal(neuralAIReply('What is an AI agent?').topic,'agents');
+assert.equal(neuralAIReply('GPT vs Claude?').topic,'compare');
+assert.equal(neuralAIReply('How do I get verified?').topic,'help:verified');
+assert(/Enhance/.test(neuralAIReply('my post is blocked, help').reply));
+assert(/9:45/.test(neuralAIReply('latest AI news today').reply),'news routed to feed, not invented');
+const hiChat=neuralAIReply('post kaise karun bhai');
+assert.equal(hiChat.topic,'help:post');assert(/dabao|likho/.test(hiChat.reply),'hinglish reply: '+hiChat.reply);
+assert(/agent/i.test(neuralAIReply('ai agent kya hota hai samjhao').reply));
+assert.equal(neuralAIReply('cricket score kya hai').topic,'fallback');
+assert.equal(neuralAIReply('').topic,'empty');
+assert(NEURAL_AI_SUGGESTIONS.length>=4&&neuralAIReply('hi').suggestions.length>=4);
+for(const q of ['voice ai','robots','open source models','nvidia chips','deepfake policy','gemini','prompt tips'])
+ assert(neuralAIReply(q).reply.length>60,'chatbot answer: '+q);
+// Ask AI on a post: grounded explanation, hinglish stays hinglish
+const ex=explainPost({content:'AI agents with budgets finish tasks instead of exploring forever. What would you trust one to do?',topic:'Agents',author_label:'@PromptForge'});
+assert(ex.prompt.startsWith('Explain this post simply:'));
+assert(ex.reply.includes('Agents')&&ex.reply.includes('@PromptForge'));
+assert(ex.reply.includes('budgets finish tasks'),'explain quotes the post, no invented facts');
+assert(/your take/i.test(ex.reply),'question post invites a take');
+const exHi=explainPost({content:'Hindi voice AI agents banking calls ke liye bahut kaam ke hain bhai',topic:'Voice AI',author_label:'@VoiceLab'});
+assert(exHi.prompt.startsWith('Is post ko'),'hinglish prompt: '+exHi.prompt);
+assert(/Simple mein/.test(exHi.reply)&&/Voice AI/.test(exHi.reply),'hinglish explain: '+exHi.reply);
+assert(explainPost({content:'',topic:'GPT'}).reply.length>10);
+assert(explainPost({content:'x'.repeat(900),topic:'GPT',author_label:'@ModelWatch'}).prompt.length<420,'long post excerpt capped');
+
+// safeHttpsUrl: render-time guard for post/profile URLs (P0 click-XSS)
+for(const u of ['https://example.com/a?b=1','https://cdn.example.co.in/img.jpg',' https://x.com/post '])
+ assert(safeHttpsUrl(u).startsWith('https://'),'should allow url: '+u);
+for(const u of ['javascript:alert(1)','JaVaScRiPt:alert(1)','data:text/html,<script>1</script>',
+ 'http://example.com','//example.com','https://user:pass@example.com/','https://exa mple.com',
+ "https://example.com/'-alert(1)-'",'https://example.com/<script>','https://localhost/x','',null,undefined])
+ assert.equal(safeHttpsUrl(u),'','should block url: '+u);
+
+console.log('all tests passed');
+
+// Phase 2 PWA + encryption invariants (v20261221a)
+import {readFileSync} from 'node:fs';
+const pub=new URL('../public/',import.meta.url);
+const read=f=>readFileSync(new URL(f,pub),'utf8');
+const manifest=JSON.parse(read('manifest.json'));
+assert.equal(manifest.short_name,'Neural');
+assert.equal(manifest.display,'standalone');
+assert(manifest.icons.some(i=>i.sizes==='512x512'&&i.purpose.includes('maskable')),'maskable 512 icon');
+assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shortcuts');
+const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
+assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
+assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
+assert(index.includes('/boot.js?v=20261221a'),'boot.js versioned');
+assert(index.includes('app.js?v=20261221a')&&sw.includes("VERSION='20261221a'"),'asset + SW version match');
+assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
+assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
+assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
+assert(headers.includes('Content-Security-Policy:')&&!headers.includes('Report-Only'),'CSP enforcing');
+assert(!/script-src[^;]*'unsafe-inline'/.test(headers),'CSP script-src has no unsafe-inline');
+assert(headers.includes('static.cloudflareinsights.com')&&headers.includes('challenges.cloudflare.com'),'CSP allows analytics + Turnstile');
+assert(app.includes("data-auth-mode")&&app.includes('data-forgot'),'login/signup split + forgot password');
+assert(!app.includes("catch{d=await api('/auth/v1/signup'"),'no silent signup fallback');
+assert(app.includes('neural_feed_cache'),'offline last-feed cache');
+assert(app.includes("register('/sw.js'"),'safe SW registered');
+console.log('phase2 pwa/csp/auth tests passed');

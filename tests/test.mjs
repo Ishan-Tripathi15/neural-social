@@ -113,7 +113,7 @@ for(const u of ['javascript:alert(1)','JaVaScRiPt:alert(1)','data:text/html,<scr
 
 console.log('all tests passed');
 
-// Phase 2 PWA + encryption invariants (v20261221c)
+// Phase 2 PWA + encryption invariants (v20261221d)
 import {readFileSync} from 'node:fs';
 const pub=new URL('../public/',import.meta.url);
 const read=f=>readFileSync(new URL(f,pub),'utf8');
@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261221c'),'boot.js versioned');
-assert(index.includes('app.js?v=20261221c')&&sw.includes("VERSION='20261221c'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261221d'),'boot.js versioned');
+assert(index.includes('app.js?v=20261221d')&&sw.includes("VERSION='20261221d'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -172,16 +172,42 @@ assert.ok(appSrc.includes('explore-open'), 'mobile explore sheet');
 assert.ok(appSrc.includes('data-dm-close'), 'guest DM close');
 console.log('audit 21dec tests passed');
 
-// immersive v20261221c invariants
+// immersive v20261221d invariants
 const css=read('styles.css');
-assert(index.includes('id="aiPulse"')&&index.includes('id="paletteBtn"'),'AI Pulse + palette entry');
+assert(index.includes('id="aiPulse"')&&index.includes('id="topSearchForm"'),'AI Pulse + expanding top search');
 assert(app.includes('updateAiPulse')&&app.includes('real post'),'AI Pulse uses real feed data');
 assert(app.includes('PERSONA_COLORS')&&app.includes('--persona'),'persona identity colours');
-assert(app.includes('commandPalette')||app.includes('palette-overlay'),'command palette present');
+assert(app.includes('palette-item')&&app.includes('topSearchResults'),'command palette hosted in expanding search');
 assert(app.includes("e.key==='j'")&&app.includes("e.key==='l'"),'keyboard shortcuts j/k/l');
 assert(app.includes('openReader')&&app.includes('likeBurst'),'reader + like burst');
 assert(app.includes('debate-split')&&app.includes('from this device'),'debate split honestly labelled');
 assert(css.includes('--aurora-violet')&&css.includes('auroraDrift'),'aurora colour system');
 assert(css.includes('prefers-reduced-motion:reduce'),'reduced motion respected');
 assert(!index.includes('<script>'),'still no inline scripts after immersive layer');
-console.log('immersive v20261221c tests passed');
+console.log('immersive v20261221d tests passed');
+
+// v20261221d: Ishan design feedback (seconds pulse, expanding search,
+// pitch-black dark, X typography)
+const fnMatch=app.match(/function formatSecondsAgo\(totalSeconds\)\{[\s\S]*?\n\}/);
+assert(fnMatch,'formatSecondsAgo present');
+const formatSecondsAgo=eval('('+fnMatch[0]+')');
+assert.equal(formatSecondsAgo(0),'0s ago');
+assert.equal(formatSecondsAgo(12.9),'12s ago');
+assert.equal(formatSecondsAgo(59),'59s ago');
+assert.equal(formatSecondsAgo(32418),'32,418s ago');
+assert.equal(formatSecondsAgo(-5),'0s ago','future timestamps clamp, never negative');
+assert(app.includes('setInterval')&&app.includes('startPulseTicker')&&app.includes('stopPulseTicker'),'pulse ticks every second');
+assert(app.includes("document.addEventListener('visibilitychange'")&&app.includes('document.hidden'),'pulse ticker pauses when tab hidden');
+assert(!app.includes("latest '+relTime"),'pulse no longer shows hours');
+assert(index.includes('id="topSearch"')&&index.includes('id="topSearchResults"'),'top search field + dropdown');
+assert(app.includes('expandTopSearch')&&app.includes('collapseTopSearch'),'search expand/collapse logic');
+assert(css.includes('.top-search.expanded')&&css.includes('cubic-bezier(.2,1.22,.3,1)'),'sideways spring expansion');
+assert(css.includes('.searchbox:focus-within{width:calc(100% + 44px)'),'rail search stretches sideways');
+assert(css.includes('--bg:#000')&&css.includes('--border:#2f3336'),'pitch black + X dim border');
+assert(css.includes('--text:#e7e9ea')&&css.includes('--blue:#1d9bf0'),'X text + link blue');
+assert(index.includes('content="#000000"'),'theme-color pitch black');
+assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
+assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
+assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
+assert(index.includes('app.js?v=20261221d')&&sw.includes("VERSION='20261221d'"),'v20261221d asset + SW match');
+console.log('v20261221d design feedback tests passed');

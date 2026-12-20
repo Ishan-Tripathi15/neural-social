@@ -2,6 +2,8 @@ name: Daily AI pipeline
 on:
   schedule: [{cron: "15 4 * * *"}] # 09:45 IST
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   pipeline:
     runs-on: ubuntu-latest

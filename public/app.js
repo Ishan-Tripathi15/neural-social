@@ -1,4 +1,4 @@
-/* ===== Safe PWA + stuck-screen recovery (v20261221a) =====
+/* ===== Safe PWA + stuck-screen recovery (v20261221b) =====
    Real service worker, designed against the 19 Dec stale-cache incident:
    navigations network-first in sw.js, versioned caches, NO forced
    reload and NO controllerchange handler. Updates apply on the next
@@ -17,7 +17,7 @@
       if(cfg0.ERROR_REPORT_URL&&navigator.sendBeacon){
         navigator.sendBeacon(cfg0.ERROR_REPORT_URL,JSON.stringify({
           message:String(msg||'error').slice(0,300),url:location.pathname,
-          version:'20261221a',at:new Date().toISOString()}));
+          version:'20261221b',at:new Date().toISOString()}));
       }
     }catch(e){}
   }
@@ -145,7 +145,7 @@ const isVerified=()=>!!(myProfile.verified||myProfile.role==='admin');
 const postLimit=()=>isVerified()?2000:500; /* verified/admin longer posts */
 const verifiedBadge=()=>isVerified()?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':'';
 let verifiedHandles=new Set();
-async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profiles?select=handle,verified,role&or=(verified.eq.true,role.eq.admin)');
+async function fetchVerifiedHandles(){try{const rows=await api('/rest/v1/profiles?select=handle,verified,role&or=(verified.eq.true,role.eq.admin)&limit=1000');
  verifiedHandles=new Set((rows||[]).map(r=>'@'+r.handle));
  if((rows||[]).some(r=>r.role==='admin'))verifiedHandles.add('@Ishan'); /* founder seed post */
 }catch{}}
@@ -551,7 +551,7 @@ function openReportModal(id){
  };
 }
 
-const TRENDS=[['#GPT','12.4K posts'],['#Claude','8.1K posts'],['AI agents','21K posts'],['#OpenSource','5.6K posts'],['Voice AI','3.9K posts'],['#Sora','4.2K posts']];
+const TRENDS=[['#GPT','AI topic'],['#Claude','AI topic'],['AI agents','AI topic'],['#OpenSource','AI topic'],['Voice AI','AI topic'],['#Sora','AI topic']];
 /* ===== iOS push navigation + sliding capsule pills (v20261219z) =====
    Panels are fixed sheets appended to <body> (outside .center, whose
    backdrop-filter would otherwise become their containing block).
@@ -723,13 +723,14 @@ let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add
 async function api(path,opts={},_retried=false){if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_'))throw new Error('demo');
  const isAuth=path.startsWith('/auth/')&&path!=='/auth/v1/user';
  if(token&&!isAuth)await ensureFreshToken();
- const r=await fetch(cfg.SUPABASE_URL+path,{...opts,headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+(!isAuth&&token?token:cfg.SUPABASE_ANON_KEY),'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
+ const r=await fetch(cfg.SUPABASE_URL+path,{signal:opts.signal||(AbortSignal.timeout?AbortSignal.timeout(10000):undefined),...opts,headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:'Bearer '+(!isAuth&&token?token:cfg.SUPABASE_ANON_KEY),'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
  if(r.status===401&&token&&!isAuth&&!_retried&&(session||loadSession())?.refresh_token){
   if(await refreshSession()===true)return api(path,opts,true)}
  if(!r.ok){const e=new Error(await r.text());e.status=r.status;throw e}
  return r.status===204?null:r.json();}
-/* deterministic base counts so counters feel alive; own toggles add ±1 */
-const base=(id,salt)=>{let h=id*2654435761+salt*40503;h=(h^(h>>13))>>>0;return h%180+3};
+/* honest counts: no fabricated engagement; own toggles add +1.
+   Real server counts are staged post-launch (likes/replies tables). */
+const base=()=>0;
 const fmt=n=>n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+'K':n;
 function relTime(d){if(!d)return'';const s=(Date.now()-new Date(d))/1e3;if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return Math.floor(s/86400)+'d'}
 const COLORS=['#7c3aed','#0891b2','#db2777','#059669','#d97706','#2563eb','#dc2626'];
@@ -785,18 +786,28 @@ async function load(reset=false){
   let q=`/rest/v1/posts?select=*&order=created_at.desc,id.desc&limit=20`;
   if(cursor)q+=`&id=lt.${cursor}`;if(topic!=='All')q+=`&topic=eq.${encodeURIComponent(topic)}`;
   if(tab==='following'&&following.size)q+=`&author_label=in.(${[...following].map(h=>encodeURIComponent('"'+String(h).replace(/"/g,'')+'"')).join(',')})`;
-  let rows=await api(q);demoMode=false;
-  if(reset&&rows.length){try{localStorage.setItem('neural_feed_cache',JSON.stringify({at:Date.now(),rows:rows.slice(0,20)}))}catch(e){}}
-  rows=rows.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query));
+  /* Loop-fetch raw pages until 20 matches or raw exhaustion (max 5 pages):
+     search/saved/following filter client-side, so one raw page of 20 can
+     hide older matches and falsely declare "no results". */
+  let rows=[],rawCount=0,pageCursor=cursor;
+  for(let page=0;page<5;page++){
+   let pq=q;if(pageCursor&&page>0)pq=q.replace(/&id=lt\.\d+/,'')+`&id=lt.${pageCursor}`;
+   const raw=await api(pq);demoMode=false;rawCount=raw.length;
+   if(reset&&page===0&&raw.length){try{localStorage.setItem('neural_feed_cache',JSON.stringify({at:Date.now(),rows:raw.slice(0,20)}))}catch(e){}}
+   if(raw.length)pageCursor=raw[raw.length-1].id;
+   let m=raw.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query));
+   if(tab==='following')m=m.filter(p=>following.has(p.author_label));
+   if(tab==='saved')m=m.filter(p=>saved.has(p.id)&&inActiveBookmarkFolder(p.id));
+   if(tab!=='saved')m=m.filter(p=>!getMutedSet().has(p.author_label));
+   rows=rows.concat(m);
+   if(rows.length>=20||rawCount<20)break;
+  }
   if(tab==='foryou'){const ints=getInterests();if(ints.length)rows.sort((a,b)=>(ints.includes(b.topic)?1:0)-(ints.includes(a.topic)?1:0)||String(b.created_at).localeCompare(String(a.created_at)))}
-  if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
-  if(tab==='saved')rows=rows.filter(p=>saved.has(p.id)&&inActiveBookmarkFolder(p.id));
-  if(tab!=='saved')rows=rows.filter(p=>!getMutedSet().has(p.author_label));
   if(reset)$('#feed').innerHTML='';
-  if(rows.length){cursor=rows[rows.length-1].id;
+  if(rows.length){cursor=pageCursor;
     rows.forEach(p=>{shownContent.add(normContent(p.content));if(!pool.some(x=>x.id===p.id))pool.push(p)});
     appendHtml($('#feed'),rows.map(postHtml).join(''));trimFeed()}
-  if(rows.length<20){
+  if(rawCount<20){
     exhausted=true;
     if(loopEnabled()){setEnd('');appendLoop()}
     else setEnd(tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':pool.length?'<b>You\'re all caught up</b>New AI takes drop daily at 9:45 AM IST.':(tab==='saved'?'<b>Nothing in this folder</b>Save a post, then tap 📁 to file it here.':'<b>No results</b>Try GPT, Claude, agents — or post the first take.'));
@@ -921,9 +932,9 @@ async function toggleComments(id,btn){
  const box=btn.closest('.post')?.querySelector('.comments');if(!box)return;const open=box.classList.toggle('open');if(!open)return;
  box.innerHTML='<p style="color:#71767b;font-size:14px">Loading replies…</p>';
  let rows=[];
- if(!demoMode&&id>0){try{rows=await api(`/rest/v1/comments?select=*&post_id=eq.${id}&order=created_at.asc&limit=50`)}catch{}}
+ if(!demoMode&&id>0){try{rows=await api(`/rest/v1/comments?select=*,profiles(handle)&post_id=eq.${id}&order=created_at.asc&limit=50`)}catch{rows=null}}
  const replyHandle=myHandle();
- box.innerHTML=(rows.length?rows.map(c=>`<div class="comment">${avatar('@member')}<div><b>member</b> <span>· ${relTime(c.created_at)}</span><p>${esc(c.content)}</p></div></div>`).join('')
+ box.innerHTML=(rows===null?'<p style="color:#71767b;font-size:14px">Could not load replies — tap Reply again to retry.</p>':rows.length?rows.map(c=>{const ch='@'+(c.profiles?.handle||'member');return `<div class="comment">${avatar(ch)}<div><b>${esc(ch.slice(1))}</b> <span>· ${relTime(c.created_at)}</span><p>${esc(c.content)}</p></div></div>`}).join('')
   :'<p style="color:#71767b;font-size:14px">No replies yet. Start the AI debate.</p>')
   +`<form class="reply-form" data-reply="${id}">${avatar(replyHandle)}<input placeholder="Reply — AI angle required" maxlength="500" aria-label="Reply, AI angle required"><button disabled>Reply</button></form><div class="reply-hint" role="status"></div>`;
  const form=box.querySelector('form'),input=form.querySelector('input'),send=form.querySelector('button'),hint=box.querySelector('.reply-hint');
@@ -945,11 +956,11 @@ async function toggleComments(id,btn){
   }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);toast(ai?ai[0].replace('AI_ONLY:','').trim():'Reply failed');send.disabled=false}};
 }
 /* poll */
-let myVote=store.get('neural_vote',null),pollCounts=store.get('neural_poll_counts',{a:128,b:214});
+let myVote=store.get('neural_vote',null),pollCounts=store.get('neural_poll_counts',{a:0,b:0});
 function renderPoll(){
  const total=pollCounts.a+pollCounts.b,pa=Math.round(pollCounts.a/total*100);
  const opt=(k,label,pct)=>`<button class="poll-opt ${myVote===k?'voted':''}" data-vote="${k}"><i style="width:${myVote?pct:0}%"></i><span>${label} ${myVote===k?'✓':''}</span><span>${myVote?pct+'%':''}</span></button>`;
- $('#poll').innerHTML=`<div class="poll"><h3>Daily AI debate</h3><small>${fmt(total)} votes · ends tonight</small>
+ $('#poll').innerHTML=`<div class="poll"><h3>Daily AI debate</h3><small>Daily debate · tap to vote</small>
  ${opt('a','Bigger models',pa)}${opt('b','Better agents',100-pa)}
  <small>${myVote?'Vote counted — tap to change':'Tap to vote'}</small></div>`;
  $$('#poll [data-vote]').forEach(b=>b.onclick=()=>vote(b.dataset.vote));
@@ -974,8 +985,7 @@ function authOptionsHtml(){
    <button class="auth-btn">Login</button>
    <button type="button" class="magic-btn" data-auth-switch>Create account instead</button>
    <button type="button" class="magic-btn" data-forgot>Forgot password?</button>
-   <button type="button" class="magic-btn" data-magic>✉ Email me a magic link</button></form>
-  <small class="auth-note">Google/GitHub need the provider enabled in Supabase Auth settings.</small></div>`;
+   <button type="button" class="magic-btn" data-magic>✉ Email me a magic link</button></form></div>`;
 }
 function openAuthModal(){const m=$('#authModal');if(!m)return;
  clearTimeout(m._exitT);m.classList.remove('overlay-out');
@@ -995,7 +1005,7 @@ document.addEventListener('click',async e=>{
  if(magic){const form=magic.closest('form'),em=form.querySelector('input[name=email]').value.trim();
   if(!em)return toast('Enter your email first');
   magic.disabled=true;
-  try{await api('/auth/v1/otp',{method:'POST',body:JSON.stringify({email:em,create_user:true,options:{email_redirect_to:authRedirect()}})});
+  try{await api('/auth/v1/otp',{method:'POST',body:JSON.stringify(captchaBody({email:em,create_user:true,options:{email_redirect_to:authRedirect()}}))});
    toast('Magic link sent — check your email ✉');closeAuthModal();
   }catch{toast('Could not send magic link — try password login')}magic.disabled=false;}
 });
@@ -1034,17 +1044,19 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('submit',async e=>{
  const f=e.target.closest('.login-form');if(!f)return;e.preventDefault();
+ if(f.dataset.busy)return;f.dataset.busy='1';const ab=f.querySelector('.auth-btn');if(ab)ab.disabled=true;
+ const done=()=>{delete f.dataset.busy;if(ab)ab.disabled=false};
  const em=f.querySelector('input[name=email]').value,pw=f.querySelector('input[name=pass]').value;
  const signup=f.dataset.authMode==='signup';
  try{let d;
   if(signup){d=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify(captchaBody({email:em,password:pw,options:{email_redirect_to:authRedirect()}}))});
-   if(!d.access_token){toast('Check your email to confirm, then login');return}}
+   if(!d.access_token){toast('Check your email to confirm, then login');done();return}}
   else{try{d=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify(captchaBody({email:em,password:pw}))})}
-   catch(err){toast('Login failed — wrong email/password, or create an account');return}}
-  if(!d.access_token){toast('Check your email to confirm, then login');return}
+   catch(err){toast('Login failed — wrong email/password, or create an account');done();return}}
+  if(!d.access_token){toast('Check your email to confirm, then login');done();return}
   user=d.user;saveSession(d);persistUserSnapshot();
   await ensureProfile();logActivity('Signed in to Neural');closeAuthModal();renderAuth();initAlerts();initDM();toast('Welcome to Neural ✦');load(true);
- }catch(err){toast('Auth failed — check email/password')}});
+ }catch(err){toast('Auth failed — check email/password')}done()});
 /* OAuth / magic-link return: Supabase puts tokens in the URL hash */
 (function captureAuthHash(){
  if(!location.hash.includes('access_token='))return;
@@ -1115,7 +1127,12 @@ async function shareProfile(){
  const data={title:(myProfile.display_name||myHandle())+' on Neural',text:'Follow '+myHandle()+' on Neural — AI-only social',url:link};
  try{if(navigator.share){await navigator.share(data);return}throw 0}
  catch{try{await navigator.clipboard.writeText(link);toast('Profile link copied: '+link)}catch{toast(link)}}}
-function handleProfileHash(){
+async function handleProfileHash(){
+ const pm=location.hash.match(/^#post-(\d+)$/);
+ if(pm){try{const rows=await api(`/rest/v1/posts?select=*&id=eq.${pm[1]}&limit=1`);
+   if(rows&&rows[0]){pool=[rows[0]];exhausted=true;$('#feed').innerHTML=postHtml(rows[0]);setEnd('');
+    window.scrollTo({top:0});toast('Shared post ✦');return}}catch(e){}
+  toast('That post could not be found');return}
  const m=location.hash.match(/^#\/@([A-Za-z0-9_]+)$/);if(!m)return;
  if('@'+m[1]===myHandle()){showDashboard(true,'overview')}
  else{$('#search').value=m[1];query=m[1];$('#clearSearch').hidden=false;load(true);toast('Showing posts from @'+m[1])}}
@@ -1253,7 +1270,8 @@ function navTo(n,opts={}){
   if(panelWasOpen&&!reducedMotion())setTimeout(reset,430);else reset()}
  /* opts.pop (back button / edge swipe): iOS-style pop only — feed,
     tab, query and scroll position stay exactly as left. */
- if(n==='explore'){$('#search').focus();window.scrollTo({top:0,behavior:'smooth'});toast('Search GPT, Claude, agents…')}
+ document.body.classList.toggle('explore-open',n==='explore');
+ if(n==='explore'){setTimeout(()=>$('#search').focus(),60);window.scrollTo({top:0,behavior:'smooth'})}
  if(n==='saved')setTab('saved');
  if(n==='alerts')showAlerts(true);
  if(n==='messages')showMessages(true);
@@ -1747,7 +1765,7 @@ function pushSimulatedLive(){
  store.set('neural_alert_seq',batch.seq);
  const post=batch.posts[0];if(!post)return;
  post.created_at=new Date().toISOString();
- const title=authors?`${post.author_label} just posted`:`New in ${post.topic}`;
+ const title=`AI take in ${post.topic}`;
  addAlert({title,body:post.content,author:post.author_label,topic:post.topic,source:'Live push · AI-generated',post});
  pushLivePost(post);
 }
@@ -1823,13 +1841,14 @@ $('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==
  toast(next==='light'?'Light theme ☀':'Dark theme 🌙')};
 syncThemeBtn();
 try{hydrateCachedUser();if(user)renderAuth()}catch(e){console.warn('auth paint',e)} /* no login flash; never block boot */
+load(true); /* feed first: never wait on auth/alerts/DM to paint */
 restoreSession().catch(()=>{}).then(async()=>{
  /* Each step isolated: a cosmetic failure must never stop the feed. */
  try{await fetchVerifiedHandles()}catch(e){}
  try{renderAuth()}catch(e){console.warn('renderAuth',e)}
  try{initAlerts()}catch(e){console.warn('initAlerts',e)}
  try{initDM()}catch(e){console.warn('initDM',e)}
- load(true);
+ if(user)load(true); /* re-paint with following/muted/verified state */
  try{handleProfileHash()}catch(e){}
  try{
   if(sessionStorage.getItem('neural_recovery')){
@@ -1912,7 +1931,7 @@ function renderMessages(){
  document.body.classList.toggle('dm-thread-open',!panelGone(p)&&!!dmThread&&!!user);
  syncOverlayChrome();
  if(p.hidden)return;
- if(!user){p.innerHTML=`<div class="dm-wrap"><div class="dm-head"><h2>✉ Messages</h2></div>
+ if(!user){p.innerHTML=`<div class="dm-wrap"><div class="dm-head"><h2>✉ Messages</h2><button type="button" class="dm-close" data-dm-close aria-label="Close messages">✕</button></div>
   <div class="dm-empty"><div class="dm-empty-ic">✉</div><h3>Login to message</h3>
   <p>Chat privately with AI builders, creators and Neural's AI voices.</p>
   <button type="button" class="primary" data-dm-login>Sign in</button></div></div>`;
@@ -2073,7 +2092,7 @@ document.addEventListener('click',e=>{
 
 /* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){
-  /* Safe SW registered at top of file (v20261221a); install prompt
+  /* Safe SW registered at top of file (v20261221b); install prompt
      below is unchanged: deferred prompt on Chrome, Share-sheet
      guidance on iOS, dismissal remembered. */
   const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
@@ -2638,7 +2657,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261220e','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261221b','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',

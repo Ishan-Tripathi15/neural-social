@@ -1,4 +1,4 @@
-/* Neural service worker — SAFE PWA (v20261221a).
+/* Neural service worker — SAFE PWA (v20261221b).
    Lessons from the 19 Dec stale-cache incident are baked in:
    - Navigations are NETWORK-FIRST: a new deploy is seen immediately;
      cache is only an offline fallback, never the source of truth.
@@ -8,7 +8,7 @@
      NEVER cached. Only GET, same-origin static files are handled.
    - No controllerchange reload, no forced navigation, ever. Updates
      apply on next natural navigation. */
-const VERSION='20261221a';
+const VERSION='20261221b';
 const CACHE='neural-shell-'+VERSION;
 const SHELL=['/','/index.html','/offline.html','/manifest.json',
   '/styles.css?v='+VERSION,'/boot.js?v='+VERSION,'/config.js?v='+VERSION,
@@ -37,8 +37,7 @@ self.addEventListener('fetch',e=>{
     e.respondWith((async()=>{
       try{
         const fresh=await fetch(req);
-        const cache=await caches.open(CACHE);
-        cache.put('/index.html',fresh.clone()).catch(()=>{});
+        if(fresh.ok&&(url.pathname==='/'||url.pathname==='/index.html')){const cache=await caches.open(CACHE);cache.put('/index.html',fresh.clone()).catch(()=>{})}
         return fresh;
       }catch(err){
         const cache=await caches.open(CACHE);

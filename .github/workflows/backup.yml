@@ -1,0 +1,88 @@
+name: Daily logical backup
+# Free-tier Supabase has NO backups. This exports all public tables
+# (incl. private ones: messages, reports, verification_requests) via the
+# service-role key already in Actions secrets, encrypts the export, and
+# stores ONLY the encrypted file as a workflow artifact for 30 days.
+#
+# !! REPO IS PUBLIC — FAIL-CLOSED ENCRYPTION !!
+# The backup contains plaintext DMs and other private rows, and artifacts
+# on a public repo must be treated as downloadable by others. Therefore:
+#   - If the BACKUP_PASSPHRASE secret is missing, this workflow FAILS
+#     BEFORE exporting anything. No passphrase = no backup, never a
+#     plaintext artifact.
+#   - Export is tarred + encrypted with openssl AES-256-CBC (PBKDF2,
+#     200k iterations, salted). Plaintext is deleted before upload.
+#   - Only *.tar.gz.enc is uploaded.
+# Ishan setup (once): GitHub repo -> Settings -> Secrets and variables ->
+# Actions -> New repository secret -> name BACKUP_PASSPHRASE, value = a
+# long passphrase he stores in his password manager. Never in chat/code.
+# Restore decrypt: see neural-system-design.md section 12.
+on:
+  schedule: [{cron: "30 18 * * *"}] # 00:00 IST daily
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: daily-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Fail closed if BACKUP_PASSPHRASE secret is missing
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::BACKUP_PASSPHRASE secret is not set. Repo is public, so no plaintext backup will be taken. Add the secret (Settings -> Secrets and variables -> Actions) and re-run."
+            exit 1
+          fi
+          echo "BACKUP_PASSPHRASE present (value not printed). Proceeding."
+      - name: Export all tables (service role, REST)
+        id: export
+        continue-on-error: true
+        run: node scripts/backup.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      - name: Encrypt export and delete plaintext
+        if: always() && steps.export.outcome != 'cancelled'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::BACKUP_PASSPHRASE missing at encrypt step; deleting any plaintext and failing."
+            rm -rf backup-output
+            exit 1
+          fi
+          if [ ! -d backup-output ] || [ -z "$(ls -A backup-output)" ]; then
+            echo "::error::No export output to encrypt."
+            exit 1
+          fi
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          tar -czf "neural-backup-${stamp}.tar.gz" backup-output
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 \
+            -in "neural-backup-${stamp}.tar.gz" \
+            -out "neural-backup-${stamp}.tar.gz.enc" \
+            -pass env:BACKUP_PASSPHRASE
+          rm -rf backup-output "neural-backup-${stamp}.tar.gz"
+          ls -la ./*.tar.gz.enc
+          echo "Encrypted backup ready; plaintext deleted."
+      - name: Upload encrypted backup artifact (30-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neural-backup-encrypted-${{ github.run_id }}
+          path: "*.tar.gz.enc"
+          retention-days: 30
+          if-no-files-found: error
+      - name: Fail the run if the export was incomplete
+        if: steps.export.outcome == 'failure'
+        run: |
+          echo "::error::Export reported failures (see manifest inside the encrypted artifact). Partial backup was still encrypted and uploaded."
+          exit 1

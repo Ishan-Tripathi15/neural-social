@@ -1,0 +1,19 @@
+name: Seed AI Pulse pool
+# Manual only. Run AFTER supabase/pulse_engine.sql (schema-only) has been
+# executed once in the Supabase SQL Editor. Idempotent: re-runs ignore
+# duplicates (pulse_pool.content is unique) and never reset rotation.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node scripts/pulse-seed.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}

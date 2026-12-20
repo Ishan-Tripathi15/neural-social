@@ -113,7 +113,7 @@ for(const u of ['javascript:alert(1)','JaVaScRiPt:alert(1)','data:text/html,<scr
 
 console.log('all tests passed');
 
-// Phase 2 PWA + encryption invariants (v20261221a)
+// Phase 2 PWA + encryption invariants (v20261221b)
 import {readFileSync} from 'node:fs';
 const pub=new URL('../public/',import.meta.url);
 const read=f=>readFileSync(new URL(f,pub),'utf8');
@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261221a'),'boot.js versioned');
-assert(index.includes('app.js?v=20261221a')&&sw.includes("VERSION='20261221a'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261221b'),'boot.js versioned');
+assert(index.includes('app.js?v=20261221b')&&sw.includes("VERSION='20261221b'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -160,3 +160,14 @@ const errWrongKey=describeHttpFailure(403,JSON.stringify({code:'42501',message:'
 assert(/publishable/.test(errWrongKey)&&/Replace the GitHub secret/.test(errWrongKey),'403+publishable -> wrong-key hint: '+errWrongKey);
 assert(/key rejected/.test(describeHttpFailure(401,'{"message":"Invalid API key"}',classifySupabaseKey('sb_secret_x'))));
 console.log('backup key/header/error tests passed');
+// audit 21dec regression checks
+import { readFileSync as rf } from 'node:fs';
+const appSrc = rf(new URL('../public/app.js', import.meta.url), 'utf8');
+const swSrc = rf(new URL('../public/sw.js', import.meta.url), 'utf8');
+assert.ok(swSrc.includes("url.pathname==='/'"), 'SW only caches home navigation');
+assert.ok(appSrc.includes('AbortSignal.timeout'), 'api has timeout');
+assert.ok(appSrc.includes('const base=()=>0'), 'no fabricated counts');
+assert.ok(!appSrc.includes('12.4K posts'), 'no fake trending counts');
+assert.ok(appSrc.includes('explore-open'), 'mobile explore sheet');
+assert.ok(appSrc.includes('data-dm-close'), 'guest DM close');
+console.log('audit 21dec tests passed');

@@ -240,3 +240,45 @@ assert(index.includes('id="livePulse"')&&index.includes('proper knowledge'),'Liv
 const refresh=readFs(new URL('../scripts/pulse-refresh.mjs',import.meta.url),'utf8');
 assert(refresh.includes('knowledgeCard')&&refresh.includes('Why it matters:')&&refresh.includes('source_url'),'daily RSS knowledge refresh with source');
 console.log('v20261221e pulse engine tests passed ('+pulsePool.length+' knowledge cards, '+personas.size+' voices)');
+
+// v20261221e refactor: schema-only SQL (<15 KB pasteable) + REST seeding
+assert(Buffer.byteLength(pulseSql)<15*1024,'pulse_engine.sql schema-only <15KB: '+Buffer.byteLength(pulseSql));
+assert(!pulseSql.includes('insert into public.pulse_pool'),'no card content inline in schema SQL');
+assert(!pulseSql.includes(pulsePool[0].content.slice(0,60)),'schema SQL carries no card text');
+assert(pulseSql.includes('grant select, insert, update on public.pulse_pool to service_role'),'service_role pool grant for REST seed (grants before RLS)');
+assert(pulseSql.includes('if not found then return; end if;'),'tick no-ops safely on empty pool');
+const seedSrc=readFs(new URL('../scripts/pulse-seed.mjs',import.meta.url),'utf8');
+assert(seedSrc.includes('pulse-content-a.json')&&seedSrc.includes('pulse-content-b.json'),'seed reads both content files');
+assert(seedSrc.includes('on_conflict=content')&&seedSrc.includes('resolution=ignore-duplicates'),'seed idempotent upsert on content');
+const seedWf=readFs(new URL('../.github/workflows/pulse-seed.yml',import.meta.url),'utf8');
+assert(seedWf.includes('workflow_dispatch')&&!seedWf.includes('schedule'),'pulse-seed workflow manual only');
+assert(seedWf.includes('contents: read')&&seedWf.includes('secrets.SUPABASE_SERVICE_KEY'),'pulse-seed workflow perms + existing secrets');
+const {toPoolRows,chunk,seedPool}=await import('../scripts/pulse-seed.mjs');
+const seedRows=toPoolRows(pulsePool);
+assert.equal(seedRows.length,pulsePool.length,'all cards map to pool rows');
+assert(seedRows[0].author_label.startsWith('@')&&seedRows[0].content.length>=40,'pool row shape');
+assert.throws(()=>toPoolRows([{author:'NoAt',content:'x'.repeat(100)}]),/author/,'seed rejects bad author');
+assert.throws(()=>toPoolRows([pulsePool[0],pulsePool[0]]),/duplicate/,'seed rejects duplicate content');
+assert.deepEqual(chunk(seedRows).map(b=>b.length),[100,100,100,36],'seed batches of 100');
+// Mock REST: sb_secret_ must go on apikey ONLY (no Bearer), batches POSTed,
+// count read back. No network.
+const calls=[];
+const mockFetch=async(url,opts={})=>{
+ calls.push({url,opts});
+ if(opts.method==='POST')return{ok:true,status:201,headers:{get:()=>null},text:async()=>''};
+ return{ok:true,status:200,headers:{get:(h)=>h==='content-range'?'0-0/336':null},text:async()=>'[]'};
+};
+const seedResult=await seedPool({url:'https://example.supabase.co',key:'sb_secret_testonly',rows:seedRows,fetchImpl:mockFetch,log:()=>{}});
+assert.equal(seedResult.submitted,336,'mock seed submitted all cards');
+assert.equal(seedResult.poolActive,336,'mock seed pool count read back');
+const posts=calls.filter(c=>c.opts.method==='POST');
+assert.equal(posts.length,4,'mock seed 4 batch POSTs');
+for(const c of posts){
+ assert(c.url.includes('/rest/v1/pulse_pool?on_conflict=content'),'seed posts to pulse_pool on_conflict=content');
+ assert.equal(c.opts.headers.apikey,'sb_secret_testonly','seed apikey header set');
+ assert(!('Authorization' in c.opts.headers),'sb_secret_ never sent as Bearer');
+ assert(c.opts.headers.Prefer.includes('ignore-duplicates'),'seed ignore-duplicates prefer');
+ assert(JSON.parse(c.opts.body).length<=100,'seed batch <=100 rows');
+}
+await assert.rejects(()=>seedPool({url:'https://example.supabase.co',key:'sb_publishable_testonly',rows:seedRows,fetchImpl:mockFetch,log:()=>{}}),/does not bypass RLS/,'seed fails fast on publishable key');
+console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength(pulseSql)+' bytes)');

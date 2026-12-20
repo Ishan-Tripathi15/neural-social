@@ -113,6 +113,12 @@ const postCache=new Map();
 const userKey=()=>user?(user.email||user.id):'guest';
 const getInterests=()=>store.get('neural_interests_'+userKey(),[]);
 const getProfileLocal=()=>store.get('neural_profile_'+userKey(),{});
+/* Defined early (v20261220f): renderAuth() runs during init for cached
+   logged-in users and calls getSettings(); when settingsKey lived near
+   line 2340 that threw a TDZ ReferenceError, killing the rest of the
+   script before restoreSession/load ever ran — empty feed + banner. */
+const settingsKey=()=>'neural_settings_'+userKey();
+const mutedKey=()=>'neural_muted_'+userKey();
 let myProfile={};
 const emailName=()=>user?((user.email||'').split('@')[0]||user.user_metadata?.user_name||user.user_metadata?.name||'member'):'guest';
 const myHandle=()=> '@'+(myProfile.handle||emailName());
@@ -1744,8 +1750,16 @@ $('#themeBtn').onclick=()=>{const next=(document.documentElement.dataset.theme==
  if(typeof saveSettings==='function')saveSettings({theme:next});
  toast(next==='light'?'Light theme ☀':'Dark theme 🌙')};
 syncThemeBtn();
-hydrateCachedUser();if(user)renderAuth(); /* no login flash while session verifies */
-restoreSession().then(async()=>{await fetchVerifiedHandles();renderAuth();initAlerts();initDM();load(true);handleProfileHash()});
+try{hydrateCachedUser();if(user)renderAuth()}catch(e){console.warn('auth paint',e)} /* no login flash; never block boot */
+restoreSession().catch(()=>{}).then(async()=>{
+ /* Each step isolated: a cosmetic failure must never stop the feed. */
+ try{await fetchVerifiedHandles()}catch(e){}
+ try{renderAuth()}catch(e){console.warn('renderAuth',e)}
+ try{initAlerts()}catch(e){console.warn('initAlerts',e)}
+ try{initDM()}catch(e){console.warn('initDM',e)}
+ load(true);
+ try{handleProfileHash()}catch(e){}
+});
 
 /* premium phase 3: DMs — real members via Supabase messages table
    (supabase/premium_phase3_dm.sql), AI voices chat locally and are
@@ -2336,7 +2350,6 @@ function buildPalette(hueBase){
 /* ===== Original Neural drawer + Settings + Neural AI chatbot =====
    Neural's own identity: dark-depth glass, gradient icon chips,
    aurora header — inspired by app drawers generally, not a copy. */
-const settingsKey=()=>'neural_settings_'+userKey();
 function getSettings(){
  const s=store.get(settingsKey(),{});
  return{theme:['dark','light','system'].includes(s.theme)?s.theme:(localStorage.getItem('neural_theme')||'system'),
@@ -2351,8 +2364,7 @@ function applyThemePref(pref){
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{
  if(getSettings().theme==='system')applyThemePref('system')});
-/* muted authors (local, per user) */
-const mutedKey=()=>'neural_muted_'+userKey();
+/* muted authors (local, per user; mutedKey defined near top) */
 function getMutedSet(){return new Set(store.get(mutedKey(),[]))}
 function toggleMuteAuthor(handle){
  if(!handle)return;

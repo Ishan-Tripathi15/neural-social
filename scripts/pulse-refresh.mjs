@@ -7,6 +7,7 @@
 // seeded cards keep the 45s cadence alive between refreshes.
 // Deduped by content uniqueness in the DB; re-runs add nothing twice.
 import crypto from 'node:crypto';
+import { buildHeaders } from './backup.mjs';
 
 const FEEDS = [
   'https://techcrunch.com/category/artificial-intelligence/feed/',
@@ -73,11 +74,8 @@ export function knowledgeCard(title, summary, topic, variant = 0) {
   return card.slice(0, 500);
 }
 
-const headers = live ? {
-  apikey: SUPABASE_SERVICE_KEY,
-  Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
-  'Content-Type': 'application/json',
-} : {};
+// sb_secret_ keys go on apikey only; legacy JWTs also get Bearer (backup.mjs).
+const headers = live ? { ...buildHeaders(SUPABASE_SERVICE_KEY), 'Content-Type': 'application/json' } : {};
 
 const seen = new Set();
 const candidates = [];

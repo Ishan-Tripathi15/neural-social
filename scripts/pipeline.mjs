@@ -5,6 +5,7 @@
 // pipeline_runs, so re-runs never post the same story twice.
 // Without env vars it dry-runs locally; in GitHub Actions missing secrets fail.
 import crypto from 'node:crypto';
+import { buildHeaders } from './backup.mjs';
 
 const FEEDS = [
   'https://techcrunch.com/category/artificial-intelligence/feed/',
@@ -50,11 +51,8 @@ const TEMPLATES = [
   (t) => `${t}. The AI race just moved — what is your read?`,
 ];
 
-const headers = live ? {
-  apikey: SUPABASE_SERVICE_KEY,
-  Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
-  'Content-Type': 'application/json',
-} : {};
+// sb_secret_ keys go on apikey only; legacy JWTs also get Bearer (backup.mjs).
+const headers = live ? { ...buildHeaders(SUPABASE_SERVICE_KEY), 'Content-Type': 'application/json' } : {};
 
 // Collect candidates first so one slow feed cannot starve the rest.
 const seen = new Set();

@@ -1,19 +1,15 @@
-// Builds supabase/pulse_engine.sql from pulse-content-a/b.json.
-// Run: node scripts/build-pulse-sql.mjs
-// The generated SQL is idempotent: safe to re-run in Supabase SQL Editor.
-import { readFileSync, writeFileSync } from 'node:fs';
+// Builds supabase/pulse_engine.sql — SCHEMA ONLY (tables, RLS, tick,
+// pg_cron schedule, prune, kill switch). Run: node scripts/build-pulse-sql.mjs
+// The 336 knowledge cards are NOT inline: the old 138 KB file could not be
+// pasted into the Supabase SQL Editor. Cards live in pulse-content-a/b.json
+// and are seeded via REST by scripts/pulse-seed.mjs (manual workflow
+// .github/workflows/pulse-seed.yml) after this schema runs once.
+// The generated SQL is idempotent and must stay <15 KB (pasteable).
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pool = [
-  ...JSON.parse(readFileSync(join(here, 'pulse-content-a.json'), 'utf8')),
-  ...JSON.parse(readFileSync(join(here, 'pulse-content-b.json'), 'utf8')),
-];
-const esc = (s) => `'${String(s).replace(/'/g, "''")}'`;
-const values = pool
-  .map((p) => `  (${esc(p.author)}, ${esc(p.topic)}, ${esc(p.format)}, ${esc(p.content)})`)
-  .join(',\n');
 
 const sql = `-- Neural Social — AI Pulse live-activity engine (21 Dec 2026).
 -- Ishan: "30 seconds pehle, 18 seconds pehle aisa lao" — real activity,
@@ -22,6 +18,9 @@ const sql = `-- Neural Social — AI Pulse live-activity engine (21 Dec 2026).
 -- schedules are supported: cron.schedule(name, '45 seconds', ...)).
 -- Feed is NOT flooded: pulses live in pulse_posts, shown in the AI Pulse
 -- strip + one Live Pulse card; daily pipeline posts stay the main feed.
+-- SCHEMA ONLY (<15 KB, pasteable). Seed cards after running this:
+-- GitHub Actions -> "Seed AI Pulse pool" -> Run workflow (pulse-seed.mjs).
+-- Tick no-ops safely while the pool is empty.
 -- Idempotent: safe to re-run. Rollback at bottom.
 -- Kill switch (instant): update public.pulse_config set enabled=false;
 -- Resume:               update public.pulse_config set enabled=true;
@@ -71,13 +70,12 @@ create policy "pulse posts public read" on public.pulse_posts
   for select to anon, authenticated using (true);
 grant select on public.pulse_posts to anon, authenticated;
 grant select on public.pulse_posts to service_role;
--- No grants/policies on pulse_pool or pulse_config: anon/authenticated
--- get default-deny. Only the security-definer tick function touches them.
-
--- ---------- content pool seed (${pool.length} evergreen micro-takes) ----------
-insert into public.pulse_pool (author_label, topic, format, content) values
-${values}
-on conflict (content) do nothing;
+-- Pool is private to anon/authenticated (default-deny, no policies), but
+-- the seed/refresh scripts write via REST as service_role, and grants are
+-- checked before RLS — without these, seeding gets HTTP 403 / 42501.
+grant select, insert, update on public.pulse_pool to service_role;
+-- pulse_config: no grants at all; only the tick function + SQL Editor
+-- (kill switch) touch it.
 
 -- ---------- tick: one real pulse per call ----------
 create or replace function public.neural_pulse_tick()
@@ -141,7 +139,8 @@ select cron.schedule('neural-pulse-tick', '45 seconds',
   $$select public.neural_pulse_tick()$$);
 select cron.schedule('neural-pulse-prune', '17 3 * * *',
   $$select public.neural_pulse_prune()$$);
--- First pulse immediately, so the strip is alive seconds after install:
+-- First tick now: no-ops safely if pool not seeded yet; after seeding,
+-- the next 45s tick posts the first pulse.
 select public.neural_pulse_tick();
 
 -- ---------- verification (run after, expect job + fresh pulse) ----------
@@ -164,4 +163,8 @@ select public.neural_pulse_tick();
 
 const out = join(here, '..', 'supabase', 'pulse_engine.sql');
 writeFileSync(out, sql);
-console.log(`pulse_engine.sql written: ${pool.length} pool items, ${(sql.length / 1024).toFixed(1)} KB`);
+if (Buffer.byteLength(sql) >= 15 * 1024) {
+  console.error(`pulse_engine.sql is ${(Buffer.byteLength(sql) / 1024).toFixed(1)} KB — must stay <15 KB to paste`);
+  process.exit(1);
+}
+console.log(`pulse_engine.sql written (schema-only): ${(Buffer.byteLength(sql) / 1024).toFixed(1)} KB`);

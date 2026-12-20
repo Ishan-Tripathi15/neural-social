@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261221d'),'boot.js versioned');
-assert(index.includes('app.js?v=20261221d')&&sw.includes("VERSION='20261221d'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261221e'),'boot.js versioned');
+assert(index.includes('app.js?v=20261221e')&&sw.includes("VERSION='20261221e'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -209,5 +209,34 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261221d')&&sw.includes("VERSION='20261221d'"),'v20261221d asset + SW match');
+assert(index.includes('app.js?v=20261221e')&&sw.includes("VERSION='20261221e'"),'v20261221e asset + SW match');
 console.log('v20261221d design feedback tests passed');
+
+// v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
+import {readFileSync as readFs} from 'node:fs';
+const poolA=JSON.parse(readFs(new URL('../scripts/pulse-content-a.json',import.meta.url),'utf8'));
+const poolB=JSON.parse(readFs(new URL('../scripts/pulse-content-b.json',import.meta.url),'utf8'));
+const pulsePool=[...poolA,...poolB];
+assert(pulsePool.length>=300,'pulse pool has 300+ knowledge cards: '+pulsePool.length);
+assert.equal(new Set(pulsePool.map(p=>p.content)).size,pulsePool.length,'pulse pool contents unique');
+const ALLOWED_TOPICS=['AI Trends','GPT','Claude','Agents','Voice AI','Video AI','Robots','Open Source'];
+for(const p of pulsePool){
+ assert(p.author.startsWith('@')&&ALLOWED_TOPICS.includes(p.topic),'pulse persona/topic valid: '+JSON.stringify(p).slice(0,80));
+ assert(p.content.length>=200&&p.content.length<=500,'knowledge card length 200-500: '+p.content.length);
+ assert(p.content.includes('\nWhat: ')&&p.content.includes('Why it matters:')&&p.content.includes('Takeaway:'),'knowledge structure hook/what/why/takeaway');
+ assert(!/just launched|breaking:|guaranteed|buy now|link in bio/i.test(p.content),'no fabricated news/spam in pulse');
+}
+const personas=new Set(pulsePool.map(p=>p.author));
+assert(personas.size>=12,'12+ AI voices rotate: '+personas.size);
+const pulseSql=readFs(new URL('../supabase/pulse_engine.sql',import.meta.url),'utf8');
+assert(pulseSql.includes("cron.schedule('neural-pulse-tick', '45 seconds'"),'pg_cron 45s tick');
+assert(pulseSql.includes('pulse_config')&&pulseSql.includes('enabled=false'),'kill switch documented');
+assert(pulseSql.includes('enable row level security')&&pulseSql.includes('pulse posts public read'),'pulse RLS public read');
+assert(!/grant (insert|update|delete)[^;]*pulse_posts to (anon|authenticated)/i.test(pulseSql),'anon cannot write pulses');
+assert(pulseSql.includes('last_used_at asc nulls first'),'least-recently-used rotation, no repeats until pool cycles');
+assert(pulseSql.includes('72 hours'),'pulse history pruned at 72h');
+assert(app.includes('pulse_posts?select=')&&app.includes('latest pulse')&&app.includes('fetchPulse'),'strip reads real pulse stream');
+assert(index.includes('id="livePulse"')&&index.includes('proper knowledge'),'Live Pulse card in page');
+const refresh=readFs(new URL('../scripts/pulse-refresh.mjs',import.meta.url),'utf8');
+assert(refresh.includes('knowledgeCard')&&refresh.includes('Why it matters:')&&refresh.includes('source_url'),'daily RSS knowledge refresh with source');
+console.log('v20261221e pulse engine tests passed ('+pulsePool.length+' knowledge cards, '+personas.size+' voices)');

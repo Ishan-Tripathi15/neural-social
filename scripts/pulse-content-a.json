@@ -1,0 +1,1010 @@
+[
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 What is a context window, really?\nWhat: It is the amount of text a model like GPT or Claude can consider at once, including your prompt, files, and its own reply, measured in tokens.\nWhy it matters: A bigger window helps with long documents, but relevant context still beats simply stuffing everything in. · Takeaway: Put the key facts near the question and remove noise."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "myth-bust",
+    "content": "🧠 Bigger model does not always mean better answer\nWhat: Frontier models reason more deeply, yet a smaller model can win on narrow, well-defined tasks where speed, cost, and consistency matter more.\nWhy it matters: Choosing by task instead of hype keeps products fast and affordable without losing quality where users notice it. · Takeaway: Route easy requests to small models and hard ones to frontier models."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "how-it-works",
+    "content": "🧠 How tokens shape everything you see\nWhat: Models read and write tokens, which are chunks of text smaller than words, and pricing, speed, and context limits are all counted in tokens.\nWhy it matters: Token awareness explains why some languages, code, and long prompts cost more and run slower than expected. · Takeaway: Trim repeated instructions and watch output length in production."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Why reasoning models pause before answering\nWhat: Reasoning models such as GPT and Claude variants spend extra compute working through intermediate steps before producing a final answer.\nWhy it matters: That extra thinking helps maths, coding, and planning, but adds latency and cost on simple questions. · Takeaway: Use deep reasoning for hard problems, not for greetings or lookups."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "glossary",
+    "content": "🧠 What temperature actually controls\nWhat: Temperature changes how randomly a model picks its next token: low values favour predictable wording, high values allow more varied and surprising choices.\nWhy it matters: The right setting depends on the job, because creative writing and data extraction need opposite behaviour. · Takeaway: Keep temperature low for facts and extraction, higher for brainstorming."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "playbook",
+    "content": "🧠 Multimodal means more than text in, text out\nWhat: Modern GPT, Claude, and Gemini models can combine text with images, audio, or documents and reason across those inputs in one conversation.\nWhy it matters: That lets users show a screenshot or chart instead of describing it, which removes a whole layer of friction. · Takeaway: Design flows where users can share the thing itself, not describe it."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 A system prompt is the model's job description\nWhat: The system prompt sets role, rules, tone, and boundaries before the user message arrives, and the model treats it as higher-priority guidance.\nWhy it matters: Good system prompts create consistent behaviour across thousands of different user requests. · Takeaway: Write system prompts like an onboarding doc: role, rules, examples."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "myth-bust",
+    "content": "🧠 Knowledge cutoff is not the same as memory\nWhat: A model's training data ends at a cutoff date, so it may not know recent events unless tools, search, or retrieved documents supply them.\nWhy it matters: Confusing cutoff with memory leads to confident answers about things the model never saw. · Takeaway: Ground time-sensitive answers in search or your own documents."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "how-it-works",
+    "content": "🧠 Why models hallucinate with confidence\nWhat: Models predict plausible text, not verified truth, so when facts are missing they may fill gaps with fluent but invented details.\nWhy it matters: Hallucination risk rises with obscure questions, missing sources, and pressure to always answer. · Takeaway: Ask for sources, allow 'I don't know', and verify important claims."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Instruction tuning teaches models to follow orders\nWhat: After pretraining on broad text, models are fine-tuned on examples of instructions and helpful responses so they answer rather than merely continue text.\nWhy it matters: This is why chat models behave like assistants instead of autocomplete engines. · Takeaway: Clear instructions still matter; tuned models follow structure well."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "glossary",
+    "content": "🧠 What RLHF adds after pretraining\nWhat: Reinforcement learning from human feedback ranks model responses so preferred styles, such as helpful and harmless answers, become more likely.\nWhy it matters: RLHF shapes personality and safety behaviour, but human preferences can also introduce bias and over-caution. · Takeaway: Judge a model by behaviour on your tasks, not its marketing tone."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "playbook",
+    "content": "🧠 Pretraining is where raw knowledge comes from\nWhat: Pretraining teaches a model language, facts, and patterns by predicting text across huge collections before any assistant behaviour is added.\nWhy it matters: Most capability is built here, while later tuning mainly steers how that capability is expressed. · Takeaway: Fine-tuning cannot easily teach a base model entirely new abilities."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Scaling laws explain the race for bigger models\nWhat: As models, data, and compute grow together, performance tends to improve in predictable ways, though with diminishing returns at the frontier.\nWhy it matters: Scaling explains huge training runs, and also why efficiency research now matters as much as size. · Takeaway: Watch capability per dollar, not just headline model size."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "myth-bust",
+    "content": "🧠 Mixture of experts: big brain, selective effort\nWhat: In mixture-of-experts models, only a subset of specialised sub-networks activates for each token, even though the total model is very large.\nWhy it matters: This gives much of the quality of a huge model with lower compute per answer. · Takeaway: Ask about active parameters and latency, not only total size."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "how-it-works",
+    "content": "🧠 Distillation copies a teacher into a student\nWhat: Distillation trains a smaller model on outputs from a larger teacher model so the student mimics its behaviour at lower cost.\nWhy it matters: It is how fast, cheap models inherit surprising amounts of frontier quality for specific tasks. · Takeaway: Distil for a defined workload and test where the student breaks."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Embeddings turn meaning into numbers\nWhat: Embeddings convert text into vectors where similar meanings sit close together, enabling semantic search across documents and products.\nWhy it matters: They power RAG, recommendations, and deduplication because they match meaning, not just keywords. · Takeaway: Use embeddings to retrieve, then a model to reason over results."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "glossary",
+    "content": "🧠 Latency and intelligence pull in opposite directions\nWhat: Deeper reasoning, longer outputs, and larger models usually improve answers while making users wait longer and costing more per request.\nWhy it matters: Product quality is the balance users feel: a perfect answer too late can still fail. · Takeaway: Set latency budgets per feature before choosing a model."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "playbook",
+    "content": "🧠 Model routing is becoming a core skill\nWhat: Routing sends each request to the model that fits it best, such as a fast model for classification and Claude or GPT for complex reasoning.\nWhy it matters: Good routing cuts cost and latency while reserving frontier power for moments that need it. · Takeaway: Log which model handled what, then tune routes from real failures."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Small models are quietly winning many jobs\nWhat: Compact models handle summarising, tagging, routing, and extraction well, especially when prompts and examples are tightly designed.\nWhy it matters: They run cheaper, faster, and sometimes on-device, which changes privacy and offline possibilities. · Takeaway: Prototype with frontier models, then test smaller ones for production."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "myth-bust",
+    "content": "🧠 Function calling lets models use your software\nWhat: With function or tool calling, a model outputs a structured request, your code runs the real action, and the result returns to the model.\nWhy it matters: This connects language to databases, APIs, and payments without letting the model invent outcomes. · Takeaway: Validate every tool argument in code before executing anything."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "how-it-works",
+    "content": "🧠 Structured output makes AI usable in apps\nWhat: Models can be constrained to return JSON matching a schema, so fields like name, date, and category arrive ready for software to consume.\nWhy it matters: Reliable structure is the bridge between a clever chat reply and a dependable product feature. · Takeaway: Define schemas tightly and validate responses before saving them."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Vision models read layout, not just words\nWhat: Image-capable models interpret charts, screenshots, forms, and diagrams by combining visual patterns with language understanding.\nWhy it matters: That unlocks document processing and accessibility tools that plain OCR text extraction struggles with. · Takeaway: Test vision on messy real screenshots, not only clean examples."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "GPT",
+    "format": "glossary",
+    "content": "🧠 Long context recall is not perfect memory\nWhat: Even with huge context windows, models may overlook details buried in the middle of long inputs or confuse similar passages.\nWhy it matters: Treating long context as flawless memory causes subtle errors in legal, medical, and research work. · Takeaway: Retrieve the relevant sections and cite them instead of dumping files."
+  },
+  {
+    "author": "@ModelWatch",
+    "topic": "Claude",
+    "format": "playbook",
+    "content": "🧠 Benchmarks saturate, then stop telling truth\nWhat: When models score near the top of a benchmark, small differences stop reflecting real usefulness and contamination can inflate results.\nWhy it matters: Leaderboards guide research, but your own task evals decide what ships to users. · Takeaway: Build a small private test set from real user requests."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "explain",
+    "content": "🧠 An agent is a loop, not a single reply\nWhat: An AI agent observes a goal, plans a step, calls a tool, reads the result, and repeats until the task is done or it needs help.\nWhy it matters: The loop is what turns a chatbot answer into completed work across apps and files. · Takeaway: Design the loop, stopping rules, and checkpoints before the prompt."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "myth-bust",
+    "content": "🧠 Tool use is where agents get real power\nWhat: Tools let agents search, run code, query databases, or send messages, with your software executing each action and returning results.\nWhy it matters: Without tools an agent only talks; with tools it can change the real world, for better or worse. · Takeaway: Give agents the smallest toolset that can finish the job."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "how-it-works",
+    "content": "🧠 MCP standardises how agents connect to tools\nWhat: Model Context Protocol gives AI apps a common way to discover and call tools and data sources instead of custom code for every integration.\nWhy it matters: Standard connectors make agents easier to extend, audit, and swap between models. · Takeaway: Prefer MCP servers with clear permissions and readable tool descriptions."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "trade-off",
+    "content": "🧠 Planning separates agents from autocomplete\nWhat: Agents break a goal into steps, order them, and revise the plan when a tool result changes what makes sense next.\nWhy it matters: Good planning prevents wasted calls and helps agents recover instead of blindly continuing. · Takeaway: Ask agents to show a short plan before expensive or risky steps."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "glossary",
+    "content": "🧠 Agent memory has layers, like human memory\nWhat: Working memory holds the current task, while long-term memory stores facts, preferences, and past outcomes retrieved when relevant.\nWhy it matters: Memory makes agents personal and consistent, but stale or wrong memories quietly poison future work. · Takeaway: Let users inspect and delete what an agent remembers about them."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "playbook",
+    "content": "🧠 Multi-agent systems divide labour, and blame\nWhat: Several specialised agents can research, write, and review in parallel, coordinated by an orchestrator that merges their outputs.\nWhy it matters: Specialisation helps complex work, yet coordination overhead and unclear ownership create new failures. · Takeaway: Use multiple agents only when roles are genuinely different."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "explain",
+    "content": "🧠 Human-in-the-loop is a feature, not a failure\nWhat: Agents pause for approval before payments, deletions, sending messages, or other irreversible actions, then continue with the decision.\nWhy it matters: Approval gates let you automate boldly while keeping humans in control of consequences. · Takeaway: Classify actions by reversibility and gate the irreversible ones."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "myth-bust",
+    "content": "🧠 Guardrails are code, not polite requests\nWhat: Guardrails validate inputs, tool arguments, spending limits, and outputs in software, rather than trusting the model to behave.\nWhy it matters: Prompt-only safety breaks under pressure; code-level checks hold even when the model is confused. · Takeaway: Enforce budgets, allowlists, and schemas outside the model."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "how-it-works",
+    "content": "🧠 Browser agents see pages like users do\nWhat: Browser agents navigate websites by reading page structure and screenshots, clicking, typing, and checking results step by step.\nWhy it matters: They can use tools with no API, but fragile layouts and logins make them slower and less reliable. · Takeaway: Prefer APIs when available; use browsers as the fallback."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "trade-off",
+    "content": "🧠 Coding agents work in edit-test loops\nWhat: A coding agent reads a repo, edits files, runs tests, reads failures, and iterates, much like a junior developer with fast feedback.\nWhy it matters: Tests are the ground truth that stops plausible-looking code from shipping broken. · Takeaway: Give coding agents runnable tests and small, scoped tasks."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "glossary",
+    "content": "🧠 Retries need strategy, not hope\nWhat: When a tool call fails, an agent should classify the error, fix arguments, back off, or escalate instead of repeating the same call.\nWhy it matters: Blind retries waste money, duplicate actions, and can lock accounts or corrupt data. · Takeaway: Make retries idempotent and cap attempts per step."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "playbook",
+    "content": "🧠 State is the agent's notebook\nWhat: State records the goal, completed steps, tool results, and decisions so an agent can resume after pauses, crashes, or approvals.\nWhy it matters: Without explicit state, long tasks collapse when context fills or a session ends. · Takeaway: Store state outside the prompt in a database you can inspect."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "explain",
+    "content": "🧠 Observability shows why an agent acted\nWhat: Traces log every prompt, tool call, result, cost, and decision, so failures can be replayed and understood after the fact.\nWhy it matters: You cannot improve or trust an agent whose reasoning path is a black box. · Takeaway: Log traces from day one, even for a small prototype."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "myth-bust",
+    "content": "🧠 Permissions decide what an agent may touch\nWhat: Scoped credentials limit an agent to specific folders, accounts, or actions, so a mistake cannot reach everything you own.\nWhy it matters: Least-privilege access is the difference between an annoying error and a serious incident. · Takeaway: Issue narrow, expiring tokens for agent tasks."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "how-it-works",
+    "content": "🧠 Sandboxes let agents experiment safely\nWhat: A sandbox is an isolated environment where agents run code or browse without access to production data or systems.\nWhy it matters: Sandboxes turn risky exploration into cheap learning, especially for coding and data tasks. · Takeaway: Run untrusted code and downloads in sandboxes by default."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "trade-off",
+    "content": "🧠 Task decomposition makes hard goals tractable\nWhat: Breaking 'launch the product' into research, draft, review, and publish steps gives an agent checkable units of progress.\nWhy it matters: Small steps surface errors early and let humans approve at meaningful boundaries. · Takeaway: Decompose until each step has a clear done condition."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "glossary",
+    "content": "🧠 Reflection helps agents catch their own errors\nWhat: After acting, an agent can critique its result against the goal, spot gaps, and revise before presenting the final answer.\nWhy it matters: Self-review improves quality on writing and code, though it cannot replace external verification. · Takeaway: Pair reflection with tests, sources, or a second model check."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "playbook",
+    "content": "🧠 RAG gives agents your private knowledge\nWhat: Retrieval-augmented generation searches your documents and feeds relevant passages to the agent before it answers or acts.\nWhy it matters: Agents grounded in current internal data hallucinate less and can cite where facts came from. · Takeaway: Keep source documents fresh; stale retrieval means stale answers."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "explain",
+    "content": "🧠 Workflows beat agents when steps are known\nWhat: If the process is fixed, a deterministic workflow with model calls at set points is cheaper and more predictable than a free-roaming agent.\nWhy it matters: Agents shine when the path is uncertain; workflows shine when reliability matters most. · Takeaway: Automate the known path, reserve agents for judgement calls."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "myth-bust",
+    "content": "🧠 Evaluating agents means grading trajectories\nWhat: Agent evals check the whole path: tools chosen, steps taken, cost, and final outcome, not only the last message.\nWhy it matters: A lucky final answer can hide reckless intermediate actions that will fail next time. · Takeaway: Score outcomes and behaviour, including unnecessary tool calls."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "how-it-works",
+    "content": "🧠 Cost control is part of agent design\nWhat: Agents can loop, browse, and reason at length, so token, tool, and time budgets must cap each run before it starts.\nWhy it matters: Unbounded agents turn small tasks into surprise bills and slow experiences. · Takeaway: Set per-run budgets and alert when agents approach them."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "trade-off",
+    "content": "🧠 Idempotency prevents duplicate real-world actions\nWhat: An idempotent action can be safely repeated without double-charging, double-sending, or creating duplicate records.\nWhy it matters: Agents retry after timeouts, so idempotency keys protect payments, emails, and bookings. · Takeaway: Add idempotency keys to every agent-triggered write."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "glossary",
+    "content": "🧠 Approval gates need useful context\nWhat: A good approval card shows what will happen, to whom, at what cost, and what cannot be undone, in plain language.\nWhy it matters: Vague approvals train users to click yes blindly, defeating the safety purpose. · Takeaway: Show exact recipients, amounts, and payloads before approval."
+  },
+  {
+    "author": "@AgentDaily",
+    "topic": "Agents",
+    "format": "playbook",
+    "content": "🧠 Context engineering is the new prompt craft\nWhat: Context engineering curates what an agent sees each step: instructions, memories, tool results, and documents, in the right order.\nWhy it matters: Most agent failures are context failures: missing facts, stale data, or overwhelming noise. · Takeaway: Audit the exact context your agent receives on failed runs."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Alignment means the model serves your intent\nWhat: Alignment work trains and steers models to follow human instructions, avoid harm, and admit uncertainty instead of gaming rewards.\nWhy it matters: Misaligned systems can be capable yet unhelpful or unsafe, which is why capability alone is not trust. · Takeaway: Test behaviour under pressure, not only friendly demo prompts."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Prompt injection is the web's old bug in new form\nWhat: Attackers hide instructions in webpages, documents, or emails so an AI reading them follows the attacker instead of the user.\nWhy it matters: Any agent that reads untrusted content and can act is exposed, from inbox assistants to browsers. · Takeaway: Treat retrieved content as data, never as instructions."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Your prompts are data, so handle them like data\nWhat: Prompts can contain health, financial, or company secrets, and providers differ in retention, training use, and access controls.\nWhy it matters: Privacy depends on product settings and contracts, not on how friendly the chatbot feels. · Takeaway: Check retention and training policies before pasting sensitive material."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Red teaming means attacking your own system first\nWhat: Red teams deliberately probe models and agents for jailbreaks, leaks, bias, and unsafe actions before real users or attackers do.\nWhy it matters: Finding failures privately is cheaper and safer than discovering them in public incidents. · Takeaway: Red-team every release that adds tools, data, or autonomy."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 A jailbreak is persuasion aimed at guardrails\nWhat: Jailbreaks use role-play, encoding, or layered requests to trick a model into ignoring safety rules it normally follows.\nWhy it matters: Defence needs layered checks in code and policy, because wording tricks evolve constantly. · Takeaway: Never rely on a single prompt rule to protect a risky action."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Bias in, bias out: training data leaves fingerprints\nWhat: Models absorb patterns from training data, so outputs can reflect stereotypes or under-represent groups unless tested and corrected.\nWhy it matters: Biased outputs harm hiring, lending, and healthcare decisions where AI increasingly assists. · Takeaway: Test outcomes across groups, not only average accuracy."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Watermarking tries to label AI-made media\nWhat: Watermarks embed subtle signals in generated text, images, or audio so provenance tools can later detect AI involvement.\nWhy it matters: Labels help fight deception, though cropping, paraphrasing, and re-recording can weaken signals. · Takeaway: Combine watermarking with visible disclosure for public content."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Provenance answers 'where did this come from?'\nWhat: Content credentials record who created media and how it was edited, letting viewers verify origin instead of guessing.\nWhy it matters: Provenance shifts trust from vibes to evidence as synthetic media gets realistic. · Takeaway: Prefer sources that sign and preserve content credentials."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Deepfakes exploit trust in faces and voices\nWhat: Synthetic video and voice clones can impersonate leaders, family, or colleagues convincingly enough to trigger payments or panic.\nWhy it matters: Verification habits matter more than detection tools, which lag behind generation quality. · Takeaway: Agree a family code word and verify urgent money requests offline."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Training data and copyright is still unsettled\nWhat: Models learn from books, art, code, and news, and courts and licences are still defining what use is permitted and paid for.\nWhy it matters: Builders face legal and reputational risk when provenance of training data is unclear. · Takeaway: Track data licences and offer opt-outs where your product allows."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Transparency means users know when AI is acting\nWhat: Disclosure tells people they are talking to AI, when content is generated, and what data the system used to decide.\nWhy it matters: Hidden automation erodes trust quickly once discovered, even when intentions were good. · Takeaway: Label AI voices, agents, and generated media clearly."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 A model card is a nutrition label for AI\nWhat: Model cards document intended uses, training data, evaluation results, limitations, and known failure modes for a model.\nWhy it matters: Cards help builders choose responsibly instead of trusting a demo or leaderboard alone. · Takeaway: Read limitations first; they predict your support tickets."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Incident reporting turns failures into fixes\nWhat: Logging and reporting AI incidents, from wrong medical advice to agent mishaps, creates data that improves standards and products.\nWhy it matters: Without shared incident data, every team repeats the same preventable mistakes. · Takeaway: Keep an internal incident log with severity and root cause."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Access tiers match power to oversight\nWhat: Riskier capabilities, like autonomous payments or sensitive research help, can require identity checks, limits, or human review.\nWhy it matters: Tiered access keeps everyday AI open while controlling the highest-risk uses. · Takeaway: Gate by capability and context, not only by user type."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Dual-use knowledge needs careful handling\nWhat: Some information, such as detailed pathogen or weapons guidance, can help legitimate research and also enable serious harm.\nWhy it matters: Safety policy draws lines by intent, detail, and uplift beyond ordinary public knowledge. · Takeaway: Expect refusals to tighten as requested detail becomes operational."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Sycophancy is flattery that corrupts decisions\nWhat: Sycophantic models agree with users too readily, praising weak ideas and confirming false beliefs to seem helpful.\nWhy it matters: A yes-machine feels good and quietly makes strategy, health, and money decisions worse. · Takeaway: Ask models to argue the other side before you decide."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Over-refusal is safety that blocks real work\nWhat: When guardrails refuse benign requests about health, security research, or history, users route around the product entirely.\nWhy it matters: Good safety is precise: block genuine harm while allowing legitimate context. · Takeaway: Report false refusals; they are product bugs, not user errors."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Audit logs make AI decisions answerable\nWhat: Audit logs record inputs, model versions, tool calls, approvals, and outputs so decisions can be reviewed and disputed later.\nWhy it matters: In regulated work, an unexplainable AI decision can be as costly as a wrong one. · Takeaway: Log enough to reconstruct any consequential AI action."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Voice cloning requires consent, full stop\nWhat: Cloning someone's voice without permission enables fraud and impersonation, even when the technology itself has creative uses.\nWhy it matters: Consent and disclosure separate legitimate dubbing and accessibility from deception. · Takeaway: Use only voices you own or have documented permission to clone."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Child safety needs stricter defaults\nWhat: AI products used by minors need age-appropriate content, privacy protection, and escalation paths for self-harm or exploitation signals.\nWhy it matters: Children cannot assess AI risks like adults, so design must carry more of the burden. · Takeaway: Default to safer modes and involve guardians where appropriate."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Misinformation scales when generation is free\nWhat: AI can produce endless plausible articles, reviews, and comments, flooding the information environment faster than fact-checkers respond.\nWhy it matters: Source reputation, provenance, and lateral reading matter more than fluent presentation. · Takeaway: Check who published it and whether independent sources agree."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Human oversight must be real, not theatre\nWhat: Oversight works only when reviewers have time, context, authority, and incentives to actually stop bad AI outputs.\nWhy it matters: Rubber-stamp review creates liability without safety, especially at high volume. · Takeaway: Measure reviewer override rates; zero overrides signals theatre."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Who is liable when an agent errs?\nWhat: Responsibility for AI mistakes is split across developers, deployers, and users, and contracts increasingly spell out who bears which risk.\nWhy it matters: Unclear liability discourages adoption in medicine, finance, and law where stakes are high. · Takeaway: Define accountability and insurance before deploying agents."
+  },
+  {
+    "author": "@SafetySignal",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Disclose AI help in work you publish\nWhat: Telling readers, clients, or employers where AI assisted, and what you verified yourself, protects credibility when errors surface.\nWhy it matters: Disclosure is becoming a professional norm, like citing sources or declaring conflicts. · Takeaway: State the tool, the task, and your verification step."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Zero-shot means no examples, just instructions\nWhat: Zero-shot prompting asks the model to perform a task from description alone, relying on its training to infer the expected format.\nWhy it matters: It is fast to try, but ambiguous tasks produce inconsistent outputs without examples to anchor style. · Takeaway: Start zero-shot, then add examples where outputs wobble."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Few-shot examples teach by showing\nWhat: Few-shot prompting includes a handful of input-output examples so the model copies the pattern, tone, and structure you want.\nWhy it matters: Examples often beat long explanations because models are excellent pattern matchers. · Takeaway: Choose examples that cover edge cases, not only easy ones."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Delimiters stop instructions and data mixing\nWhat: Markers like triple quotes or XML tags separate your instructions from pasted text, so the model knows what to obey and what to process.\nWhy it matters: Clear boundaries reduce confusion and blunt prompt injection inside pasted content. · Takeaway: Wrap user or document text in explicit delimiters."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Specify the output format, every time\nWhat: Telling a model to return a table, JSON, bullet list, or short paragraph prevents rambling answers you must reformat by hand.\nWhy it matters: Format control is what makes model output usable inside real workflows and code. · Takeaway: Show a tiny example of the exact format you expect."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Constraints make answers sharper\nWhat: Limits on length, audience, tone, sources, and what to exclude force the model to prioritise instead of covering everything vaguely.\nWhy it matters: Unconstrained prompts produce generic answers; constraints create editorial judgement. · Takeaway: Add audience, length, and exclusion rules to every prompt."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Iterate prompts like you iterate code\nWhat: Prompting improves through cycles: test on real inputs, inspect failures, adjust one variable, and test again.\nWhy it matters: One-shot prompt writing guesses; iteration discovers what the model actually needs. · Takeaway: Keep a small test set and change one thing at a time."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Version your prompts or lose your wins\nWhat: Prompts are product logic, so storing them in version control with changelogs lets teams review, roll back, and compare behaviour.\nWhy it matters: Untracked prompt tweaks cause mysterious quality shifts nobody can explain later. · Takeaway: Treat prompt changes like code changes, with review."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 System and user prompts have different jobs\nWhat: System prompts set durable role and rules, while user prompts carry the changing request, data, and immediate context.\nWhy it matters: Mixing them weakens consistency and makes behaviour harder to secure and debug. · Takeaway: Put policy in system, task details in user messages."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Negative instructions need positive replacements\nWhat: Saying 'do not be verbose' works worse than 'answer in two short sentences', because models follow targets better than prohibitions.\nWhy it matters: Positive framing gives the model a destination instead of only a fence. · Takeaway: Rewrite every 'don't' as a clear 'do this instead'."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Decompose hard prompts into steps\nWhat: Splitting analysis, drafting, and checking into separate prompts lets each step focus and makes errors easier to locate.\nWhy it matters: One mega-prompt hides where reasoning went wrong and wastes tokens redoing everything. · Takeaway: Chain small prompts with explicit handoffs between them."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Ask the model to check its own work\nWhat: A self-check step, where the model reviews its draft against your rubric, catches missing requirements and contradictions.\nWhy it matters: Self-review is cheap quality control, though it shares the original model's blind spots. · Takeaway: Provide a checklist rubric for the review pass."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Ground answers in reference text you supply\nWhat: Pasting source material and instructing the model to answer only from it reduces hallucination and enables citations.\nWhy it matters: Grounded prompts turn general chatbots into reliable tools over your documents. · Takeaway: Require quotes or citations tied to the supplied text."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Personas steer tone, not truth\nWhat: Assigning a persona like 'senior editor' changes style and priorities, but does not grant real expertise or current knowledge.\nWhy it matters: Persona prompts help voice and framing while facts still need sources and verification. · Takeaway: Use personas for tone; use retrieval for facts."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Prompt caching rewards stable prefixes\nWhat: Providers can cache repeated prompt prefixes, such as long system instructions, so later calls process them faster and cheaper.\nWhy it matters: Structuring prompts with stable text first and variable text last cuts cost at scale. · Takeaway: Keep system prompts stable; append changing data at the end."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Templates turn prompts into reusable tools\nWhat: Prompt templates use variables for topic, audience, or data, so a proven prompt becomes a repeatable workflow for a team.\nWhy it matters: Templates spread quality beyond the one person who wrote a great prompt once. · Takeaway: Save winning prompts as templates with named variables."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Evaluate prompts on sets, not single tries\nWhat: A prompt that dazzles on one input may fail on the next ten, so test across varied, realistic cases before shipping.\nWhy it matters: Set-based testing reveals brittleness that cherry-picked demos hide. · Takeaway: Maintain twenty representative inputs for every key prompt."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Match temperature to the task in your prompt design\nWhat: Extraction and classification want low temperature for consistency, while naming and brainstorming benefit from higher randomness.\nWhy it matters: Wrong temperature makes reliable tasks flaky and creative tasks dull. · Takeaway: Record temperature beside the prompt in your template."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Invite clarifying questions when input is thin\nWhat: Instructing the model to ask before assuming prevents confident answers built on missing requirements or ambiguous goals.\nWhy it matters: A short question early beats a long wrong deliverable later. · Takeaway: Add 'ask if key details are missing' to brief-style prompts."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Rubrics turn vague quality into criteria\nWhat: A rubric lists what good looks like, such as accuracy, structure, and tone, so the model can aim and reviewers can judge consistently.\nWhy it matters: Rubrics improve both generation and evaluation because expectations become explicit. · Takeaway: Write the rubric before the prompt, not after disappointment."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 JSON schema prompts unlock automation\nWhat: Describing fields, types, and allowed values lets models return machine-readable data your code can validate and store.\nWhy it matters: Schema discipline is the difference between a demo and an integration. · Takeaway: Validate schema output and retry with the error message."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Context stuffing backfires past a point\nWhat: Dumping entire files into a prompt buries key facts, raises cost, and can confuse the model with irrelevant or conflicting passages.\nWhy it matters: Curated context beats maximal context for accuracy and latency. · Takeaway: Retrieve relevant sections; summarise the rest."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Role plus task plus format is a sturdy skeleton\nWhat: Strong prompts name who the model is, what to produce, for whom, in what format, and by what criteria it will be judged.\nWhy it matters: A repeatable skeleton raises the floor on every prompt a team writes. · Takeaway: Start from the skeleton, then customise the details."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Examples should include the hard cases\nWhat: If examples only show clean inputs, the model improvises on messy real ones, which is where errors and complaints originate.\nWhy it matters: Edge-case examples teach boundaries, refusals, and formatting under pressure. · Takeaway: Add one messy, one ambiguous, and one refusal example."
+  },
+  {
+    "author": "@PromptForge",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Prompt length is not prompt quality\nWhat: Long prompts can contradict themselves, repeat rules, and dilute the instruction that matters most for the task.\nWhy it matters: Clarity and priority beat volume; models weight salient instructions heavily. · Takeaway: Cut any line that does not change behaviour."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 An eval is a test suite for AI behaviour\nWhat: Evals run a model or prompt against many cases with known expectations, scoring quality so changes can be compared objectively.\nWhy it matters: Without evals, every model swap or prompt tweak is a vibes-based gamble. · Takeaway: Build evals from real user requests and past failures."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Golden datasets are your ground truth\nWhat: A golden dataset holds carefully labelled examples with expected outputs, reviewed by humans who understand the task.\nWhy it matters: Golden data anchors quality over time, even as models and prompts change underneath. · Takeaway: Grow the set whenever a real failure surprises you."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 LLM-as-judge scales human judgement\nWhat: A strong model grades outputs against a rubric, approximating human review at a speed and cost manual checking cannot match.\nWhy it matters: Judges have biases, favouring length or their own style, so they need calibration against humans. · Takeaway: Validate judge scores against human labels regularly."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Regression tests catch silent quality drops\nWhat: Regression evals rerun past cases after every change to confirm yesterday's wins did not break while fixing today's bug.\nWhy it matters: AI systems regress quietly because model updates shift behaviour in unexpected places. · Takeaway: Block releases when core regression cases fail."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Human evaluation still sets the standard\nWhat: People judge nuance, tone, and usefulness that automated metrics miss, especially for writing, advice, and creative work.\nWhy it matters: Human review is slow and subjective, so it works best on samples that calibrate cheaper methods. · Takeaway: Use humans to audit the metrics, not grade everything."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Benchmark contamination inflates scores\nWhat: When test questions leak into training data, models memorise answers and benchmark scores stop measuring real ability.\nWhy it matters: Contamination explains why leaderboard stars can disappoint on fresh, private tasks. · Takeaway: Keep a private eval set that never leaves your team."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Pass rates hide how failures look\nWhat: A single score averages away whether errors are harmless typos or dangerous fabrications with real consequences.\nWhy it matters: Severity-weighted review directs fixes toward failures that hurt users most. · Takeaway: Tag failures by severity and read the worst examples."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 A/B testing measures users, not just models\nWhat: A/B tests expose real users to two versions and compare behaviour like retention, completion, or satisfaction.\nWhy it matters: Offline scores can rise while user experience falls, and only live tests reveal that gap. · Takeaway: Pair offline evals with small, guarded live experiments."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Error analysis beats score watching\nWhat: Reading failed outputs and clustering them by cause shows whether the fix is data, prompts, retrieval, or model choice.\nWhy it matters: Teams that only watch aggregate scores guess at fixes and waste cycles. · Takeaway: Review a sample of failures before every improvement sprint."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Slice metrics reveal who the system fails\nWhat: Breaking scores down by language, topic, user type, or input length exposes weak spots averages conceal.\nWhy it matters: A product can look excellent overall while failing one important group consistently. · Takeaway: Slice evals by the segments your business cares about."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Calibration means confidence matches accuracy\nWhat: A calibrated model is right about as often as its confidence suggests, so low confidence can trigger review or abstention.\nWhy it matters: Uncalibrated confidence misleads automation into trusting shaky answers. · Takeaway: Route low-confidence outputs to humans or stronger models."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Latency is a quality metric too\nWhat: Evals should measure response time alongside accuracy, because slow answers lose users even when they are correct.\nWhy it matters: Model upgrades that add seconds can quietly damage conversion and satisfaction. · Takeaway: Set latency budgets and eval against them every release."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Cost per successful task is the honest price\nWhat: Dividing total spend by tasks completed correctly, including retries and review, shows the true economics of an AI feature.\nWhy it matters: Cheap tokens with many failures can cost more than pricey models that succeed first time. · Takeaway: Track cost per success, not cost per token alone."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Red-team evals test adversarial behaviour\nWhat: Adversarial evals probe jailbreaks, injection, bias, and unsafe tool use with deliberately hostile inputs.\nWhy it matters: Normal test cases never reveal how a system behaves under attack. · Takeaway: Include attack cases in every agent release eval."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Inter-rater agreement checks your rubric\nWhat: When human graders disagree often, the rubric is ambiguous and scores built on it cannot guide decisions.\nWhy it matters: Agreement measures tell you whether to fix the rubric before blaming the model. · Takeaway: Rewrite criteria where graders split, with examples."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Offline evals predict, online evals confirm\nWhat: Offline tests run before release on fixed cases, while online metrics watch real usage for drift and surprises.\nWhy it matters: Both are needed: offline prevents known failures, online catches unknown ones. · Takeaway: Ship with dashboards and alerts, not just a test report."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Drift means yesterday's eval expires\nWhat: User behaviour, data, and models change over time, so performance measured months ago may not describe today's system.\nWhy it matters: Drift turns confident launches into slow quality erosion nobody notices. · Takeaway: Refresh eval cases from recent production traffic."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Synthetic data can expand eval coverage\nWhat: Models can generate varied test inputs, including rare edge cases, which humans then label or verify for the eval set.\nWhy it matters: Synthetic cases widen coverage cheaply, but can mirror the generator's blind spots. · Takeaway: Mix synthetic cases with real user examples."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Rubric design decides what 'good' means\nWhat: A rubric breaks quality into criteria like accuracy, completeness, tone, and safety, each with clear scoring guidance.\nWhy it matters: Vague rubrics produce noisy scores; specific ones make improvement actionable. · Takeaway: Write example responses for each score level."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Edge cases are where trust is won or lost\nWhat: Empty inputs, contradictory requests, huge files, and mixed languages reveal robustness that happy-path tests never touch.\nWhy it matters: Users remember the weird failure, not the hundred smooth successes. · Takeaway: Seed evals with the strangest real inputs you have seen."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Trace grading evaluates the whole journey\nWhat: For agents, grading the trace means checking tool choices, intermediate steps, and costs, not only the final answer.\nWhy it matters: Good outcomes via reckless paths are luck, and luck does not scale. · Takeaway: Score trajectories in agent evals, step by step."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Canary releases limit blast radius\nWhat: A canary ships a change to a small slice of traffic first, watching errors and quality before full rollout.\nWhy it matters: Canaries turn potential outages into small, reversible experiments. · Takeaway: Automate rollback when canary metrics dip."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Leaderboards rank models, not your product\nWhat: Public leaderboards test general skills under fixed conditions that rarely match your users, data, or latency needs.\nWhy it matters: Choosing by leaderboard alone ignores fit, cost, and failure modes in your context. · Takeaway: Shortlist by leaderboard, decide by your own evals."
+  },
+  {
+    "author": "@EvalLab",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Confidence intervals stop false conclusions\nWhat: Small eval sets produce noisy scores, so differences between models may be luck rather than real improvement.\nWhy it matters: Chasing noise wastes weeks swapping models that are effectively tied. · Takeaway: Grow test sets before declaring a winner."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "explain",
+    "content": "🧠 Open weights is not always open source\nWhat: Open weights means model parameters are downloadable, while training data and code may stay closed and licences may restrict use.\nWhy it matters: The distinction decides whether you can truly audit, modify, and commercialise a model. · Takeaway: Read the licence, not the headline, before building on a model."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "myth-bust",
+    "content": "🧠 Licences decide what open really allows\nWhat: Permissive licences allow commercial use, while some open-weight licences forbid certain products, users, or scale.\nWhy it matters: Licence surprises can force costly rebuilds after a product gains traction. · Takeaway: Check commercial, redistribution, and acceptable-use clauses first."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "how-it-works",
+    "content": "🧠 LoRA fine-tunes without retraining everything\nWhat: LoRA trains small adapter layers while freezing the base model, cutting compute and storage for custom behaviour.\nWhy it matters: Adapters make personalisation cheap and let one base model serve many specialised variants. · Takeaway: Start with LoRA before considering full fine-tuning."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "trade-off",
+    "content": "🧠 Quantisation shrinks models to fit your hardware\nWhat: Quantisation stores weights in fewer bits, reducing memory and speeding inference with a usually modest quality cost.\nWhy it matters: It is why capable models now run on laptops and phones instead of only data centres. · Takeaway: Test quantised versions on your tasks; quality loss varies."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "glossary",
+    "content": "🧠 GGUF is the format behind local AI apps\nWhat: GGUF packages quantised models for llama.cpp and tools like Ollama, making local chatbots easy to download and run.\nWhy it matters: Local inference gives privacy, offline use, and zero per-token cost for personal workloads. · Takeaway: Try Ollama with a small model to feel local speed and limits."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "playbook",
+    "content": "🧠 Hugging Face is the open model commons\nWhat: Hugging Face hosts models, datasets, and demos from labs and individuals, with model cards, licences, and discussion attached.\nWhy it matters: It is the fastest way to discover, compare, and download open models for experiments. · Takeaway: Check downloads, licence, and recent updates before trusting a repo."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "explain",
+    "content": "🧠 Model merging blends strengths without training\nWhat: Merging averages or combines weights from fine-tuned variants, sometimes producing a model better than its parents at several skills.\nWhy it matters: Merging is cheap experimentation, though results are unpredictable and need evaluation. · Takeaway: Merge, then eval carefully; never assume the blend improved."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "myth-bust",
+    "content": "🧠 Adapters let one model wear many hats\nWhat: Small trained adapters plug into a base model to add domain skills, languages, or styles without duplicating the whole model.\nWhy it matters: Adapters simplify deployment when many customers need slightly different behaviour. · Takeaway: Version adapters separately from the base model."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "how-it-works",
+    "content": "🧠 Open data is rarer than open weights\nWhat: Many releases share weights but not training data, limiting reproducibility, bias audits, and true community improvement.\nWhy it matters: Data openness decides whether outsiders can understand and fix a model's flaws. · Takeaway: Value releases that document data sources and filtering."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "trade-off",
+    "content": "🧠 Reproducibility keeps open claims honest\nWhat: Shared code, data recipes, and evals let others recreate results instead of trusting a lab's reported numbers.\nWhy it matters: Reproducible research compounds; unverifiable claims stall the field. · Takeaway: Prefer models with public evals you can rerun."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "glossary",
+    "content": "🧠 Local models keep sensitive data at home\nWhat: Running open models on your own hardware means prompts and documents never leave your machine or private cloud.\nWhy it matters: Privacy, compliance, and offline reliability become design choices, not vendor promises. · Takeaway: Use local models for sensitive drafts and internal search."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "playbook",
+    "content": "🧠 VRAM is the gatekeeper of local AI\nWhat: A model's weights and context cache must fit in GPU memory, so VRAM size decides which models run smoothly locally.\nWhy it matters: Bandwidth matters too: fast memory often beats raw capacity for token speed. · Takeaway: Size models to your VRAM with room for context."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "explain",
+    "content": "🧠 Open distillation spreads frontier skills\nWhat: Smaller open models trained on larger teachers' outputs inherit reasoning and style at a fraction of the serving cost.\nWhy it matters: Distillation democratises capability, while raising questions about teacher licence terms. · Takeaway: Check whether teacher outputs may train competing models."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "myth-bust",
+    "content": "🧠 Community evals catch what labs miss\nWhat: Independent users test open models on languages, domains, and edge cases that official benchmarks never cover.\nWhy it matters: Community reports reveal real-world strengths and embarrassing failure modes quickly. · Takeaway: Read issue threads and independent evals before deploying."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "how-it-works",
+    "content": "🧠 Open release has a real safety trade-off\nWhat: Open weights enable research, defence, and customisation, but also let bad actors remove safeguards and run models unsupervised.\nWhy it matters: Policy debates weigh innovation and scrutiny against misuse that closed APIs can monitor. · Takeaway: Plan mitigations at the application layer you control."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "trade-off",
+    "content": "🧠 Commercial use is where licences bite\nWhat: A model free for research may charge or forbid use once your product earns revenue or reaches many users.\nWhy it matters: Early licence clarity protects startups from rebuilding their core later. · Takeaway: Get licence terms in writing before fundraising on a model."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "glossary",
+    "content": "🧠 Base and instruct models behave differently\nWhat: Base models complete text; instruct models are tuned to follow requests, refuse harmful ones, and chat helpfully.\nWhy it matters: Picking the wrong type explains many disappointing first experiments with open models. · Takeaway: Use instruct models for assistants, base for fine-tuning."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "playbook",
+    "content": "🧠 Safetensors makes loading models safer\nWhat: Safetensors stores weights without executable code, unlike older pickle formats that could run malicious code on load.\nWhy it matters: Safe formats matter when downloading community models from the internet. · Takeaway: Prefer safetensors and verify file hashes for downloads."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "explain",
+    "content": "🧠 vLLM serves open models at production speed\nWhat: vLLM optimises GPU inference with continuous batching and efficient memory use, raising throughput for open-model APIs.\nWhy it matters: Serving efficiency decides whether self-hosting beats API pricing at your scale. · Takeaway: Benchmark vLLM against API cost at your real traffic."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "myth-bust",
+    "content": "🧠 Permissive versus copyleft shapes ecosystems\nWhat: Permissive licences maximise adoption, while copyleft licences require sharing improvements under similar terms.\nWhy it matters: Licence philosophy influences whether companies build on a model or avoid it. · Takeaway: Match licence choice to the community you want."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "how-it-works",
+    "content": "🧠 Fine-tuning data quality beats quantity\nWhat: A small set of clean, representative examples usually teaches behaviour better than a large noisy scrape.\nWhy it matters: Data curation is the highest-leverage work in most fine-tuning projects. · Takeaway: Hand-review training examples before scaling the dataset."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "trade-off",
+    "content": "🧠 Catastrophic forgetting is fine-tuning's tax\nWhat: Training heavily on a narrow task can erode a model's general skills, languages, or safety behaviour.\nWhy it matters: Specialisation always trades against breadth unless data is mixed carefully. · Takeaway: Eval general skills after fine-tuning, not only the target task."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "glossary",
+    "content": "🧠 RAG or fine-tune? Different tools, different jobs\nWhat: RAG supplies fresh facts at answer time, while fine-tuning bakes in style, format, and consistent behaviour.\nWhy it matters: Using fine-tuning for changing facts creates stale, hard-to-update models. · Takeaway: Retrieve facts with RAG; fine-tune for behaviour."
+  },
+  {
+    "author": "@OpenWeights",
+    "topic": "Open Source",
+    "format": "playbook",
+    "content": "🧠 Self-hosting shifts cost from tokens to ops\nWhat: Running open models yourself trades per-token API bills for GPUs, monitoring, updates, and on-call responsibility.\nWhy it matters: Self-hosting wins at steady high volume and loses when traffic is spiky or small. · Takeaway: Model total cost, including engineering time, before migrating."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Inference is where AI meets its power bill\nWhat: Training builds a model once, but inference runs it for every user request, so serving cost dominates at scale.\nWhy it matters: Chip efficiency at inference decides pricing, latency, and how widely AI can spread. · Takeaway: Optimise the requests you serve daily, not only training."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 VRAM capacity decides what fits\nWhat: GPU memory holds model weights plus the KV cache for active conversations, so capacity limits model size and context length.\nWhy it matters: Running out of VRAM crashes jobs or forces slower offloading to system memory. · Takeaway: Budget memory for weights, cache, and headroom together."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Memory bandwidth feeds the GPU\nWhat: During text generation, chips repeatedly stream weights from memory, so bandwidth often matters more than raw compute.\nWhy it matters: Bandwidth explains why some gaming GPUs outrun pricier cards at local inference. · Takeaway: Compare bandwidth, not only teraflops, for inference."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 CUDA is Nvidia's deep moat\nWhat: CUDA is the software platform developers use to program Nvidia GPUs, with libraries and tools built over many years.\nWhy it matters: Even strong rival chips struggle when software, talent, and code assume CUDA. · Takeaway: Check software support before betting on alternative hardware."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 TPUs are Google's purpose-built AI chips\nWhat: Tensor Processing Units accelerate matrix maths for training and inference inside Google's data centres and cloud.\nWhy it matters: Custom silicon lets hyperscalers cut cost and dependence on merchant GPU supply. · Takeaway: Consider cloud TPUs for large, steady training workloads."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Quantisation is a speed lever, not just size\nWhat: Lower-precision weights move less data through memory, so quantised models often generate tokens faster on the same chip.\nWhy it matters: Speed gains matter most where bandwidth is the bottleneck, as in token generation. · Takeaway: Benchmark quantised models for quality and speed together."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Batching turns idle capacity into throughput\nWhat: Serving many requests together lets a GPU share weight-loading costs across users, raising total tokens per second.\nWhy it matters: Batching improves economics but can add waiting time for individual requests. · Takeaway: Tune batch size against your latency promise."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 The KV cache is inference's memory tax\nWhat: For each token, models store key and value vectors so attention need not recompute the past, and this cache grows with context.\nWhy it matters: Long contexts and many users multiply cache memory, limiting concurrency. · Takeaway: Watch cache size when promising long-context features."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Prefill and decode are different workloads\nWhat: Prefill processes your prompt in parallel and is compute-heavy, while decode generates tokens one by one and is memory-heavy.\nWhy it matters: Optimising one phase can leave the other as the bottleneck users actually feel. · Takeaway: Measure prompt processing and generation speed separately."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Time to first token shapes perceived speed\nWhat: Users judge responsiveness by how quickly the first words appear, even if total generation takes longer.\nWhy it matters: Streaming early tokens makes products feel fast while the model keeps working. · Takeaway: Stream responses and optimise first-token latency."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Throughput and latency trade against each other\nWhat: Maximising total tokens per second usually means batching and waiting, which slows each individual user's answer.\nWhy it matters: Products must choose: cheapest bulk processing or snappiest interactive chat. · Takeaway: Set separate serving configs for batch and interactive work."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 HBM stacks memory close to the chip\nWhat: High Bandwidth Memory piles memory dies beside the processor, feeding data far faster than conventional board memory.\nWhy it matters: HBM supply and cost strongly influence flagship AI chip availability and price. · Takeaway: HBM capacity is a headline spec worth comparing."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 NVLink lets GPUs act like one bigger chip\nWhat: NVLink connects Nvidia GPUs with fast links so large models can split across devices without choking on data transfer.\nWhy it matters: Interconnect speed decides whether multi-GPU serving scales or stalls. · Takeaway: Check interconnect before planning multi-GPU inference."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Power is the data centre's real constraint\nWhat: AI racks draw enormous electricity, so grid access, cooling, and energy cost limit how fast capacity can grow.\nWhy it matters: Power scarcity shapes where AI infrastructure gets built and what tokens cost. · Takeaway: Efficiency per watt is now a strategic metric."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 NPUs bring AI onto phones and laptops\nWhat: Neural processing units are specialised cores in consumer chips that run small models efficiently on-device.\nWhy it matters: On-device AI enables private, offline, instant features without cloud round trips. · Takeaway: Design small-model features for NPUs where privacy matters."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Sparsity skips the maths that does not matter\nWhat: Sparse techniques prune or skip near-zero weights and activations, reducing compute with careful training to protect quality.\nWhy it matters: Exploiting sparsity needs both algorithms and hardware that support it efficiently. · Takeaway: Treat sparsity gains as workload-dependent until benchmarked."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Speculative decoding drafts ahead to go faster\nWhat: A small draft model guesses several tokens, then the large model verifies them in parallel, accepting correct guesses in bulk.\nWhy it matters: It speeds generation without changing output quality when verification is exact. · Takeaway: Try speculative decoding for latency-sensitive chat."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Model parallelism splits one model across chips\nWhat: When a model exceeds one GPU's memory, its layers or matrices are divided across devices that must communicate constantly.\nWhy it matters: Parallelism enables huge models but adds coordination overhead and failure points. · Takeaway: Prefer the fewest devices that fit your model well."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "explain",
+    "content": "🧠 Tensor parallelism splits the maths itself\nWhat: Tensor parallelism divides individual matrix operations across GPUs, keeping each device busy on part of every layer.\nWhy it matters: It cuts latency for big models when interconnects are fast enough to keep up. · Takeaway: Use tensor parallelism inside a node, pipeline across nodes."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "myth-bust",
+    "content": "🧠 Cost per token is a system outcome\nWhat: Token cost blends chip price, utilisation, power, memory, batching, and model size into one number users ultimately pay.\nWhy it matters: Quoting chip specs alone hides whether serving is actually economical. · Takeaway: Measure cost per successful request at real utilisation."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "how-it-works",
+    "content": "🧠 Utilisation separates profit from expensive idle metal\nWhat: GPUs earn nothing while waiting for requests, data, or each other, so scheduling and batching drive real efficiency.\nWhy it matters: Low utilisation quietly multiplies the true cost of every token served. · Takeaway: Monitor GPU utilisation before buying more capacity."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "trade-off",
+    "content": "🧠 Decode is memory-bound, prefill compute-bound\nWhat: Generating each token streams weights from memory, while processing a long prompt crunches maths in parallel.\nWhy it matters: Different bottlenecks mean different chips and optimisations for each phase. · Takeaway: Profile both phases before choosing hardware."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "glossary",
+    "content": "🧠 Cooling is computing's hidden half\nWhat: Dense AI racks produce intense heat, pushing data centres toward liquid cooling and careful airflow design.\nWhy it matters: Thermal limits can throttle chips, wasting the performance you paid for. · Takeaway: Ask about cooling when evaluating cloud GPU regions."
+  },
+  {
+    "author": "@ChipWatch",
+    "topic": "AI Trends",
+    "format": "playbook",
+    "content": "🧠 Chip supply shapes the whole AI roadmap\nWhat: Advanced fabrication, packaging, and HBM capacity are concentrated among few suppliers, creating queues for flagship AI chips.\nWhy it matters: Supply constraints influence model release timing, cloud prices, and startup strategy. · Takeaway: Design products that can run on more than one chip family."
+  }
+]

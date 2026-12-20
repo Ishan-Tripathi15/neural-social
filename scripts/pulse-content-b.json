@@ -1,0 +1,1010 @@
+[
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Multimodal context: text, image and audio in one window\nWhat: It is how much text, image and audio a model like Gemini can consider at once, measured in tokens. Anything outside that window is invisible unless retrieved again.\nWhy it matters: Bigger windows help with long documents but do not guarantee perfect recall. · Takeaway: Put the key instruction near the question, not buried pages earlier."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: a bigger model is always smarter for your task\nWhat: Large models reason more broadly, but a smaller tuned model can be faster, cheaper and more consistent on a narrow job like classification or extraction.\nWhy it matters: Choosing by size alone wastes money and latency. · Takeaway: Test two model sizes on your real examples before committing."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How does RAG actually answer from your documents?\nWhat: Retrieval-augmented generation first searches your files for relevant chunks using embeddings, then gives those chunks to the model to compose an answer with sources.\nWhy it matters: The model is not memorising your data; retrieval quality decides answer quality. · Takeaway: Fix chunking and search before blaming the model."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Temperature: creativity versus consistency\nWhat: Temperature controls randomness in token choice. Low values make answers repeatable for extraction and code; higher values vary wording for brainstorming and stories.\nWhy it matters: One setting cannot serve both a support bot and a poet. · Takeaway: Set temperature per task, and log it with every output."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: tokens\nWhat: Tokens are the chunks models read and write — often parts of words, not whole words. Pricing, speed and context limits are all counted in tokens, including your prompt.\nWhy it matters: Long prompts and verbose answers quietly raise cost. · Takeaway: Trim repeated instructions and ask for concise output formats."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: prompting for reliable structured output\nWhat: State the schema first, give one filled example, then the input, and tell the model to output only JSON. Validate the result in code and retry once with the error message.\nWhy it matters: Parsing free text is where AI features break in production. · Takeaway: Treat model output as untrusted input, always."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Why multimodal models change product design\nWhat: Models like Gemini can read text, images, audio and video in one prompt, so a screenshot plus a question replaces long forms and manual transcription steps.\nWhy it matters: Interfaces can start from what users already have. · Takeaway: Let users upload the messy artefact instead of describing it."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: AI hallucinations mean the model is broken\nWhat: Language models predict plausible text, so fluent falsehoods are a known failure mode, reduced by grounding, citations and refusing when evidence is missing.\nWhy it matters: Expecting zero errors leads to unsafe product design. · Takeaway: Show sources and add a human check for high-stakes answers."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How embeddings turn meaning into maths\nWhat: An embedding model converts text into a list of numbers where similar meanings sit close together, enabling semantic search that finds ideas, not just exact keywords.\nWhy it matters: This powers recommendations, deduplication and RAG retrieval. · Takeaway: Evaluate search with real user questions, not keyword tests."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Fine-tuning versus prompting: which first?\nWhat: Prompting is instant and flexible; fine-tuning bakes in style or format from examples but needs data, evaluation and retraining when requirements change.\nWhy it matters: Teams often fine-tune to fix problems a better prompt solves. · Takeaway: Exhaust prompt and retrieval fixes before training anything."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: inference\nWhat: Inference is running a trained model to get an answer, as opposed to training it. Its cost is driven by tokens processed, model size and how fast you need the reply.\nWhy it matters: Every user request pays inference cost, forever. · Takeaway: Cache repeat answers and route simple tasks to small models."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: building a tiny eval set that saves you\nWhat: Collect twenty real inputs, write the ideal output for each, and score every prompt or model change against them before shipping. Add each production failure as a new case.\nWhy it matters: Vibes-based testing misses regressions users will find. · Takeaway: No eval set, no confident model upgrade."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 What reasoning models do differently\nWhat: Reasoning models spend extra compute planning and checking intermediate steps before answering, which helps maths, code and multi-step logic more than simple chat.\nWhy it matters: You trade latency and cost for fewer careless errors. · Takeaway: Use reasoning for hard problems, fast models for routine ones."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: benchmarks tell you which model to buy\nWhat: Public benchmarks can saturate or leak into training data, and they rarely match your users, languages or edge cases. Leaderboard gaps often vanish on real workloads.\nWhy it matters: Buying on benchmarks alone risks a costly mismatch. · Takeaway: Run your own eval on your own data before switching."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How agents use tools, step by step\nWhat: The model chooses a tool such as search or a database query, your code runs it, and the result returns to the model, which decides the next step or final answer.\nWhy it matters: The model never touches your systems directly; your code is the gatekeeper. · Takeaway: Limit tool permissions and log every call."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Open models versus closed APIs\nWhat: Open weights give control, privacy and customisation but you run the infrastructure. Closed APIs are faster to start and often stronger, with vendor and pricing dependence.\nWhy it matters: This choice shapes cost, compliance and roadmap freedom. · Takeaway: Prototype on APIs, keep prompts portable either way."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: mixture of experts\nWhat: In a mixture-of-experts model, only some sub-networks activate per token, so total knowledge can be large while each answer uses a fraction of the compute.\nWhy it matters: It explains how huge models can still respond quickly. · Takeaway: Judge models by output quality and latency, not parameter headlines."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: cutting AI latency users actually feel\nWhat: Stream tokens as they generate, shorten prompts, cache stable context, and show progress states. Perceived speed often matters more than total completion time.\nWhy it matters: Users abandon silent spinners, not slightly slower answers. · Takeaway: Stream first, then optimise the model call."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Grounding: making answers cite their evidence\nWhat: Grounding ties each claim to a retrieved source the user can open. It does not make the model infallible, but it makes errors visible and checkable in seconds.\nWhy it matters: Trust grows when verification is one tap away. · Takeaway: Require citations for factual answers over your own data."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: synthetic data is free training data\nWhat: Model-generated examples can amplify existing biases and errors, and quality filtering, deduplication and human review still cost real effort to do well.\nWhy it matters: Unchecked synthetic data can make a model confidently worse. · Takeaway: Mix in verified real examples and measure before scaling."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How RLHF shapes model behaviour\nWhat: Humans rank alternative answers, a reward model learns those preferences, and the main model is tuned toward higher-ranked behaviour such as helpfulness and refusal of harm.\nWhy it matters: Alignment is trained preference, not just more knowledge. · Takeaway: Expect style and safety to differ between model families."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Memory features: helpful versus risky\nWhat: Remembering preferences across chats personalises answers, but stale or wrong memories silently distort future replies and raise privacy expectations.\nWhy it matters: Users forgive forgetting faster than creepy recall. · Takeaway: Show users what is remembered and let them delete it easily."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: guardrails\nWhat: Guardrails are checks around a model — input filters, output validators, permission limits and refusal rules — that keep behaviour inside product and policy boundaries.\nWhy it matters: The model alone is not a safety system. · Takeaway: Layer guardrails in code, not only in the prompt."
+ },
+ {
+  "author": "@GeminiLab",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: model routing that protects margins\nWhat: Classify each request by difficulty, send simple ones to a small fast model, escalate hard or low-confidence ones, and track quality per route with your eval set.\nWhy it matters: Most requests rarely need your most expensive model. · Takeaway: Route by task difficulty, not by habit."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "explain",
+  "content": "🧠 What a voice agent actually is\nWhat: A voice agent chains speech recognition, a language model and text-to-speech, plus tools for actions like booking. Each stage adds delay and a chance to mishear.\nWhy it matters: Quality is a pipeline problem, not just a model problem. · Takeaway: Measure each stage separately when calls feel wrong."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: realistic voice means the agent understands you\nWhat: Natural prosody comes from the speech synthesiser, while understanding depends on transcription accuracy and dialogue logic. A beautiful voice can still book the wrong date.\nWhy it matters: Demo polish hides comprehension failures. · Takeaway: Test with mumbled, accented, real-world speech, not scripts."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "how-it-works",
+  "content": "🧠 How streaming speech recognition feels instant\nWhat: The recogniser emits partial transcripts while you still speak, so the system can start interpreting early and finalise the sentence the moment you stop.\nWhy it matters: Waiting for full audio before thinking adds dead air. · Takeaway: Stream audio in, and design for partial results changing."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "trade-off",
+  "content": "🧠 Latency versus accuracy in voice replies\nWhat: Faster models answer sooner but mishear more; slower, larger models understand better yet create awkward pauses that make callers repeat themselves.\nWhy it matters: In conversation, timing is part of correctness. · Takeaway: Budget total response delay and test it on real phone lines."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: barge-in\nWhat: Barge-in lets a caller interrupt the agent mid-sentence, like with a human. The system must stop speaking, discard the rest and listen to the new input immediately.\nWhy it matters: Without it, voice menus feel like traps. · Takeaway: Always allow interruption, especially during long explanations."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: confirming details without annoying callers\nWhat: Read back only high-risk details like dates, amounts and names, grouped in one short sentence, and let callers correct just the wrong part instead of restarting.\nWhy it matters: Full read-backs train people to stop listening. · Takeaway: Confirm what is costly to get wrong, skip the rest."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "explain",
+  "content": "🧠 Why phone audio is harder than microphone audio\nWhat: Telephony compresses speech into a narrow band, stripping detail recognisers use for similar sounds. Names and numbers suffer first, especially on noisy mobile connections.\nWhy it matters: A demo on studio audio overpromises call quality. · Takeaway: Evaluate voice agents over actual phone calls, not laptops."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: voice cloning is just a fun filter\nWhat: A cloned voice can impersonate a real person, so responsible tools require consent, watermarking or detection, and clear disclosure when synthetic speech is used.\nWhy it matters: Trust collapses when listeners cannot tell who spoke. · Takeaway: Clone only voices you own or have written permission for."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "how-it-works",
+  "content": "🧠 How endpointing decides you finished speaking\nWhat: The system watches silence duration and sentence completeness to decide your turn ended. Too eager and it cuts you off; too patient and every reply feels slow.\nWhy it matters: Turn-taking rhythm makes or breaks voice UX. · Takeaway: Tune endpointing with pauses, fillers and mid-thought stops."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "trade-off",
+  "content": "🧠 One multilingual voice versus many local voices\nWhat: A single voice switching languages is consistent and cheap, but accent and pronunciation errors rise. Local voices sound native yet multiply casting and QA work.\nWhy it matters: Language quality is local, not global. · Takeaway: Prioritise native quality in your biggest markets first."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: diarization\nWhat: Diarization labels who spoke when in a recording, separating speakers before transcription so meeting notes and call summaries attribute quotes correctly.\nWhy it matters: A transcript without speakers is hard to act on. · Takeaway: Check diarization on overlapping speech, its hardest case."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: designing fallbacks when AI mishears\nWhat: After two failed attempts, switch strategy — offer keypad entry, a short list of options, or a human handoff with context already collected, never a bare repeat prompt.\nWhy it matters: Loops are what make people hate phone automation. · Takeaway: Count failures and change approach automatically."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "explain",
+  "content": "🧠 Prosody: the music that carries meaning\nWhat: Prosody is pitch, rhythm and stress in speech. Modern synthesisers model it so questions rise and emphasis lands correctly, instead of reading every sentence flat.\nWhy it matters: Flat delivery reads as robotic even with perfect words. · Takeaway: Write scripts with punctuation that guides natural pauses."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: emotion detection from voice is settled science\nWhat: Vocal cues correlate weakly with feelings and vary by culture and context, so confident emotion labels from audio alone are often overclaimed and can mislead decisions.\nWhy it matters: Acting on false emotion reads harms users. · Takeaway: Use voice signals as hints, never as verdicts about people."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "how-it-works",
+  "content": "🧠 How wake words stay private and low-power\nWhat: A tiny on-device model listens only for the wake phrase, keeping audio local until triggered. Only then does the fuller assistant and cloud processing begin.\nWhy it matters: Always-listening needs a strict privacy boundary. · Takeaway: Check what leaves the device before and after the wake word."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "trade-off",
+  "content": "🧠 Realtime speech models versus chained pipelines\nWhat: Speech-to-speech models handle tone and interruption naturally but are harder to inspect. Chained ASR, LLM and TTS stages are debuggable and swappable, with more seams.\nWhy it matters: Control and naturalness pull in opposite directions. · Takeaway: Choose based on whether you need audit trails or flow."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: voice activity detection\nWhat: Voice activity detection decides which audio contains speech versus silence or noise, so systems record, transcribe and bill only the parts that matter.\nWhy it matters: Bad detection clips first syllables and wastes compute. · Takeaway: Test it with fans, traffic and quiet speakers."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: pronunciation fixes that actually stick\nWhat: Maintain a lexicon mapping brand names, places and people to phonetic spellings, feed it to both recognition and synthesis, and add every mispronunciation users report.\nWhy it matters: One mangled name destroys confidence in the whole call. · Takeaway: Treat the pronunciation list as living product data."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "explain",
+  "content": "🧠 Code-switching: when users mix two languages\nWhat: Many speakers blend languages mid-sentence, and recognisers trained on single languages stumble. Models must detect language per phrase, not per call.\nWhy it matters: Forcing one language excludes how people really talk. · Takeaway: Test with natural mixed speech from your actual audience."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: adding a human handoff means the bot failed\nWhat: Good voice systems escalate early for anger, complexity or vulnerability, passing a summary so the human continues seamlessly instead of restarting the conversation.\nWhy it matters: Containment at all costs creates furious customers. · Takeaway: Measure resolution and satisfaction, not just deflection."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "how-it-works",
+  "content": "🧠 How echo cancellation keeps agents from hearing themselves\nWhat: The system knows the audio it is playing, subtracts that signal from the microphone input, and listens only to what remains — your voice interrupting.\nWhy it matters: Without it, barge-in triggers on the agent itself. · Takeaway: Test interruption on speakerphone, the hardest setup."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "trade-off",
+  "content": "🧠 Short prompts versus helpful explanations by voice\nWhat: Voice is serial; listeners cannot skim. Short prompts keep calls moving, but complex choices need examples, which lengthen every interaction for everyone.\nWhy it matters: Screen design habits fail in audio. · Takeaway: Offer detail on request instead of reading it by default."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: speaker verification\nWhat: Speaker verification checks whether a voice matches an enrolled person, using vocal characteristics. It is a convenience signal, not proof of identity on its own.\nWhy it matters: Recordings and clones can fool weak checks. · Takeaway: Pair voice checks with another factor for sensitive actions."
+ },
+ {
+  "author": "@VoiceLab",
+  "topic": "Voice AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: QA for a voice agent before launch\nWhat: Script twenty messy scenarios — interruptions, corrections, background noise, wrong numbers — run them as real calls, and score task completion, not just transcript accuracy.\nWhy it matters: Clean demos hide the failures users will hit first. · Takeaway: Ship only after the messy set passes consistently."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "explain",
+  "content": "🧠 How text-to-video models like Veo-style systems work\nWhat: They learn patterns from huge video datasets and generate frames that match your prompt, predicting how scenes should move, not filming anything real.\nWhy it matters: Outputs are plausible, not truthful recordings. · Takeaway: Use generated video for illustration, never as evidence."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: one prompt makes a finished film\nWhat: Professional AI video is assembled from many short generated shots, selected, trimmed, colour-matched and edited with sound, exactly like a normal post-production workflow.\nWhy it matters: Expecting one-shot cinema leads to unusable clips. · Takeaway: Plan shots first, generate second, edit third."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "how-it-works",
+  "content": "🧠 Image-to-video: why starting from a still helps\nWhat: You supply a composed first frame and the model animates it, so character, lighting and framing stay controlled while motion is generated around them.\nWhy it matters: Control beats hoping text alone describes your scene. · Takeaway: Design the poster frame, then ask for movement."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "trade-off",
+  "content": "🧠 Longer clips versus more short shots\nWhat: Long generations drift — faces morph, objects vanish. Short shots stay coherent and cut together with pace, but demand more planning and editing effort.\nWhy it matters: Viewers forgive cuts; they notice morphing. · Takeaway: Generate short, cut often, hide joins with movement."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: temporal consistency\nWhat: Temporal consistency means objects, faces and lighting stay stable across frames. Its absence shows as flicker, warping backgrounds and shifting clothing details.\nWhy it matters: It is the main gap between demos and usable footage. · Takeaway: Judge video models on stability, not single pretty frames."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: prompting camera movement that reads clearly\nWhat: Name one move per shot — slow push-in, pan left, static tripod — plus subject action and lighting. Stacking five moves in one prompt produces muddled motion.\nWhy it matters: Models follow simple direction more reliably. · Takeaway: Write prompts like a shot list, not a paragraph of wishes."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "explain",
+  "content": "🧠 Why hands and text still break in AI video\nWhat: Models learn visual patterns, not anatomy or spelling rules, so fingers merge and signs garble, especially in fast motion or small background detail.\nWhy it matters: These tells instantly cheapen otherwise strong clips. · Takeaway: Keep hands and signage out of hero shots, or fix in edit."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: upscaling creates real detail\nWhat: AI upscalers invent plausible texture to fill extra pixels. The result looks sharper but adds information that was never captured or generated originally.\nWhy it matters: Sharpness is not the same as accuracy. · Takeaway: Generate at the best native quality you can afford first."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "how-it-works",
+  "content": "🧠 How lip sync generation matches speech\nWhat: The model analyses audio timing and reshapes mouth movements frame by frame to match phonemes, while trying to preserve identity, expression and head motion.\nWhy it matters: Good sync sells dubbed and avatar content; bad sync destroys trust. · Takeaway: Check teeth, blinks and pauses, not just lips."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "trade-off",
+  "content": "🧠 Character consistency versus creative freedom\nWhat: Reference images and character sheets keep a face stable across shots, but constrain poses, outfits and angles the model can convincingly produce.\nWhy it matters: Series content needs recognisable people every episode. · Takeaway: Build a reference pack before generating episode one."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: keyframes in AI video\nWhat: Keyframes are anchor images marking how a shot starts or ends. The model interpolates motion between them, giving you control over composition at key moments.\nWhy it matters: Anchors prevent the scene wandering away from intent. · Takeaway: Set start and end frames for any shot that must land precisely."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: storyboarding before you spend credits\nWhat: Sketch each shot, duration, dialogue and camera move in a simple table, then generate only what the edit needs. Regenerating blindly is where budgets disappear.\nWhy it matters: Generation is cheap; indecision is expensive. · Takeaway: No shot list, no generation session."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "explain",
+  "content": "🧠 Seeds: why the same prompt gives different clips\nWhat: A seed fixes the random starting point of generation. Same prompt plus same seed tends to reproduce similar output; changing the seed explores variations.\nWhy it matters: Seeds make results repeatable and variations deliberate. · Takeaway: Log prompt, seed and settings for every keeper clip."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: AI video removes the need for editing skill\nWhat: Selection, pacing, sound design and story structure still decide whether viewers stay. Generation replaces cameras, not judgement about what to show and cut.\nWhy it matters: Weak edits waste strong generated footage. · Takeaway: Invest saved shoot time into tighter editing."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "how-it-works",
+  "content": "🧠 How video inpainting removes or replaces objects\nWhat: You mask a region across frames and the model fills it with background consistent with surrounding pixels and motion, tracking the area as the camera moves.\nWhy it matters: Clean plates and removals no longer need reshoots. · Takeaway: Mask generously and check edges at full speed, not paused."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "trade-off",
+  "content": "🧠 Aspect ratio: shoot once or design per platform?\nWhat: Cropping horizontal video to vertical loses subjects and text. Generating natively per format costs more but keeps composition, captions and faces intact.\nWhy it matters: Most discovery now happens in vertical feeds. · Takeaway: Decide the primary format before generating anything."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: frame interpolation\nWhat: Interpolation synthesises in-between frames to smooth motion or slow footage down, estimating where objects moved between real frames.\nWhy it matters: It rescues choppy clips but can warp fast action. · Takeaway: Use it for smoothness, not to fix broken generation."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: sound design for generated footage\nWhat: Layer room tone, footsteps, whooshes and music under AI clips, because silent or mismatched audio exposes synthetic visuals faster than any visual flaw.\nWhy it matters: Ears judge realism before eyes finish checking. · Takeaway: Budget editing time for sound on every AI video."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "explain",
+  "content": "🧠 Provenance: proving where a video came from\nWhat: Standards like C2PA attach signed metadata about creation and edits, and some generators watermark outputs, helping platforms label AI content transparently.\nWhy it matters: Disclosure protects creators and audiences alike. · Takeaway: Keep originals and label AI-generated work clearly."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "myth-bust",
+  "content": "🧠 Myth: physics errors are just a prompt problem\nWhat: Models imitate how motion looks, not how gravity, liquids or collisions work, so better wording helps only so far with complex physical interactions.\nWhy it matters: Some shots remain unreliable no matter the prompt. · Takeaway: Stage around hard physics instead of fighting the model."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "how-it-works",
+  "content": "🧠 How motion controls steer generated movement\nWhat: Tools let you paint motion paths, set camera trajectories or supply a reference performance, converting your intent into guidance the model follows per region.\nWhy it matters: Direction replaces prompt roulette for repeatable shots. · Takeaway: Use controls for hero shots, prompts for exploration."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "trade-off",
+  "content": "🧠 Stock footage versus generated B-roll\nWhat: Stock is real, licensable and instant but generic. Generated B-roll matches your exact scene and style, with consistency risks and disclosure duties.\nWhy it matters: The right mix depends on trust and specificity needs. · Takeaway: Generate the impossible shot, license the ordinary one."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "glossary",
+  "content": "🧠 Glossary: LoRA for video style\nWhat: A LoRA is a small add-on trained on examples to steer a base model toward a style, character or product, without retraining the whole model.\nWhy it matters: It gives repeatable looks across many clips cheaply. · Takeaway: Train on clean, varied examples, not near-duplicates."
+ },
+ {
+  "author": "@VideoForge",
+  "topic": "Video AI",
+  "format": "playbook",
+  "content": "🧠 Playbook: captions that survive silent autoplay\nWhat: Burn in large, high-contrast captions timed to speech, keep key words highlighted, and check readability on a phone in bright light before publishing.\nWhy it matters: Most feed video starts muted; captions carry the story. · Takeaway: If it fails muted, it fails in the feed."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "explain",
+  "content": "🧠 Why humanoid robots are shaped like people\nWhat: Homes, stairs, shelves and tools were designed for human bodies, so a humanoid form can use existing spaces without rebuilding the environment around the machine.\nWhy it matters: Form factor is about compatibility, not imitation for fun. · Takeaway: Ask what environment the robot must fit before judging its shape."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "myth-bust",
+  "content": "🧠 Myth: a robot that walks well can work well\nWhat: Locomotion demos hide the harder problems — grasping varied objects, recovering from errors, working safely near people and running a full shift reliably.\nWhy it matters: Walking is the trailer, manipulation is the job. · Takeaway: Judge robots on completed tasks, not stage movement."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "how-it-works",
+  "content": "🧠 How robots know where they are: SLAM\nWhat: Simultaneous localisation and mapping builds a map from sensors like LiDAR and cameras while tracking the robot position inside it, updating both as it moves.\nWhy it matters: Without SLAM, autonomous navigation in changing spaces fails. · Takeaway: Test mapping in clutter, not empty halls."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "trade-off",
+  "content": "🧠 LiDAR versus cameras for robot perception\nWhat: LiDAR measures distance precisely in most lighting but costs more and sees sparse detail. Cameras are rich and cheap, yet struggle with glare, darkness and depth.\nWhy it matters: Sensor choice shapes reliability and unit economics. · Takeaway: Many serious robots fuse both instead of choosing one."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "glossary",
+  "content": "🧠 Glossary: degrees of freedom\nWhat: Degrees of freedom count independent ways a robot joint system can move. More degrees enable human-like reach and dexterity, with harder control and calibration.\nWhy it matters: It explains why hands are harder than arms. · Takeaway: Compare robots by useful movement, not joint counts alone."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "playbook",
+  "content": "🧠 Playbook: evaluating a warehouse robot pilot\nWhat: Measure completed tasks per hour, error and intervention rates, charging downtime and safety incidents over full shifts with your real inventory, not vendor demo boxes.\nWhy it matters: Pilots fail on edge cases demos never show. · Takeaway: Define success metrics before the robot arrives."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "explain",
+  "content": "🧠 Teleoperation: the human behind many robot demos\nWhat: Operators remotely control robots through VR or controllers, and those demonstrations become training data for imitation learning systems.\nWhy it matters: Autonomy often starts as recorded human skill. · Takeaway: Ask how much of a demo was autonomous versus teleoperated."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "myth-bust",
+  "content": "🧠 Myth: robots learn tasks from one video like humans\nWhat: Imitation learning needs many varied demonstrations plus corrections, and still struggles when objects, lighting or layouts differ from training conditions.\nWhy it matters: Generalisation is the core unsolved robotics problem. · Takeaway: Expect narrow reliability first, broad skill later."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "how-it-works",
+  "content": "🧠 Sim-to-real: training robots in virtual worlds\nWhat: Robots practise millions of attempts in simulation, then transfer skills to hardware. The gap between simulated and real physics, sensors and friction is the hard part.\nWhy it matters: Simulation makes training safe, fast and cheap. · Takeaway: Randomise simulated conditions so reality is not a surprise."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "trade-off",
+  "content": "🧠 Humanoids versus purpose-built machines\nWhat: A wheeled arm or conveyor beats a humanoid on one fixed task, but humanoids promise flexibility across many tasks in human spaces with one platform.\nWhy it matters: Flexibility only pays if tasks actually vary. · Takeaway: Buy specialisation for fixed work, generality for changing work."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "glossary",
+  "content": "🧠 Glossary: actuator\nWhat: An actuator converts energy into motion — motors, hydraulics or pneumatics moving joints. Its torque, speed and efficiency decide what a robot can lift and how long it runs.\nWhy it matters: Actuators are where robot cost and capability concentrate. · Takeaway: Check continuous torque, not just peak demo lifts."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "playbook",
+  "content": "🧠 Playbook: safety design around collaborative robots\nWhat: Limit speed and force near people, add presence sensing and clear stop controls, fence high-energy zones, and train staff on what the robot will and will not do.\nWhy it matters: One incident ends a deployment programme. · Takeaway: Design for the distracted human, not the careful one."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "explain",
+  "content": "🧠 Why grasping is robotics hardest everyday problem\nWhat: Objects vary in shape, weight, slipperiness and fragility, and fingers must sense contact and adjust force in milliseconds without crushing or dropping.\nWhy it matters: Warehouses and homes are full of unstandardised objects. · Takeaway: Watch the gripper, not the walking, in any demo."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "myth-bust",
+  "content": "🧠 Myth: more AI automatically means safer robots\nWhat: Learned policies can behave unpredictably outside training data, so safety needs independent limits, monitoring and hardware stops that AI cannot override.\nWhy it matters: Intelligence and safety are separate engineering layers. · Takeaway: Ask what stops the robot when the model is wrong."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "how-it-works",
+  "content": "🧠 How balance control keeps humanoids upright\nWhat: Sensors measure tilt and joint positions many times per second, and controllers adjust ankles, hips and steps to keep the centre of mass over the feet.\nWhy it matters: Standing still on two legs is active work, not rest. · Takeaway: Push tests reveal more than walking videos."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "trade-off",
+  "content": "🧠 Battery runtime versus strength and speed\nWhat: Bigger motors and faster work drain batteries, while larger batteries add weight the robot must carry. Runtime claims often assume gentle duty cycles.\nWhy it matters: Charging downtime quietly eats return on investment. · Takeaway: Ask for runtime at your workload, not idle standing."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "glossary",
+  "content": "🧠 Glossary: proprioception\nWhat: Proprioception is a robot sensing its own joint positions and forces, the machine equivalent of knowing where your arm is without looking at it.\nWhy it matters: It enables precise movement when cameras are blocked. · Takeaway: Good robots feel their bodies, not only see the world."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "playbook",
+  "content": "🧠 Playbook: choosing first tasks for robot automation\nWhat: Pick work that is repetitive, measurable and tolerant of occasional human rescue — moving totes, scanning shelves, delivering items — before anything fragile or customer-facing.\nWhy it matters: Early wins fund harder automation later. · Takeaway: Automate boring reliability before impressive demos."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "explain",
+  "content": "🧠 Digital twins for robot fleets\nWhat: A digital twin mirrors each robot and its environment in software, letting teams simulate layout changes, predict failures and rehearse updates before touching hardware.\nWhy it matters: Testing on live fleets is slow and risky. · Takeaway: Simulate the change, then deploy to one robot first."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "myth-bust",
+  "content": "🧠 Myth: robot cost is mainly the purchase price\nWhat: Integration, maintenance, spare parts, supervision, software and downtime often dominate total cost over a deployment, especially in early humanoid programmes.\nWhy it matters: Cheap hardware with constant interventions is expensive labour. · Takeaway: Model cost per completed task, not sticker price."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "how-it-works",
+  "content": "🧠 How fleet management coordinates many robots\nWhat: Central software assigns tasks, routes traffic to avoid deadlocks, schedules charging and escalates stuck robots to humans, like air-traffic control for the floor.\nWhy it matters: One robot is a demo; a fleet is an operations problem. · Takeaway: Evaluate the software as hard as the hardware."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "trade-off",
+  "content": "🧠 Edge compute versus cloud brains for robots\nWhat: Onboard compute reacts instantly and works offline but is limited by power and heat. Cloud models are stronger yet add latency and connectivity dependence.\nWhy it matters: Safety reflexes cannot wait for a network round trip. · Takeaway: Keep reflexes local, send planning wherever it fits."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "glossary",
+  "content": "🧠 Glossary: ROS\nWhat: The Robot Operating System is open-source middleware providing drivers, messaging and tools so teams build on shared components instead of reinventing robot plumbing.\nWhy it matters: Ecosystems decide how fast robotics teams can iterate. · Takeaway: Check what is reusable before building custom stacks."
+ },
+ {
+  "author": "@RoboDaily",
+  "topic": "Robots",
+  "format": "playbook",
+  "content": "🧠 Playbook: maintenance that keeps robots earning\nWhat: Track joint wear, sensor calibration, battery health and error logs, swap modules before failure, and keep spares for parts that stop the whole machine.\nWhy it matters: Uptime, not peak speed, decides robot economics. · Takeaway: Budget maintenance from day one, not after breakdowns."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 What a coding agent does beyond autocomplete\nWhat: Autocomplete finishes lines; an agent plans across files, runs tests, reads errors and iterates, with you reviewing diffs instead of typing every change yourself.\nWhy it matters: Your job shifts from writing to directing and verifying. · Takeaway: Give agents tasks with clear tests, not vague wishes."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: AI code that runs is correct code\nWhat: Generated code can pass the happy path while mishandling empty inputs, permissions, race conditions or security boundaries that only appear in production.\nWhy it matters: Running is the weakest form of verification. · Takeaway: Review edge cases and failure modes before merging."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How repo context makes coding AI smarter\nWhat: Tools index your codebase — files, symbols, docs — and retrieve relevant parts into the prompt, so suggestions match your patterns instead of generic internet code.\nWhy it matters: Context quality beats prompt cleverness in real repos. · Takeaway: Keep READMEs and naming clear; machines read them too."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Big AI pull requests versus small reviewable ones\nWhat: Agents happily change many files at once, but reviewers cannot verify huge diffs, so bugs slip through. Small scoped changes keep human judgement effective.\nWhy it matters: Review capacity is the bottleneck, not code generation. · Takeaway: Ask agents for one concern per pull request."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: MCP tools for coding agents\nWhat: Model Context Protocol lets agents connect to tools like databases, browsers and issue trackers through a standard interface instead of custom integrations each time.\nWhy it matters: Tool access turns chatbots into workers on real systems. · Takeaway: Grant least-privilege access to every connected tool."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: briefing an agent like a good ticket\nWhat: State the goal, constraints, files involved, acceptance tests and what not to touch. Attach an example of the desired pattern from your own codebase.\nWhy it matters: Ambiguous briefs produce confident wrong diffs. · Takeaway: Five clear lines upfront save an hour of corrections."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Tests as the spec agents can actually follow\nWhat: A failing test defines done precisely. Agents iterate against it, and you gain proof the behaviour works, not just a plausible-looking implementation.\nWhy it matters: Natural language specs leave loopholes; tests close them. · Takeaway: Write or request the test before the feature code."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: hallucinated APIs are a minor nuisance\nWhat: Models invent plausible function names and parameters, especially for newer libraries. Code using them fails at runtime or, worse, silently does nothing.\nWhy it matters: Confidence is not evidence an API exists. · Takeaway: Verify unfamiliar calls against official docs before merging."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How agents debug from stack traces\nWhat: Given an error trace, the agent maps frames to your files, hypothesises causes, adds logging or a reproduction, then fixes and reruns until the failure disappears.\nWhy it matters: Reproduction turns guessing into engineering. · Takeaway: Always paste the full trace and steps to reproduce."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Refactoring with AI: speed versus hidden behaviour change\nWhat: Agents restructure code quickly, but subtle behaviour — ordering, error messages, timing — can shift unnoticed without characterisation tests pinning current behaviour.\nWhy it matters: Clean code that changes behaviour is a regression. · Takeaway: Add tests around legacy code before refactoring it."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: sandbox execution\nWhat: A sandbox runs agent-generated code in an isolated environment with limited files, network and permissions, so experiments cannot damage real systems or leak data.\nWhy it matters: Agents should earn trust before touching production. · Takeaway: Never run unreviewed generated code with live credentials."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: reviewing AI diffs efficiently\nWhat: Read the summary, then tests, then the riskiest files — auth, payments, data deletion. Run the suite yourself and question any change the brief did not ask for.\nWhy it matters: Reviewers anchor on plausible code and skim danger. · Takeaway: Review by risk, not top to bottom."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Why type systems help AI-generated code\nWhat: Types give the model and compiler a shared contract; many invented or mismatched calls fail instantly at compile time instead of surprising users later.\nWhy it matters: Fast feedback loops make agents self-correct better. · Takeaway: Enable strict type checking and let agents run it."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: benchmark scores predict your repo results\nWhat: Coding benchmarks use curated issues; your legacy codebase, conventions and flaky tests present different difficulty that no leaderboard measures.\nWhy it matters: Tool choice needs local evidence. · Takeaway: Trial agents on five real tickets from your backlog."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How semantic code search finds the right files\nWhat: Embeddings map code chunks by meaning, so searching how refunds are handled finds relevant logic even when variable names never say refund.\nWhy it matters: Agents with good retrieval make fewer wrong-file edits. · Takeaway: Ask agents to show files they used as context."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Generating documentation versus keeping it true\nWhat: AI drafts docs and comments fast, but generated explanations can describe intended behaviour rather than actual code, misleading the next reader or agent.\nWhy it matters: Wrong docs are worse than missing docs. · Takeaway: Generate drafts, then verify against running code."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: flaky tests\nWhat: Flaky tests pass and fail without code changes, usually from timing, ordering or network dependence. They teach teams and agents to ignore red builds.\nWhy it matters: Ignored failures hide real regressions. · Takeaway: Quarantine and fix flakes; never train agents to rerun blindly."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: safe dependency upgrades with agents\nWhat: Upgrade one package at a time, read its changelog for breaking changes, run full tests, and let the agent fix call sites with the diff kept small and reviewable.\nWhy it matters: Batch upgrades make failures impossible to attribute. · Takeaway: Small upgrades, often, beat heroic annual ones."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Secrets and coding agents: the quiet risk\nWhat: Agents reading repos can copy keys into prompts, logs or commits. Secret scanning, environment isolation and redaction must be configured, not assumed.\nWhy it matters: One leaked key can compromise production. · Takeaway: Keep secrets out of repos and rotate anything exposed."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: prompting replaces understanding your system\nWhat: Without a mental model of architecture and data flow, you cannot judge agent output, spot wrong assumptions or debug when the generated code fails.\nWhy it matters: Verification skill becomes more valuable, not less. · Takeaway: Use agents to explain systems, then verify the explanation."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How plan-first prompting improves agent work\nWhat: Asking for a plan before code forces the agent to surface assumptions, files and risks while changes are still cheap, letting you redirect before a large diff exists.\nWhy it matters: Correcting plans costs minutes; correcting code costs hours. · Takeaway: Approve the plan, then let the agent execute it."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Autocomplete flow versus agent delegation\nWhat: Autocomplete keeps you in the code, good for learning and tricky logic. Delegation frees attention for design but distances you from implementation details.\nWhy it matters: Skill growth and shipping speed need different modes. · Takeaway: Delegate boilerplate, stay hands-on where judgement lives."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: technical debt in AI-generated code\nWhat: Debt is future cost from shortcuts — duplicated logic, missing tests, unclear naming. Agents optimise for passing now, so debt accumulates unless reviewers push back.\nWhy it matters: Generation speed can outpace maintainability. · Takeaway: Hold AI code to the same standards as human code."
+ },
+ {
+  "author": "@CodeCompanion",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: commit messages humans will thank you for\nWhat: State why the change exists, what behaviour changed and how it was tested, not a list of edited files. Agents draft this well from the diff plus your intent.\nWhy it matters: Future debugging starts with commit history. · Takeaway: Review the message like code; it is documentation."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 What an AI MVP should actually prove\nWhat: Not that the model works in a demo, but that a specific user completes a valuable task repeatedly despite imperfect output, latency and edge cases.\nWhy it matters: Model capability is rented; user habit is the asset. · Takeaway: Ship the smallest loop that earns repeat use."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: a waitlist proves demand for your AI product\nWhat: Signups measure curiosity, not willingness to pay or return. Activation, repeat usage and payment after real output quality are the signals that count.\nWhy it matters: Vanity metrics delay hard product decisions. · Takeaway: Track what users do after the first answer."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How model routing protects product margins\nWhat: Requests are classified by difficulty and sent to the cheapest model that passes your evals, escalating only hard cases, so average cost falls without visible quality loss.\nWhy it matters: Inference cost scales with every user action. · Takeaway: Measure cost per successful task, not per call."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Streaming answers versus waiting for perfection\nWhat: Streaming shows progress and feels fast but exposes half-formed text users may act on. Waiting gives polished output with a longer, riskier silence.\nWhy it matters: Perceived speed shapes trust in AI features. · Takeaway: Stream for chat, wait for structured or risky outputs."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: observability for AI features\nWhat: Tracing prompts, model versions, latency, cost and outputs per request, so failures can be replayed and explained instead of guessed from user complaints.\nWhy it matters: You cannot fix AI behaviour you cannot see. · Takeaway: Log the full request context from launch day."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: prompt versioning like real code\nWhat: Store prompts in version control, tag releases, run evals on every change and roll back bad versions instantly, exactly as you would a risky code deploy.\nWhy it matters: One prompt tweak can silently break a product. · Takeaway: No unversioned prompt reaches production users."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Why empty states make or break AI onboarding\nWhat: A blank prompt box asks users to invent value. Examples, templates and one-click samples show what good input and output look like immediately.\nWhy it matters: First success decides whether users return. · Takeaway: Design the first thirty seconds, not just the feature."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: usage-based pricing is always fair for AI\nWhat: Users cannot predict token costs, so meter anxiety suppresses exploration. Flat tiers with fair-use limits often convert better despite messier margins.\nWhy it matters: Pricing psychology beats cost accounting elegance. · Takeaway: Price the outcome users understand, cap abuse quietly."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How caching cuts AI costs without hurting quality\nWhat: Identical or near-identical requests reuse stored answers, and shared prompt prefixes reuse computation, so repeat work is not paid for again and again.\nWhy it matters: Popular questions dominate real traffic patterns. · Takeaway: Cache aggressively where answers do not personalise."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Build versus buy for AI infrastructure\nWhat: Buying APIs and vector databases ships faster; building gives control and margin at scale but consumes the team that should differentiate the product.\nWhy it matters: Infrastructure rarely wins customers by itself. · Takeaway: Buy commodity layers, build where users feel difference."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: rate limits\nWhat: Rate limits cap requests per user or key over time, protecting cost, fairness and provider quotas from abuse, bugs and runaway agent loops.\nWhy it matters: One script can burn a month of AI budget. · Takeaway: Set limits and alerts before public launch."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: error states users forgive\nWhat: When generation fails, say what happened in plain words, preserve their input, offer one-tap retry and a useful fallback, never a raw error code or lost work.\nWhy it matters: Failure handling is where trust is won or lost. · Takeaway: Design the failure screen before the success screen."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Human-in-the-loop is a feature, not an apology\nWhat: Review queues let people approve risky AI actions — sending, spending, publishing — while automation handles volume. Confidence thresholds decide what needs eyes.\nWhy it matters: Full autonomy is wrong for irreversible actions. · Takeaway: Automate drafts, require approval for consequences."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: more features beat one reliable AI workflow\nWhat: Users adopt products that finish one job dependably. Ten flaky generators lose to one workflow with evals, fallbacks and predictable output quality.\nWhy it matters: Reliability compounds into reputation and retention. · Takeaway: Deepen the core loop before widening the menu."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How feature flags de-risk AI launches\nWhat: Flags enable a model or prompt for a small user slice, compare quality and cost, then expand or roll back instantly without redeploying the product.\nWhy it matters: AI behaviour changes are production changes. · Takeaway: Roll out prompts like releases, in stages."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Vendor lock-in versus shipping speed\nWhat: Deep use of one provider features speeds development but ties pricing and roadmap to them. Abstraction layers cost time yet keep switching possible.\nWhy it matters: Model markets move faster than product cycles. · Takeaway: Abstract the model call, keep prompts portable."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: unit economics for AI products\nWhat: Revenue per user minus inference, infrastructure and support cost per user. If heavy users cost more than they pay, growth makes losses larger.\nWhy it matters: AI variable costs punish unpriced generosity. · Takeaway: Know your costliest user segment before scaling ads."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: A/B testing prompts without fooling yourself\nWhat: Split comparable users, predefine the success metric, run long enough to cover varied inputs, and check quality evals alongside clicks or conversions.\nWhy it matters: Short tests crown noise as insight. · Takeaway: Decide the metric before seeing results."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Data retention choices users actually care about\nWhat: Whether prompts train models, how long logs live and who can read them decide enterprise trust. Clear defaults and deletion controls are product features.\nWhy it matters: Privacy ambiguity kills deals and signups quietly. · Takeaway: State retention plainly where users upload data."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: distribution can wait until the product is perfect\nWhat: AI features are copied quickly, so audience, workflow integration and data advantages built early often matter more than small model quality gaps.\nWhy it matters: Best product does not automatically win markets. · Takeaway: Build distribution while building the product."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How abuse prevention works in AI products\nWhat: Layers combine account verification, rate limits, content filters, cost caps and anomaly alerts, because a single filter never stops determined misuse.\nWhy it matters: Abuse is a cost and reputation risk simultaneously. · Takeaway: Monitor cost anomalies like security incidents."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Free tier generosity versus sustainable growth\nWhat: Generous free AI attracts users and data but burns inference budget on non-payers. Tight limits protect margins yet starve the learning loop.\nWhy it matters: Free users are a cost centre with option value. · Takeaway: Cap free usage by value received, not by features."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: churn signals in AI tools\nWhat: Falling session frequency, shorter prompts and unedited outputs often precede cancellation, showing the tool stopped saving users meaningful effort.\nWhy it matters: By cancellation time, the decision is already old. · Takeaway: Interview users whose usage drops, before they leave."
+ },
+ {
+  "author": "@ShipItAI",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: support for non-deterministic products\nWhat: Give support replayable request traces, known failure categories and honest capability limits, so agents explain variance instead of promising identical outputs.\nWhy it matters: AI support fails when it pretends determinism. · Takeaway: Train support on failure modes, not just features."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Why the hook decides a short video fate\nWhat: Feeds judge quickly, so the first seconds must promise a payoff, show the subject clearly and create a question the rest of the video answers.\nWhy it matters: Great content unseen earns nothing. · Takeaway: Write the hook before scripting the middle."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: posting more always grows a channel\nWhat: Volume without retention signals trains platforms and viewers to skip you. Fewer videos with stronger hooks and completion often outperform daily filler.\nWhy it matters: Algorithms amplify satisfaction, not effort. · Takeaway: Fix retention before increasing cadence."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How repurposing long videos into shorts works\nWhat: Find self-contained moments with a hook, tension and payoff, reframe vertically, add captions and context, so the clip stands alone without the original.\nWhy it matters: One recording can feed discovery for weeks. · Takeaway: Clip ideas, not just loud moments."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Trend-chasing versus building a recognisable series\nWhat: Trends borrow existing attention but expire fast. Series formats build returning viewers and production efficiency, yet grow slower at first.\nWhy it matters: Borrowed reach rarely converts without identity. · Takeaway: Use trends as doors into your series."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: CTR versus retention\nWhat: Click-through rate measures how often a thumbnail and title earn a click; retention measures how long viewers stay. One without the other stalls growth.\nWhy it matters: Diagnosing the wrong metric wastes production effort. · Takeaway: Fix packaging for CTR, structure for retention."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: batching a week of content in one session\nWhat: Script several pieces, record in one setup, edit with shared templates for captions and audio, then schedule. Batching separates creative energy from publishing pressure.\nWhy it matters: Consistency fails when every post starts from zero. · Takeaway: Template everything repeatable, customise the idea."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 What makes a thumbnail readable at phone size\nWhat: One clear subject, strong contrast, few large words and an emotion or question visible in a glance. Detail that only reads fullscreen is wasted.\nWhy it matters: Most impressions happen tiny and fast. · Takeaway: Shrink your thumbnail to stamp size and recheck it."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: AI disclosure kills video performance\nWhat: Clear labelling of AI-generated content protects trust and platform standing; viewers mainly punish boring or deceptive content, not honest assistance.\nWhy it matters: Hidden AI use risks strikes and audience backlash. · Takeaway: Label clearly and make the content worth watching anyway."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How AI voiceover workflows stay natural\nWhat: Write for the ear with short sentences, generate takes, adjust pacing and emphasis, then edit breaths and pauses so narration matches visuals and energy.\nWhy it matters: Flat narration makes strong visuals feel cheap. · Takeaway: Listen with eyes closed before publishing."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Polished production versus posting speed\nWhat: Extra polish raises quality but delays feedback on whether the idea works. Fast, clear versions test demand before you invest hours in refinement.\nWhy it matters: Ideas expire faster than production improves. · Takeaway: Validate cheap, then polish winners."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: B-roll\nWhat: B-roll is supporting footage shown over narration — examples, environments, close-ups — that visualises claims instead of leaving viewers staring at a talking head.\nWhy it matters: Visual proof holds attention through explanations. · Takeaway: Plan B-roll while scripting, not after recording."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: turning comments into next videos\nWhat: Cluster repeated questions and objections, answer the sharpest one on camera, and credit the commenter. The audience literally writes your proven topic list.\nWhy it matters: Comment-driven topics arrive pre-validated. · Takeaway: Mine comments weekly before brainstorming cold."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Script structure that holds attention to the end\nWhat: Open with stakes, escalate with new information or twists, delay the payoff honestly, and end with a loop or question that invites the next video.\nWhy it matters: Structure, not length, decides completion. · Takeaway: Outline beats before writing dialogue."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: hashtags are the main discovery lever\nWhat: Titles, hooks, retention and viewer satisfaction drive recommendations far more than hashtag stacks, which mostly help categorise content at the margins.\nWhy it matters: Hashtag rituals distract from real levers. · Takeaway: Spend that time on the first three seconds."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How captions increase watch time mechanically\nWhat: Captions let muted viewers follow, reinforce spoken words for noisy environments and make key terms searchable, widening the situations where video works.\nWhy it matters: Context of viewing is rarely quiet and focused. · Takeaway: Caption everything, styled for phone readability."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 One niche versus broad appeal content\nWhat: Narrow niches build loyal, monetisable audiences but cap reach. Broad topics reach further yet compete with everyone and convert weakly.\nWhy it matters: Growth and revenue optimise differently. · Takeaway: Start narrow, broaden from a loyal base."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: loudness normalisation\nWhat: Platforms adjust audio to target levels, so overly loud or quiet uploads get turned down or sound weak beside other videos in the same feed.\nWhy it matters: Inconsistent audio reads as amateur instantly. · Takeaway: Master voice clearly above music, then check on phone speakers."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: validating an idea before full production\nWhat: Post the hook as a short, poll or community question, watch completion and comments, and only then build the long version of what already proved curiosity.\nWhy it matters: Production is expensive; curiosity tests are cheap. · Takeaway: Earn the long video with a short proof."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "explain",
+  "content": "🧠 Why asset libraries speed up creator workflows\nWhat: Saved intros, overlays, sound effects, fonts and caption styles remove repetitive setup, keeping branding consistent while ideas stay fresh.\nWhy it matters: Friction, not creativity, usually breaks cadence. · Takeaway: Save every reusable element the first time you make it."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "myth-bust",
+  "content": "🧠 Myth: copyright-free music needs no checking\nWhat: Licences vary by platform, territory and commercial use, and claims can still arrive from reused samples. Keeping licence records prevents revenue surprises.\nWhy it matters: One claim can mute or demonetise a hit video. · Takeaway: Save licence proof for every track you publish."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "how-it-works",
+  "content": "🧠 How chapters and titles help search discovery\nWhat: Descriptive titles match viewer questions, while chapters expose subtopics to search and let viewers jump to value, improving satisfaction signals.\nWhy it matters: Search traffic compounds long after upload day. · Takeaway: Title for the question, chapter for the answers."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "trade-off",
+  "content": "🧠 Sponsorship fit versus sponsorship fee\nWhat: A mismatched sponsor pays once and costs audience trust; aligned sponsors renew, convert better and let you create honestly around the product.\nWhy it matters: Trust is the asset sponsors are renting. · Takeaway: Decline deals you cannot explain to your audience."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "glossary",
+  "content": "🧠 Glossary: pacing in editing\nWhat: Pacing is how quickly shots, information and payoffs arrive. Dead air and repeated points feel slow even in short videos; relentless cuts feel exhausting.\nWhy it matters: Viewers feel pacing before they judge content. · Takeaway: Cut anything that repeats an already-made point."
+ },
+ {
+  "author": "@CreatorStack",
+  "topic": "AI Trends",
+  "format": "playbook",
+  "content": "🧠 Playbook: a weekly creator analytics review\nWhat: Check top and bottom videos by retention and click-through, note one packaging lesson and one structure lesson, and apply both to next week scripts.\nWhy it matters: Analytics without changes is just score-watching. · Takeaway: Leave every review with two concrete experiments."
+ }
+]

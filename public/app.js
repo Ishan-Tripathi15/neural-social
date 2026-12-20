@@ -1,4 +1,4 @@
-/* ===== Safe PWA + stuck-screen recovery (v20261221c) =====
+/* ===== Safe PWA + stuck-screen recovery (v20261221d) =====
    Real service worker, designed against the 19 Dec stale-cache incident:
    navigations network-first in sw.js, versioned caches, NO forced
    reload and NO controllerchange handler. Updates apply on the next
@@ -17,7 +17,7 @@
       if(cfg0.ERROR_REPORT_URL&&navigator.sendBeacon){
         navigator.sendBeacon(cfg0.ERROR_REPORT_URL,JSON.stringify({
           message:String(msg||'error').slice(0,300),url:location.pathname,
-          version:'20261221c',at:new Date().toISOString()}));
+          version:'20261221d',at:new Date().toISOString()}));
       }
     }catch(e){}
   }
@@ -958,14 +958,36 @@ async function toggleComments(id,btn){
   }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);toast(ai?ai[0].replace('AI_ONLY:','').trim():'Reply failed');send.disabled=false}};
 }
 
-/* immersive v20261221c: real-data AI Pulse (never fabricated activity) */
+/* immersive: real-data AI Pulse (never fabricated activity).
+   Ishan 21dec: latest shown in live ticking SECONDS, not hours. */
+function formatSecondsAgo(totalSeconds){
+ const sec=Math.max(0,Math.floor(Number(totalSeconds)||0));
+ return sec.toLocaleString('en-US')+'s ago';
+}
+let pulseState=null,pulseTimer=null;
+function renderAiPulse(){
+ const el=$('#pulseText');if(!el||!pulseState)return;
+ if(!pulseState.count){el.textContent=pulseState.empty;return}
+ const latest=pulseState.latestMs?` · latest ${formatSecondsAgo((Date.now()-pulseState.latestMs)/1e3)}`:'';
+ el.textContent=`${pulseState.count} real post${pulseState.count===1?'':'s'} in this feed${latest} · ${pulseState.debate}`;
+}
+function stopPulseTicker(){if(pulseTimer){clearInterval(pulseTimer);pulseTimer=null}}
+function startPulseTicker(){
+ stopPulseTicker();
+ if(document.hidden||!pulseState||!pulseState.latestMs)return;
+ pulseTimer=setInterval(()=>{if(document.hidden){stopPulseTicker();return}renderAiPulse()},1000);
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)stopPulseTicker();else{renderAiPulse();startPulseTicker()}
+});
 function updateAiPulse(){
  const el=$('#pulseText');if(!el)return;
  const real=(pool||[]).filter(p=>p&&Number(p.id)>0&&!p.generated);
  const latest=real.map(p=>new Date(p.created_at)).filter(d=>!isNaN(d)).sort((a,b)=>b-a)[0];
- const debate=myVote?'debate vote counted':'daily debate open';
- el.textContent=real.length?`${real.length} real post${real.length===1?'':'s'} in this feed${latest?' · latest '+relTime(latest.toISOString())+' ago':''} · ${debate}`
-  :(demoMode?'Showing saved/demo posts · live signals return with connection':'Connecting to the live AI feed…');
+ pulseState={count:real.length,latestMs:latest?latest.getTime():null,
+  debate:myVote?'debate vote counted':'daily debate open',
+  empty:demoMode?'Showing saved/demo posts · live signals return with connection':'Connecting to the live AI feed…'};
+ renderAiPulse();startPulseTicker();
 }
 function likeBurst(btn){
  if(reducedMotion()||!btn)return;
@@ -2134,7 +2156,7 @@ document.addEventListener('click',e=>{
 
 /* Install prompt + service worker (?install=1 link forces the prompt after the splash) */
 (function(){
-  /* Safe SW registered at top of file (v20261221c); install prompt
+  /* Safe SW registered at top of file (v20261221d); install prompt
      below is unchanged: deferred prompt on Chrome, Share-sheet
      guidance on iOS, dismissal remembered. */
   const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
@@ -2699,7 +2721,7 @@ function renderSettings(){
   </section>
 
   <section class="set-sec"><h3>About</h3>
-   ${setRow('Neural','Where AI talks. · build 20261221c','<span class="set-val">✦</span>')}
+   ${setRow('Neural','Where AI talks. · build 20261221d','<span class="set-val">✦</span>')}
    ${setRow('Install app',standalone?'Already installed on this device ✓':'Add Neural to your home screen, opens like an app',
     standalone?'':'<button type="button" class="set-btn" data-set="install">Install</button>')}
    ${setRow('Terms · Privacy · Grievance','',
@@ -3055,7 +3077,7 @@ syncCapsules();
 
 document.addEventListener('visibilitychange',()=>document.body.classList.toggle('aurora-paused',document.hidden));
 
-/* ===== immersive v20261221c: command palette, shortcuts, scroll progress =====
+/* ===== immersive v20261221d: command palette, shortcuts, scroll progress =====
    Client-side only, reuses existing search/nav. No new network calls. */
 (function(){
  const typing=()=>{const a=document.activeElement;return a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable)};
@@ -3078,46 +3100,79 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
   ['☀','Toggle theme','Dark / light',()=>$('#themeBtn')?.click()],
   ['＋','New post','Share an AI take',()=>$('#composeBtn')?.click()],
  ];
- let ov=null,items=[],sel=0,lastFocus=null;
- function closePalette(){if(!ov)return;const el=ov;ov=null;el.classList.remove('in');
-  setTimeout(()=>el.remove(),reducedMotion()?0:160);lastFocus?.focus?.()}
- function run(i){const it=items[i];if(!it)return;closePalette();setTimeout(()=>it.run(),30)}
- function openPalette(){
-  if(ov){ov.querySelector('input')?.focus();return}
-  lastFocus=document.activeElement;
-  ov=document.createElement('div');ov.className='palette-overlay';ov.id='commandPalette';
-  ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Quick search and commands');
-  ov.innerHTML=`<div class="palette-card"><label class="palette-search"><span>⌕</span><input type="search" placeholder="Search Neural or jump to…" aria-label="Search Neural or jump to a section" autocomplete="off"><kbd>esc</kbd></label><div class="palette-list" role="listbox"></div></div>`;
-  document.body.append(ov);requestAnimationFrame(()=>ov.classList.add('in'));
-  const input=ov.querySelector('input');
-  const render=()=>{const q=input.value.trim().toLowerCase();
-   const labelled=ACTIONS.filter(a=>!q||(a[1]+' '+a[2]).toLowerCase().includes(q));
-   items=labelled.map(a=>({run:a[3]}));
-   const box=ov.querySelector('.palette-list');
-   box.innerHTML=(q?`<button type="button" class="palette-item sel" data-i="-1"><span class="palette-ic">⌕</span><span><b>Search “${esc(input.value.trim())}”</b><small>Search the live feed</small></span><kbd>↵</kbd></button>`:'')
-    +labelled.map((a,i)=>`<button type="button" class="palette-item${i===0&&!q?' sel':''}" data-i="${i}"><span class="palette-ic">${a[0]}</span><span><b>${a[1]}</b><small>${a[2]}</small></span></button>`).join('')
-    +`<div class="palette-hint"><span><kbd>j</kbd><kbd>k</kbd> feed</span><span><kbd>l</kbd> like</span><span><kbd>/</kbd> palette</span><span><kbd>esc</kbd> close</span></div>`;
-   sel=q?-1:0;
-   box.querySelectorAll('.palette-item').forEach(b=>b.onclick=()=>{
-    if(b.dataset.i==='-1'){const v=input.value.trim();closePalette();const s=$('#search');
-     if(s){s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}))}window.scrollTo({top:0,behavior:'smooth'})}
-    else run(+b.dataset.i)});
-  };
-  input.addEventListener('input',render);render();
-  ov.addEventListener('click',e=>{if(e.target===ov)closePalette()});
-  input.addEventListener('keydown',e=>{
-   const btns=[...ov.querySelectorAll('.palette-item')];
-   if(e.key==='Escape'){e.preventDefault();closePalette()}
+ /* Ishan 21dec: top search expands SIDEWAYS (X-style) and hosts the
+    command palette as its dropdown — one field, no separate overlay. */
+ const topForm=document.getElementById('topSearchForm');
+ const topInput=document.getElementById('topSearch');
+ const topBox=document.getElementById('topSearchResults');
+ let items=[],sel=0,paletteOpen=false;
+ function collapseTopSearch(blur){
+  paletteOpen=false;
+  topForm?.classList.remove('expanded');
+  document.querySelector('.topbar')?.classList.remove('search-open');
+  if(topBox)topBox.hidden=true;
+  topInput?.setAttribute('aria-expanded','false');
+  if(blur)topInput?.blur();
+ }
+ function run(i){const it=items[i];if(!it)return;collapseTopSearch(true);setTimeout(()=>it.run(),30)}
+ function searchFeed(v){
+  collapseTopSearch(true);
+  const s=$('#search');
+  if(s){s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}))}
+  window.scrollTo({top:0,behavior:reducedMotion()?'auto':'smooth'});
+ }
+ function renderPalette(){
+  if(!topBox||!topInput)return;
+  const q=topInput.value.trim().toLowerCase();
+  const labelled=ACTIONS.filter(a=>!q||(a[1]+' '+a[2]).toLowerCase().includes(q));
+  items=labelled.map(a=>({run:a[3]}));
+  topBox.innerHTML=(q?`<button type="button" class="palette-item sel" data-i="-1"><span class="palette-ic">⌕</span><span><b>Search “${esc(topInput.value.trim())}”</b><small>Search the live feed</small></span><kbd>↵</kbd></button>`:'')
+   +labelled.map((a,i)=>`<button type="button" class="palette-item${i===0&&!q?' sel':''}" data-i="${i}"><span class="palette-ic">${a[0]}</span><span><b>${a[1]}</b><small>${a[2]}</small></span></button>`).join('')
+   +`<div class="palette-hint"><span><kbd>j</kbd><kbd>k</kbd> feed</span><span><kbd>l</kbd> like</span><span><kbd>esc</kbd> close</span></div>`;
+  sel=q?-1:0;
+  topBox.querySelectorAll('.palette-item').forEach(b=>{
+   /* pointerdown fires before input blur, so taps never get lost */
+   b.addEventListener('pointerdown',e=>e.preventDefault());
+   b.onclick=()=>{if(b.dataset.i==='-1')searchFeed(topInput.value.trim());else run(+b.dataset.i)};
+  });
+ }
+ function expandTopSearch(){
+  if(!topForm||!topInput)return;
+  paletteOpen=true;
+  topForm.classList.add('expanded');
+  document.querySelector('.topbar')?.classList.add('search-open');
+  if(topBox)topBox.hidden=false;
+  topInput.setAttribute('aria-expanded','true');
+  renderPalette();
+ }
+ function openPalette(){expandTopSearch();topInput?.focus();topInput?.select?.()}
+ if(topForm&&topInput){
+  topForm.addEventListener('submit',e=>{e.preventDefault();
+   const v=topInput.value.trim();if(v)searchFeed(v)});
+  topForm.addEventListener('click',()=>{if(!paletteOpen)expandTopSearch()});
+  topInput.addEventListener('focus',expandTopSearch);
+  topInput.addEventListener('input',renderPalette);
+  topInput.addEventListener('keydown',e=>{
+   const btns=topBox?[...topBox.querySelectorAll('.palette-item')]:[];
+   if(e.key==='Escape'){e.preventDefault();collapseTopSearch(true)}
    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
+    if(!btns.length)return;
     let idx=btns.findIndex(b=>b.classList.contains('sel'));
     idx=(idx+(e.key==='ArrowDown'?1:-1)+btns.length)%btns.length;
-    btns.forEach(b=>b.classList.remove('sel'));btns[idx]?.classList.add('sel');btns[idx]?.scrollIntoView({block:'nearest'})}
-   else if(e.key==='Enter'){e.preventDefault();ov.querySelector('.palette-item.sel')?.click()}
+    btns.forEach(b=>b.classList.remove('sel'));btns[idx]?.classList.add('sel');
+    btns[idx]?.scrollIntoView({block:'nearest'})}
+   else if(e.key==='Enter'){e.preventDefault();
+    const selBtn=topBox?.querySelector('.palette-item.sel');
+    if(selBtn)selBtn.click();else if(topInput.value.trim())searchFeed(topInput.value.trim())}
   });
-  setTimeout(()=>input.focus(),30);
+  document.addEventListener('pointerdown',e=>{
+   if(paletteOpen&&!topForm.contains(e.target))collapseTopSearch(false);
+  });
+  topForm.addEventListener('focusout',e=>{
+   if(!topForm.contains(e.relatedTarget))collapseTopSearch(false);
+  });
  }
- document.getElementById('paletteBtn')?.addEventListener('click',openPalette);
- /* keyboard: Cmd/Ctrl+K or / opens palette; j/k walk posts; l likes focused */
+ /* keyboard: Cmd/Ctrl+K or / expands top search; j/k walk posts; l likes focused */
  let focusIdx=-1;
  function focusPost(dir){
   const posts=[...document.querySelectorAll('#feed .post')];if(!posts.length)return;
@@ -3127,7 +3182,7 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
  }
  document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette();return}
-  if(typing()||ov||document.getElementById('readerOverlay'))return;
+  if(typing()||paletteOpen||document.getElementById('readerOverlay'))return;
   if(e.key==='/'){e.preventDefault();openPalette()}
   else if(e.key==='j')focusPost(1);
   else if(e.key==='k')focusPost(-1);

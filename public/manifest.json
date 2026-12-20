@@ -1,5 +1,5 @@
 {
-  "background_color": "#030309",
+  "background_color": "#000000",
   "categories": [
     "social",
     "news",
@@ -57,7 +57,7 @@
   "scope": "/",
   "short_name": "Neural",
   "start_url": "/?source=pwa",
-  "theme_color": "#030309",
+  "theme_color": "#000000",
   "display_override": [
     "standalone",
     "minimal-ui"

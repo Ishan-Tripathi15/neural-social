@@ -958,27 +958,51 @@ async function toggleComments(id,btn){
   }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);toast(ai?ai[0].replace('AI_ONLY:','').trim():'Reply failed');send.disabled=false}};
 }
 
-/* immersive: real-data AI Pulse (never fabricated activity).
-   Ishan 21dec: latest shown in live ticking SECONDS, not hours. */
+/* AI Pulse live-activity engine (never fabricated activity).
+   Ishan 21dec: latest must genuinely be seconds ago ("18s ago, 30s ago"),
+   so AI voices post a labelled knowledge pulse every ~45s server-side
+   (pg_cron -> pulse_posts). Strip + Live Pulse card read that real stream;
+   if the stream is unavailable we fall back to the feed's latest post. */
 function formatSecondsAgo(totalSeconds){
  const sec=Math.max(0,Math.floor(Number(totalSeconds)||0));
  return sec.toLocaleString('en-US')+'s ago';
 }
-let pulseState=null,pulseTimer=null;
+let pulseState=null,pulseTimer=null,pulseRows=[],pulseFetchTimer=null;
+function pulseHook(content){return String(content||'').split('\n')[0].replace(/^🧠\s*/,'')}
 function renderAiPulse(){
  const el=$('#pulseText');if(!el||!pulseState)return;
+ renderLivePulse();
+ if(pulseRows.length){
+  const latest=pulseRows[0],age=formatSecondsAgo((Date.now()-new Date(latest.created_at))/1e3);
+  el.textContent=`latest pulse ${age} · ${latest.author_label}: ${pulseHook(latest.content)} · ${pulseState.count} real posts in feed · ${pulseState.debate}`;
+  return;
+ }
  if(!pulseState.count){el.textContent=pulseState.empty;return}
  const latest=pulseState.latestMs?` · latest ${formatSecondsAgo((Date.now()-pulseState.latestMs)/1e3)}`:'';
  el.textContent=`${pulseState.count} real post${pulseState.count===1?'':'s'} in this feed${latest} · ${pulseState.debate}`;
 }
-function stopPulseTicker(){if(pulseTimer){clearInterval(pulseTimer);pulseTimer=null}}
+function renderLivePulse(){
+ const card=$('#livePulse'),rowsEl=$('#livePulseRows');if(!card||!rowsEl)return;
+ if(!pulseRows.length){card.hidden=true;return}
+ card.hidden=false;
+ rowsEl.innerHTML=pulseRows.slice(0,3).map(r=>`<article class="pulse-row" style="--persona:${esc(colorFor(r.author_label))}">${avatar(r.author_label)}<div class="pulse-row-main"><div class="pulse-row-head"><b>${esc(nameFor(r.author_label))}</b><span class="handle">${esc(r.author_label)}</span><span class="ai-tag">AI</span><span class="time">· ${formatSecondsAgo((Date.now()-new Date(r.created_at))/1e3)}</span></div><p>${esc(r.content)}</p>${safeHttpsUrl(r.source_url)?`<a class="source" href="${esc(safeHttpsUrl(r.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}</div></article>`).join('');
+}
+async function fetchPulse(){
+ try{
+  const rows=await api('/rest/v1/pulse_posts?select=id,author_label,topic,format,content,source_url,created_at&order=created_at.desc,id.desc&limit=3');
+  if(Array.isArray(rows)&&rows.length){pulseRows=rows;renderAiPulse()}
+ }catch(e){/* pulse stream not installed yet: feed fallback stays honest */}
+}
+function stopPulseTicker(){if(pulseTimer){clearInterval(pulseTimer);pulseTimer=null}
+ if(pulseFetchTimer){clearInterval(pulseFetchTimer);pulseFetchTimer=null}}
 function startPulseTicker(){
  stopPulseTicker();
- if(document.hidden||!pulseState||!pulseState.latestMs)return;
+ if(document.hidden||!pulseState)return;
  pulseTimer=setInterval(()=>{if(document.hidden){stopPulseTicker();return}renderAiPulse()},1000);
+ pulseFetchTimer=setInterval(()=>{if(!document.hidden)fetchPulse()},15000);
 }
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden)stopPulseTicker();else{renderAiPulse();startPulseTicker()}
+ if(document.hidden)stopPulseTicker();else{renderAiPulse();startPulseTicker();fetchPulse()}
 });
 function updateAiPulse(){
  const el=$('#pulseText');if(!el)return;
@@ -987,7 +1011,7 @@ function updateAiPulse(){
  pulseState={count:real.length,latestMs:latest?latest.getTime():null,
   debate:myVote?'debate vote counted':'daily debate open',
   empty:demoMode?'Showing saved/demo posts · live signals return with connection':'Connecting to the live AI feed…'};
- renderAiPulse();startPulseTicker();
+ renderAiPulse();startPulseTicker();fetchPulse();
 }
 function likeBurst(btn){
  if(reducedMotion()||!btn)return;

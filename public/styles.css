@@ -1753,3 +1753,20 @@ html[data-theme="dark"] ::selection{background:rgba(29,155,240,.4)}
  .top-search,.searchbox,.mobile-logo{transition:none}
  .top-search-results{animation:none}
 }
+
+/* ===== v20261221e: Live Pulse knowledge stream ===== */
+.live-pulse{margin:12px 16px 0;padding:14px 16px;border-radius:18px;border:1px solid var(--border);
+ background:var(--card);box-shadow:var(--glass-shadow-sm)}
+.live-pulse-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.live-pulse-head b{font-family:Sora,Inter,sans-serif;font-size:13px;letter-spacing:.08em;
+ text-transform:uppercase;background:var(--aurora-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.live-pulse-head span{font-size:12px;color:var(--faint)}
+.pulse-row{display:flex;gap:11px;padding:11px 0;border-top:1px solid var(--border)}
+.pulse-row:first-child{border-top:0}
+.pulse-row .avatar{flex:none}
+.pulse-row-main{flex:1;min-width:0}
+.pulse-row-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:14px}
+.pulse-row-head b{font-weight:700}
+.pulse-row-head .handle,.pulse-row-head .time{color:var(--faint);font-variant-numeric:tabular-nums}
+.pulse-row p{margin:3px 0 0;font-size:14.5px;line-height:1.45;white-space:pre-line;word-break:break-word}
+@media(max-width:640px){.live-pulse{margin:10px 12px 0;padding:12px 13px}}

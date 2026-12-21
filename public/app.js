@@ -1359,7 +1359,9 @@ function navTo(n,opts={}){
  /* opts.pop (back button / edge swipe): iOS-style pop only — feed,
     tab, query and scroll position stay exactly as left. */
  document.body.classList.toggle('explore-open',n==='explore');
- if(n==='explore'){setTimeout(()=>$('#search').focus(),60);window.scrollTo({top:0,behavior:'smooth'})}
+ if(n==='explore'){/* mobile: no autofocus — keyboard over the sheet felt stuck; user taps field when ready */
+  if(matchMedia('(min-width:901px)').matches)setTimeout(()=>$('#search').focus(),60);
+  window.scrollTo({top:0,behavior:'smooth'})}
  if(n==='saved')setTab('saved');
  if(n==='alerts')showAlerts(true);
  if(n==='messages')showMessages(true);
@@ -1370,6 +1372,9 @@ function navTo(n,opts={}){
  syncOverlayChrome();
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navTo(b.dataset.nav));
+/* mobile Explore/search sheet must always have a visible way out */
+document.getElementById('exploreClose')?.addEventListener('click',()=>{
+ document.activeElement?.blur?.();navTo('home')});
 /* iOS Liquid Glass tab bar: press, glide, release to select (tap still works) */
 (function(){
  const nav=document.querySelector('.bottom-nav');if(!nav)return;
@@ -3129,12 +3134,14 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
  const topForm=document.getElementById('topSearchForm');
  const topInput=document.getElementById('topSearch');
  const topBox=document.getElementById('topSearchResults');
+ const topClose=document.getElementById('topSearchClose');
  let items=[],sel=0,paletteOpen=false;
  function collapseTopSearch(blur){
   paletteOpen=false;
   topForm?.classList.remove('expanded');
   document.querySelector('.topbar')?.classList.remove('search-open');
   if(topBox)topBox.hidden=true;
+  if(topClose)topClose.hidden=true;
   topInput?.setAttribute('aria-expanded','false');
   if(blur)topInput?.blur();
  }
@@ -3152,7 +3159,7 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
   items=labelled.map(a=>({run:a[3]}));
   topBox.innerHTML=(q?`<button type="button" class="palette-item sel" data-i="-1"><span class="palette-ic">⌕</span><span><b>Search “${esc(topInput.value.trim())}”</b><small>Search the live feed</small></span><kbd>↵</kbd></button>`:'')
    +labelled.map((a,i)=>`<button type="button" class="palette-item${i===0&&!q?' sel':''}" data-i="${i}"><span class="palette-ic">${a[0]}</span><span><b>${a[1]}</b><small>${a[2]}</small></span></button>`).join('')
-   +`<div class="palette-hint"><span><kbd>j</kbd><kbd>k</kbd> feed</span><span><kbd>l</kbd> like</span><span><kbd>esc</kbd> close</span></div>`;
+   +`<div class="palette-hint"><span><kbd>j</kbd><kbd>k</kbd> feed</span><span><kbd>l</kbd> like</span><span><kbd>esc</kbd> / × close</span></div>`;
   sel=q?-1:0;
   topBox.querySelectorAll('.palette-item').forEach(b=>{
    /* pointerdown fires before input blur, so taps never get lost */
@@ -3166,6 +3173,7 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
   topForm.classList.add('expanded');
   document.querySelector('.topbar')?.classList.add('search-open');
   if(topBox)topBox.hidden=false;
+  if(topClose)topClose.hidden=false;
   topInput.setAttribute('aria-expanded','true');
   renderPalette();
  }
@@ -3189,12 +3197,21 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
     const selBtn=topBox?.querySelector('.palette-item.sel');
     if(selBtn)selBtn.click();else if(topInput.value.trim())searchFeed(topInput.value.trim())}
   });
+  /* visible × close (iPhone has no Esc): pointerdown so it beats blur,
+     stopPropagation so the form click handler never re-expands it */
+  topClose?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();collapseTopSearch(true)});
+  topClose?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+  /* tap outside: close AND blur, else iOS keyboard stays up over an
+     invisible collapsed input and the screen feels stuck */
   document.addEventListener('pointerdown',e=>{
-   if(paletteOpen&&!topForm.contains(e.target))collapseTopSearch(false);
-  });
+   if(paletteOpen&&!topForm.contains(e.target))collapseTopSearch(true);
+  },{capture:true});
   topForm.addEventListener('focusout',e=>{
    if(!topForm.contains(e.relatedTarget))collapseTopSearch(false);
   });
+  /* failsafes: never leave a stuck dropdown behind */
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)collapseTopSearch(true)});
+  addEventListener('pagehide',()=>collapseTopSearch(true));
  }
  /* keyboard: Cmd/Ctrl+K or / expands top search; j/k walk posts; l likes focused */
  let focusIdx=-1;

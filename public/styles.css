@@ -1770,3 +1770,31 @@ html[data-theme="dark"] ::selection{background:rgba(29,155,240,.4)}
 .pulse-row-head .handle,.pulse-row-head .time{color:var(--faint);font-variant-numeric:tabular-nums}
 .pulse-row p{margin:3px 0 0;font-size:14.5px;line-height:1.45;white-space:pre-line;word-break:break-word}
 @media(max-width:640px){.live-pulse{margin:10px 12px 0;padding:12px 13px}}
+
+/* ===== v20261221f: search stuck-screen fix (iPhone) ===== */
+.top-search-close{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+ font-size:19px;line-height:1;color:var(--text);background:var(--hover);border:1px solid var(--border2);
+ cursor:pointer;-webkit-tap-highlight-color:transparent}
+.top-search-close[hidden]{display:none}
+.top-search-close:active{transform:scale(.92)}
+.explore-close{display:none}
+.top-search-results{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:900px){
+ /* Explore sheet: full screen but never a trap — visible Back, bottom
+    nav stays above it, content clears the nav + safe area */
+ body.explore-open .right{inset:0;z-index:65;
+  padding:calc(14px + env(safe-area-inset-top)) 16px calc(104px + env(safe-area-inset-bottom))}
+ body.explore-open .bottom-nav{z-index:85}
+ body.explore-open .explore-close{display:inline-flex;align-items:center;gap:6px;
+  min-height:44px;padding:10px 18px;margin-bottom:14px;border-radius:999px;
+  font:700 15px inherit;color:var(--text);background:var(--input,#202327);
+  border:1px solid var(--border2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+ body.explore-open .explore-close:active{transform:scale(.96)}
+}
+@media(max-width:640px){
+ /* dropdown pinned inside the viewport (was 92vw right-aligned to a
+    mid-topbar form, spilling off the left edge) + keyboard-safe height */
+ .top-search-results{position:fixed;left:12px;right:12px;width:auto;
+  top:calc(env(safe-area-inset-top) + 122px);max-height:min(52dvh,500px);z-index:80}
+ .top-search.expanded{width:min(64vw,320px)}
+}

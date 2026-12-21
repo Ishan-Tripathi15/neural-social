@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261221e'),'boot.js versioned');
-assert(index.includes('app.js?v=20261221e')&&sw.includes("VERSION='20261221e'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261221f'),'boot.js versioned');
+assert(index.includes('app.js?v=20261221f')&&sw.includes("VERSION='20261221f'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -209,7 +209,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261221e')&&sw.includes("VERSION='20261221e'"),'v20261221e asset + SW match');
+assert(index.includes('app.js?v=20261221f')&&sw.includes("VERSION='20261221f'"),'v20261221f asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -282,3 +282,20 @@ for(const c of posts){
 }
 await assert.rejects(()=>seedPool({url:'https://example.supabase.co',key:'sb_publishable_testonly',rows:seedRows,fetchImpl:mockFetch,log:()=>{}}),/does not bypass RLS/,'seed fails fast on publishable key');
 console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength(pulseSql)+' bytes)');
+
+// v20261221f: search stuck-screen fix (iPhone) regression guards
+{
+ const idx=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+ const appSrc2=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../public/styles.css',import.meta.url),'utf8');
+ assert(idx.includes('id="topSearchClose"'),'visible x close inside expanded top search');
+ assert(idx.includes('id="exploreClose"'),'visible Back on mobile explore/search sheet');
+ assert(appSrc2.includes("topClose?.addEventListener('pointerdown'"),'x close pointerdown handler');
+ assert(appSrc2.includes("if(paletteOpen&&!topForm.contains(e.target))collapseTopSearch(true)"),'tap-outside closes AND blurs (keyboard released)');
+ assert(appSrc2.includes("getElementById('exploreClose')"),'explore Back handler wired');
+ assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
+ assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
+ assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
+ assert(idx.includes('app.js?v=20261221f'),'v20261221f assets');
+ console.log('v20261221f search stuck-screen regression tests passed');
+}

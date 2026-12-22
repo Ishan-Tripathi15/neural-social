@@ -438,21 +438,41 @@ function explainPost(post){
    policies) is the post-launch v2 — see supabase/tried_it.sql. */
 const TRIED_PREFIX='🧪 Tried it · AI model test';
 const TRIED_FIELD_MAX=140;
-function triedField(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,TRIED_FIELD_MAX)}
-function buildTriedIt(input){
+const TRIED_PROMPT_MAX=200;
+const TRIED_TOTAL_MAX=500;
+function triedField(v,max){return String(v||'').replace(/\s+/g,' ').trim().slice(0,max||TRIED_FIELD_MAX)}
+/* Exact prompt (v20261222c, George Yu follow-up): readers can see the
+   exact question each person tried, so a pass and a fail on the same
+   model can be compared fairly. Optional-but-encouraged; wording/case/
+   punctuation preserved verbatim, only whitespace is flattened (marker
+   injection safety). Stored as a "Prompt:" line — old notes without it
+   parse unchanged, and older clients simply ignore the extra line. */
+function triedLines(input){
+ const prompt=triedField(input&&input.prompt,TRIED_PROMPT_MAX);
  const tried=triedField(input&&input.tried),worked=triedField(input&&input.worked),broke=triedField(input&&input.broke);
  if(!tried||!worked)return null;
- const lines=[TRIED_PREFIX,'Tried: '+tried,'Worked: '+worked];
+ const lines=[TRIED_PREFIX];
+ if(prompt)lines.push('Prompt: '+prompt);
+ lines.push('Tried: '+tried,'Worked: '+worked);
  if(broke)lines.push('Broke: '+broke);
+ return lines;
+}
+function buildTriedIt(input){
+ const lines=triedLines(input);
+ if(!lines)return null;
  const content=lines.join('\n');
- return content.length<=500?content:null;
+ return content.length<=TRIED_TOTAL_MAX?content:null;
+}
+function triedItLength(input){
+ const lines=triedLines(input);
+ return lines?lines.join('\n').length:0;
 }
 function isTriedIt(content){return String(content||'').startsWith(TRIED_PREFIX)}
 function parseTriedIt(content){
  if(!isTriedIt(content))return null;
- const out={tried:'',worked:'',broke:''};
+ const out={prompt:'',tried:'',worked:'',broke:''};
  for(const line of String(content).split('\n').slice(1)){
-  const m=line.match(/^(Tried|Worked|Broke):\s*(.*)$/);
+  const m=line.match(/^(Prompt|Tried|Worked|Broke):\s*(.*)$/);
   if(m)out[m[1].toLowerCase()]=m[2].trim();
  }
  return out.tried?out:null;
@@ -538,4 +558,4 @@ function decodeEntities(s){
   .replace(/&amp;/g,'&');
 }
 
-if(typeof module!=='undefined')module.exports={decodeEntities,TRIED_PREFIX,TRIED_FIELD_MAX,buildTriedIt,isTriedIt,parseTriedIt,triedGroupKeys,triedRelatedLabel,ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};
+if(typeof module!=='undefined')module.exports={decodeEntities,TRIED_PREFIX,TRIED_FIELD_MAX,TRIED_PROMPT_MAX,TRIED_TOTAL_MAX,buildTriedIt,triedItLength,isTriedIt,parseTriedIt,triedGroupKeys,triedRelatedLabel,ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};

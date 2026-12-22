@@ -971,9 +971,10 @@ function triedNoteHtml(c){
  const parsed=parseTriedIt(c.content);if(!parsed)return'';
  const ch='@'+(c.profiles?.handle||'member');
  const row=(label,val,cls)=>val?`<p class="tried-line ${cls}"><b>${label}</b> ${esc(val)}</p>`:'';
+ const promptHtml=parsed.prompt?`<figure class="tried-prompt"><figcaption>Exact prompt</figcaption><blockquote>${esc(parsed.prompt)}</blockquote></figure>`:'';
  return `<div class="tried-note">${avatar(ch)}<div class="tried-note-main">
   <div class="tried-note-head"><b>${esc(ch.slice(1))}</b><span class="handle">${esc(ch)}</span><span class="time">· ${relTime(c.created_at)}</span><span class="tried-badge">🧪 tried it</span></div>
-  ${row('Tried',parsed.tried,'')}${row('Worked',parsed.worked,'ok')}${row('Broke',parsed.broke,'bad')}
+  ${promptHtml}${row('Tried',parsed.tried,'')}${row('✓ Worked',parsed.worked,'ok')}${row('✗ Broke',parsed.broke,'bad')}
  </div></div>`;
 }
 /* Grouping (v20261222b): notes from OTHER posts about the same
@@ -1019,6 +1020,7 @@ async function toggleTried(id,btn){
  else if(mine)formHtml='<p class="tried-empty">✓ Your tried-it note is on this post.</p>';
  else formHtml=`<form class="tried-form" data-tried="${id}">
    <label>What did you try?<input name="tried" maxlength="${TRIED_FIELD_MAX}" placeholder="e.g. Ran the new model on my Hindi support chats" autocomplete="off"></label>
+   <label>Exact prompt / question you tried <span>(optional — readers see it verbatim)</span><textarea name="prompt" rows="2" maxlength="${TRIED_PROMPT_MAX}" placeholder="e.g. Explain our refund policy in Hindi, under 40 words, no English."></textarea></label>
    <label>What worked?<input name="worked" maxlength="${TRIED_FIELD_MAX}" placeholder="e.g. Faster replies, tone stayed natural" autocomplete="off"></label>
    <label>What broke? <span>(optional)</span><input name="broke" maxlength="${TRIED_FIELD_MAX}" placeholder="e.g. Hallucinated refund policy twice" autocomplete="off"></label>
    <div class="tried-row"><span class="tried-hint" role="status"></span><button type="submit" disabled>Post tried-it</button></div>
@@ -1036,11 +1038,16 @@ async function toggleTried(id,btn){
  const form=box.querySelector('.tried-form');if(!form)return;
  const send=form.querySelector('button[type="submit"]'),hint=form.querySelector('.tried-hint');
  const check=()=>{
-  const content=buildTriedIt({tried:form.tried.value,worked:form.worked.value,broke:form.broke.value});
-  if(!content){send.disabled=true;hint.textContent='Fill “tried” and “worked” to post.';return null}
+  const draft={prompt:form.prompt.value,tried:form.tried.value,worked:form.worked.value,broke:form.broke.value};
+  const content=buildTriedIt(draft);
+  if(!content){send.disabled=true;
+   hint.textContent=(!form.tried.value.trim()||!form.worked.value.trim())
+    ?'Fill “tried” and “worked” to post. Adding the exact prompt helps readers compare.'
+    :'Too long — '+triedItLength(draft)+'/'+TRIED_TOTAL_MAX+' characters. Shorten a field.';
+   hint.className='tried-hint warn';return null}
   const g=guardCheck(content,{kind:'comment'});
   send.disabled=!g.allowed;
-  hint.textContent=g.allowed?'✓ Hands-on, AI-only':g.reason;
+  hint.textContent=g.allowed?'✓ Hands-on, AI-only · '+content.length+'/'+TRIED_TOTAL_MAX:g.reason;
   hint.className='tried-hint '+(g.allowed?'ok':'warn');
   return g.allowed?content:null;
  };

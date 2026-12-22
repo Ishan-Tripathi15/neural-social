@@ -1,4 +1,4 @@
-import assert from 'node:assert';import {createRequire} from 'node:module';const {isAITopic,guardCheck,matchesQuery,expandQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost,decodeEntities,buildTriedIt,isTriedIt,parseTriedIt,TRIED_PREFIX,triedGroupKeys,triedRelatedLabel}=createRequire(import.meta.url)('../public/lib.js');
+import assert from 'node:assert';import {createRequire} from 'node:module';const {DEBATE_TOPICS,debateForDate,debateDateKey,isAITopic,guardCheck,matchesQuery,expandQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost,decodeEntities,buildTriedIt,isTriedIt,parseTriedIt,TRIED_PREFIX,triedGroupKeys,triedRelatedLabel}=createRequire(import.meta.url)('../public/lib.js');
 // search aliases (existing behaviour)
 assert(matchesQuery({content:'ChatGPT update',topic:'AI'},'gpt'));assert(matchesQuery({content:'OpenAI release',topic:'AI'},'gpt-5'));assert(matchesQuery({content:'Anthropic news',topic:'AI'},'claude'));
 assert(!matchesQuery({content:'voice tools',topic:'AI'},'gpt'));assert.deepEqual(expandQuery('g'),[]);
@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261222c'),'boot.js versioned');
-assert(index.includes('app.js?v=20261222c')&&sw.includes("VERSION='20261222c'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261222d'),'boot.js versioned');
+assert(index.includes('app.js?v=20261222d')&&sw.includes("VERSION='20261222d'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -209,7 +209,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261222c')&&sw.includes("VERSION='20261222c'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261222d')&&sw.includes("VERSION='20261222d'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -296,7 +296,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261222c'),'v20261222c assets');
+ assert(idx.includes('app.js?v=20261222d'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -430,6 +430,39 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
  assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
  assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
- assert(idxP.includes('app.js?v=20261222c')&&swP.includes("VERSION='20261222c'"),'v20261222c asset + SW match');
+ assert(idxP.includes('app.js?v=20261222d')&&swP.includes("VERSION='20261222d'"),'v20261222c asset + SW match');
  console.log('v20261222c tried-it exact-prompt tests passed');
+}
+
+// v20261222d: Daily AI debate rotates by IST date (was hardcoded since launch)
+{
+ assert(DEBATE_TOPICS.length>=30,'debate pool at least 30 topics');
+ assert.equal(new Set(DEBATE_TOPICS.map(t=>t[0])).size,DEBATE_TOPICS.length,'debate topics unique');
+ for(const t of DEBATE_TOPICS)assert(t.length===3&&t.every(x=>x&&x.length>2),'debate topic shape: '+t[0]);
+ const today=debateForDate('2026-12-22T04:48:00Z'); // 10:18 IST launch day
+ assert.equal(today.dateKey,'2026-12-22','IST date key');
+ assert.equal(today.question,'Open weights or closed frontier models?','launch-day debate is fresh, not the stuck topic');
+ assert.equal(debateForDate('2026-12-22T00:00:00Z').question,today.question,'same IST date, same debate for everyone');
+ assert.notEqual(debateForDate('2026-12-23T04:48:00Z').question,today.question,'debate changes next day');
+ // IST boundary: 18:29 UTC = 23:59 IST (still today), 18:31 UTC = 00:01 IST (tomorrow)
+ assert.equal(debateDateKey('2026-12-22T18:29:00Z'),'2026-12-22','before IST midnight');
+ assert.equal(debateDateKey('2026-12-22T18:31:00Z'),'2026-12-23','after IST midnight flips');
+ assert.notEqual(debateForDate('2026-12-22T18:29:00Z').question,debateForDate('2026-12-22T18:31:00Z').question,'topic flips at IST midnight');
+ // no repeat until pool cycles: one full cycle all distinct, neighbours always differ
+ const base=Date.UTC(2026,11,22,6,0);
+ const cycle=Array.from({length:DEBATE_TOPICS.length},(_,i)=>debateForDate(new Date(base+i*86400000)).question);
+ assert.equal(new Set(cycle).size,DEBATE_TOPICS.length,'no repeat within a full pool cycle');
+ for(let i=1;i<cycle.length;i++)assert.notEqual(cycle[i],cycle[i-1],'no immediate repeat');
+ assert.equal(debateForDate(new Date(base+DEBATE_TOPICS.length*86400000)).question,cycle[0],'pool cycles after exhaustion');
+ // UI wiring: dynamic topic, per-date votes, no hardcoded stuck question
+ const appD=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const idxD=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+ const swD=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+ assert(!appD.includes('Bigger models or better agents? Tap to vote'),'hardcoded debate gone from app');
+ assert(!idxD.includes('Bigger models or better agents? Vote'),'hardcoded debate gone from sidebar');
+ assert(appD.includes('debateForDate()')&&appD.includes('neural_debate_votes'),'date-driven debate + per-date votes');
+ assert(appD.includes('new debate every day (IST)')&&appD.includes('Yesterday:'),'honest date + yesterday labelling');
+ assert(appD.includes('esc(d.question)')&&appD.includes('esc(d.optionA)'),'debate text escaped');
+ assert(idxD.includes('app.js?v=20261222d')&&swD.includes("VERSION='20261222d'"),'v20261222d asset + SW match');
+ console.log('v20261222d daily-debate rotation tests passed');
 }

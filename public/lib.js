@@ -458,4 +458,84 @@ function parseTriedIt(content){
  return out.tried?out:null;
 }
 
-if(typeof module!=='undefined')module.exports={TRIED_PREFIX,TRIED_FIELD_MAX,buildTriedIt,isTriedIt,parseTriedIt,ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};
+/* Tried-it grouping (v20261222b, George Yu follow-up): three people post
+   about the same model release in three separate posts — their hands-on
+   notes should still read together. Grouping is deliberately conservative
+   to avoid false matches: only known AI model/product names count (never
+   generic words like "model", "agent" or "release"), and a versioned
+   mention (GPT-5, Claude Sonnet 4.5) only groups with the exact same
+   version — never with a different version or a bare family mention.
+   Bare family mentions (Claude, Gemini) group with bare mentions of the
+   same family and are labelled as related, not as the same release. */
+const TRIED_FAMILIES=[
+ ['gpt','GPT',/\b(?:chatgpt|gpt)[-\s]?(\d+(?:\.\d+)?[a-z]?)?\b/gi],
+ ['claude','Claude',/\bclaude(?:\s+(sonnet|opus|haiku))?(?:\s+(\d+(?:\.\d+)?))?\b/gi],
+ ['gemini','Gemini',/\bgemini(?:\s+(\d+(?:\.\d+)?))?(?:\s+(pro|flash|ultra|nano))?\b/gi],
+ ['llama','Llama',/\bllama[-\s]?(\d+(?:\.\d+)?)?\b/gi],
+ ['grok','Grok',/\bGrok(?:[-\s](\d+(?:\.\d+)?))?\b/g],
+ ['deepseek','DeepSeek',/\bdeepseek[-\s]?([rv]\d+(?:\.\d+)?)?\b/gi],
+ ['mistral','Mistral',/\bmistral(?:\s+(large|medium|small|nemo|codestral))?(?:\s+(\d+(?:\.\d+)?))?\b/gi],
+ ['qwen','Qwen',/\bqwen[-\s]?(\d+(?:\.\d+)?)?\b/gi],
+ ['kimi','Kimi',/\bkimi(?:\s+(k\d+))?\b/gi],
+ ['glm','GLM',/\bglm[-\s](\d+(?:\.\d+)?)\b/gi],
+ ['phi','Phi',/\bphi[-\s](\d+(?:\.\d+)?)\b/gi],
+ ['sora','Sora',/\bsora(?:\s+(\d+))?\b/gi],
+ ['veo','Veo',/\bveo(?:\s+(\d+(?:\.\d+)?))?\b/gi],
+ ['imagen','Imagen',/\bimagen(?:\s+(\d+))?\b/gi],
+ ['dalle','DALL·E',/\bdall[-\s·]?e(?:\s+(\d+))?\b/gi],
+ ['flux','FLUX',/\bflux[.\s](\d+(?:\.\d+)?)\b/gi],
+ ['stable-diffusion','Stable Diffusion',/\bstable\s+diffusion(?:\s+(xl|3(?:\.\d+)?))?\b/gi],
+ ['midjourney','Midjourney',/\bmidjourney(?:\s+v?(\d+(?:\.\d+)?))?\b/gi],
+ ['runway','Runway',/\brunway(?:\s+(gen[-\s]?\d+))?\b/gi],
+ ['kling','Kling',/\bkling(?:\s+(\d+(?:\.\d+)?))?\b/gi],
+ ['whisper','Whisper',/\bwhisper(?:\s+(large|medium|small|turbo))?\b/gi],
+ ['elevenlabs','ElevenLabs',/\belevenlabs\b/gi],
+ ['perplexity','Perplexity',/\bperplexity\b/gi],
+ ['notebooklm','NotebookLM',/\bnotebooklm\b/gi],
+ ['codex','Codex',/\bcodex\b/gi],
+ ['copilot','Copilot',/\bCopilot\b/g],
+ ['cursor','Cursor',/\bCursor(?:\s+(?:AI|editor|IDE|agent))?\b/g],
+ ['suno','Suno',/\bsuno(?:\s+v?(\d+(?:\.\d+)?))?\b/gi],
+ ['minimax','MiniMax',/\bminimax\b/gi],
+ ['hunyuan','Hunyuan',/\bhunyuan\b/gi],
+];
+function triedGroupKeys(post){
+ const raw=typeof post==='string'?post:[post&&post.topic,post&&post.content].filter(Boolean).join(' ');
+ const text=decodeEntities(raw);
+ const out=new Map();
+ for(const [family,label,re] of TRIED_FAMILIES){
+  re.lastIndex=0;let m;
+  while((m=re.exec(text))){
+   const variant=m.slice(1).filter(Boolean).join(' ').toLowerCase().replace(/\s+/g,' ').trim();
+   const key=family+'|'+variant;
+   if(!out.has(key))out.set(key,{family,label,variant,key,
+    display:!variant?label:(/^\d/.test(variant)&&['gpt','llama','glm','phi'].includes(family)
+     ?label+'-'+variant:label+' '+variant.replace(/\b\w/g,c=>c.toUpperCase()))});
+   if(m[0]==='')re.lastIndex++;
+  }
+ }
+ return [...out.values()];
+}
+/* Returns the shared model/product label if two posts group together,
+   else null. Exact key (family+variant) must match — so GPT-5 never
+   groups with GPT-4o or with a bare "GPT" mention. */
+function triedRelatedLabel(a,b){
+ const kb=new Set(triedGroupKeys(b).map(k=>k.key));
+ const hit=triedGroupKeys(a).find(k=>kb.has(k.key));
+ return hit?hit.display:null;
+}
+
+/* Feed posts stored before the pipeline decoded RSS entities can carry
+   raw codes like &#8217; — decode for display only (callers still esc()
+   afterwards, so decoded < > & stay inert). &amp; last: no double-decode. */
+const NAMED_ENTITIES={quot:'"',apos:"'",nbsp:' ',hellip:'…',mdash:'—',ndash:'–',lsquo:'‘',rsquo:'’',ldquo:'“',rdquo:'”',laquo:'«',raquo:'»',copy:'©',reg:'®',trade:'™',deg:'°',middot:'·',bull:'•',eacute:'é'};
+function decodeEntities(s){
+ const cp=n=>(Number.isInteger(n)&&n>31&&n<0x110000&&!(n>=0xd800&&n<=0xdfff))?String.fromCodePoint(n):' ';
+ return String(s??'')
+  .replace(/&#x([0-9a-f]+);/gi,(_,h)=>cp(parseInt(h,16)))
+  .replace(/&#(\d+);/g,(_,n)=>cp(+n))
+  .replace(/&([a-z]+);/gi,(m,name)=>NAMED_ENTITIES[name.toLowerCase()]??m)
+  .replace(/&amp;/g,'&');
+}
+
+if(typeof module!=='undefined')module.exports={decodeEntities,TRIED_PREFIX,TRIED_FIELD_MAX,buildTriedIt,isTriedIt,parseTriedIt,triedGroupKeys,triedRelatedLabel,ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};

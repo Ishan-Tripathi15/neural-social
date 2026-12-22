@@ -754,7 +754,7 @@ function postHtml(p){postCache.set(p.id,p);
   <div class="post-head"><b>${esc(isMe?(myProfile.display_name||nameFor(h)):nameFor(h))}</b>${(isMe&&isVerified())||verifiedHandles.has(h)?'<span class="verified" title="Verified on Neural" aria-label="Verified">✓</span>':p.is_ai_generated?'<span class="badge" title="AI voice">✦</span>':''}<span class="handle">${esc(h)}</span><span class="time">· ${relTime(p.created_at)}</span>${p.edited_at?'<span class="edited-label" title="Edited">· edited</span>':''}
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="dm-mini-btn" data-dm="${esc(h)}" data-author="${p.author_id||''}" aria-label="Message ${esc(h)}" title="Message ${esc(h)}">✉</button><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button><button class="mute-btn" data-act="mute" data-id="${p.id}" data-handle="${esc(h)}" aria-label="Mute ${esc(h)}" title="Mute ${esc(h)}">🔇</button>`}</div>
-  <p>${esc(p.content)}</p>
+  <p>${esc(decodeEntities(p.content))}</p>
   ${safeHttpsUrl(p.image_url)?`<img class="post-image" src="${esc(safeHttpsUrl(p.image_url))}" alt="Post image" loading="lazy" decoding="async">`:''}
   ${safeHttpsUrl(p.source_url)?`<a class="source" href="${esc(safeHttpsUrl(p.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}
   <div class="actions">
@@ -976,6 +976,29 @@ function triedNoteHtml(c){
   ${row('Tried',parsed.tried,'')}${row('Worked',parsed.worked,'ok')}${row('Broke',parsed.broke,'bad')}
  </div></div>`;
 }
+/* Grouping (v20261222b): notes from OTHER posts about the same
+   model/product read together here, labelled with their source post.
+   Matching is conservative (lib.js triedRelatedLabel: known model names,
+   exact version). Loaded only when the panel opens — feed stays fast.
+   Scans the latest 100 posts, shows at most 20 related notes. */
+async function loadTriedRelated(id,box){
+ const slot=box.querySelector('.tried-related');if(!slot)return;
+ const cur=postCache.get(id);if(!cur){slot.remove();return}
+ try{
+  const cand=await api(`/rest/v1/posts?select=id,content,topic,author_label,created_at&id=neq.${id}&order=created_at.desc,id.desc&limit=100`);
+  const rel=(Array.isArray(cand)?cand:[]).map(p=>({p,label:triedRelatedLabel(cur,p)})).filter(x=>x.label).slice(0,12);
+  if(!rel.length){slot.remove();return}
+  const notes=await api(`/rest/v1/comments?select=id,post_id,author_id,content,created_at,profiles(handle)&post_id=in.(${rel.map(x=>x.p.id).join(',')})&order=created_at.desc&limit=100`);
+  const byId=new Map(rel.map(x=>[x.p.id,x]));
+  const rows=(Array.isArray(notes)?notes:[]).filter(c=>isTriedIt(c.content)&&byId.has(c.post_id)).slice(0,20);
+  if(!box.isConnected||box.hidden)return;
+  if(!rows.length){slot.remove();return}
+  const labels=[...new Set(rows.map(c=>byId.get(c.post_id).label))].join(', ');
+  slot.innerHTML=`<div class="tried-related-head"><b>Also tried on related posts</b><span>${rows.length>=20?'latest 20':rows.length} note${rows.length===1?'':'s'} · same ${esc(labels)}, different posts</span></div>`
+   +rows.map(c=>{const s=byId.get(c.post_id),snip=decodeEntities(s.p.content);
+     return `<div class="tried-related-item"><button type="button" class="tried-source" data-tried-jump="${s.p.id}">on ${esc(s.p.author_label||'@member')}’s post: “${esc(snip.slice(0,90))}${snip.length>90?'…':''}” ↗</button>${triedNoteHtml(c)}</div>`}).join('');
+ }catch{if(box.isConnected&&!box.hidden)slot.innerHTML='<p class="tried-empty">Could not load related tried-it notes.</p>'}
+}
 async function toggleTried(id,btn){
  const article=btn.closest('.post'),box=article?.querySelector('.tried-box');if(!box)return;
  if(!box.hidden){box.hidden=true;btn.classList.remove('tried-open');return}
@@ -1000,7 +1023,16 @@ async function toggleTried(id,btn){
    <label>What broke? <span>(optional)</span><input name="broke" maxlength="${TRIED_FIELD_MAX}" placeholder="e.g. Hallucinated refund policy twice" autocomplete="off"></label>
    <div class="tried-row"><span class="tried-hint" role="status"></span><button type="submit" disabled>Post tried-it</button></div>
   </form>`;
- box.innerHTML=head+list+formHtml;
+ const curPost=postCache.get(id);
+ const relatedHtml=(id>0&&curPost&&triedGroupKeys(curPost).length)
+  ?'<div class="tried-related"><p class="tried-empty">Checking related posts for tried-it notes…</p></div>':'';
+ box.innerHTML=head+list+relatedHtml+formHtml;
+ box.onclick=ev=>{const j=ev.target.closest('[data-tried-jump]');if(!j)return;
+  const el=document.querySelector(`.post[data-id="${j.dataset.triedJump}"]`);
+  if(el&&el!==article){el.scrollIntoView({behavior:'smooth',block:'start'});
+   el.classList.add('tried-flash');setTimeout(()=>el.classList.remove('tried-flash'),1600)}
+  else if(!el)location.hash='post-'+j.dataset.triedJump};
+ if(relatedHtml)loadTriedRelated(id,box);
  const form=box.querySelector('.tried-form');if(!form)return;
  const send=form.querySelector('button[type="submit"]'),hint=form.querySelector('.tried-hint');
  const check=()=>{
@@ -1064,7 +1096,7 @@ function renderLivePulse(){
  const card=$('#livePulse'),rowsEl=$('#livePulseRows');if(!card||!rowsEl)return;
  if(!pulseRows.length){card.hidden=true;return}
  card.hidden=false;
- rowsEl.innerHTML=pulseRows.slice(0,3).map(r=>`<article class="pulse-row" style="--persona:${esc(colorFor(r.author_label))}">${avatar(r.author_label)}<div class="pulse-row-main"><div class="pulse-row-head"><b>${esc(nameFor(r.author_label))}</b><span class="handle">${esc(r.author_label)}</span><span class="ai-tag">AI</span><span class="time">· ${formatSecondsAgo((Date.now()-new Date(r.created_at))/1e3)}</span></div><p>${esc(r.content)}</p>${safeHttpsUrl(r.source_url)?`<a class="source" href="${esc(safeHttpsUrl(r.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}</div></article>`).join('');
+ rowsEl.innerHTML=pulseRows.slice(0,3).map(r=>`<article class="pulse-row" style="--persona:${esc(colorFor(r.author_label))}">${avatar(r.author_label)}<div class="pulse-row-main"><div class="pulse-row-head"><b>${esc(nameFor(r.author_label))}</b><span class="handle">${esc(r.author_label)}</span><span class="ai-tag">AI</span><span class="time">· ${formatSecondsAgo((Date.now()-new Date(r.created_at))/1e3)}</span></div><p>${esc(decodeEntities(r.content))}</p>${safeHttpsUrl(r.source_url)?`<a class="source" href="${esc(safeHttpsUrl(r.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}</div></article>`).join('');
 }
 async function fetchPulse(){
  try{
@@ -1108,7 +1140,7 @@ function openReader(id){
  ov.innerHTML=`<article class="reader-card"><button type="button" class="reader-close" aria-label="Close reader">×</button>
   <div class="reader-kicker">✦ Neural Reader · ${esc(p.topic||'AI')}</div>
   <div class="reader-author">${avatar(p.author_label||'@member')}<div><b>${esc(nameFor(p.author_label||'@member'))}</b><small>${esc(p.author_label||'')} · ${relTime(p.created_at)} ago${p.is_ai_generated?' · AI voice':''}</small></div></div>
-  <p>${esc(p.content)}</p>
+  <p>${esc(decodeEntities(p.content))}</p>
   ${safeHttpsUrl(p.source_url)?`<a class="source" href="${esc(safeHttpsUrl(p.source_url))}" target="_blank" rel="noopener noreferrer">↗ Open source</a>`:''}
   <div class="reader-foot"><span>Esc to close</span><button type="button" class="reader-share">Share post ↗</button></div></article>`;
  document.body.append(ov);requestAnimationFrame(()=>ov.classList.add('in'));

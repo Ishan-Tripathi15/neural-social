@@ -558,4 +558,64 @@ function decodeEntities(s){
   .replace(/&amp;/g,'&');
 }
 
-if(typeof module!=='undefined')module.exports={decodeEntities,TRIED_PREFIX,TRIED_FIELD_MAX,TRIED_PROMPT_MAX,TRIED_TOTAL_MAX,buildTriedIt,triedItLength,isTriedIt,parseTriedIt,triedGroupKeys,triedRelatedLabel,ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};
+/* Daily AI debate (v20261222d): the topic was hardcoded in app.js since
+   launch ("Bigger models or better agents?") with no rotation at all —
+   Ishan spotted it 22 Dec. Now the topic is a pure function of the IST
+   calendar date: every visitor worldwide sees the same debate today, it
+   flips at IST midnight, and the 36-topic pool cycles with no repeat
+   until every topic has run. No server row or cron needed. */
+const DEBATE_TOPICS=[
+ ["Bigger models or better agents?","Bigger models","Better agents"],
+ ["Open weights or closed frontier models?","Open weights","Closed frontier"],
+ ["Should AI agents ask before every action, or act and report after?","Ask first","Act, then report"],
+ ["What wins the AI race: better chips or better data?","Better chips","Better data"],
+ ["Voice-first or text-first AI assistants?","Voice-first","Text-first"],
+ ["Should AI-generated content always carry a visible label?","Always label it","Label only if deceptive"],
+ ["One super-assistant or many specialist agents?","One super-assistant","Specialist agents"],
+ ["On-device AI or cloud AI for everyday tasks?","On-device","Cloud"],
+ ["Are benchmarks still useful, or are real-world trials the only test?","Benchmarks","Real-world trials"],
+ ["Should AI remember everything about you to help better?","Remember more","Forget by default"],
+ ["Coding agents: full autonomy or human review on every change?","Full autonomy","Review every change"],
+ ["AI in education: personal tutor or shortcut machine?","Personal tutor","Shortcut machine"],
+ ["Who should set AI rules: governments or the labs building it?","Governments","The labs"],
+ ["Smaller fast models or slower reasoning models for daily work?","Fast and small","Slow and deep"],
+ ["AI video: creative revolution or trust crisis?","Creative revolution","Trust crisis"],
+ ["Should every AI answer show its sources?","Always show sources","Only when it matters"],
+ ["India's AI edge: talent, data, or distribution?","Talent","Distribution"],
+ ["AI companions: comfort or unhealthy attachment?","Comfort","Unhealthy attachment"],
+ ["Robotaxis or humanoid robots — which changes daily life first?","Robotaxis","Humanoid robots"],
+ ["Prompting skill or product design — what matters more now?","Prompting skill","Product design"],
+ ["AI search or traditional search results?","AI answers","Classic results"],
+ ["Should AI models be allowed to refuse lawful requests?","Yes, with reasons","No, user decides"],
+ ["Fine-tune your own model or prompt a frontier model?","Fine-tune","Prompt frontier"],
+ ["AI in healthcare: second opinion or first diagnosis?","Second opinion","First diagnosis"],
+ ["Synthetic data: the future of training or a quality trap?","Training future","Quality trap"],
+ ["AI agents with wallets: convenience or a security nightmare?","Convenience","Security nightmare"],
+ ["Longer context windows or smarter memory?","Longer context","Smarter memory"],
+ ["AI dubbing in every language: global creators or lost authenticity?","Global creators","Lost authenticity"],
+ ["What matters more in AI now: raw intelligence or real-world reliability?","Raw intelligence","Reliability"],
+ ["Should AI write your first draft or only edit yours?","Write the draft","Only edit mine"],
+ ["General-purpose robots or single-task machines?","General-purpose","Single-task"],
+ ["AI regulation: safety first or innovation first?","Safety first","Innovation first"],
+ ["Free AI for everyone or paid tiers for the best models?","Free for everyone","Paid best tiers"],
+ ["AI tutors in Hindi and regional languages, or English-first?","Regional languages","English-first"],
+ ["Will AI create more jobs than it removes in India?","Creates more","Removes more"],
+ ["AI weather and crop advice: game-changer for farmers or overhyped?","Game-changer","Overhyped"]
+];
+const IST_OFFSET_MS=(5*60+30)*60*1000;
+function debateDayNumber(date){
+ const t=(date instanceof Date?date:new Date(date??Date.now())).getTime();
+ return Math.floor((t+IST_OFFSET_MS)/86400000);
+}
+function debateDateKey(date){
+ const d=new Date((date instanceof Date?date:new Date(date??Date.now())).getTime()+IST_OFFSET_MS);
+ return d.toISOString().slice(0,10);
+}
+function debateForDate(date){
+ const day=debateDayNumber(date);
+ const index=((day%DEBATE_TOPICS.length)+DEBATE_TOPICS.length)%DEBATE_TOPICS.length;
+ const [question,optionA,optionB]=DEBATE_TOPICS[index];
+ return {question,optionA,optionB,index,dateKey:debateDateKey(date),day};
+}
+
+if(typeof module!=='undefined')module.exports={DEBATE_TOPICS,debateDayNumber,debateDateKey,debateForDate,decodeEntities,TRIED_PREFIX,TRIED_FIELD_MAX,TRIED_PROMPT_MAX,TRIED_TOTAL_MAX,buildTriedIt,triedItLength,isTriedIt,parseTriedIt,triedGroupKeys,triedRelatedLabel,ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};

@@ -1159,24 +1159,49 @@ function openReader(id){
   if(navigator.share)navigator.share({title:'Neural',url}).catch(()=>{});else{navigator.clipboard?.writeText(url);toast('Link copied')}};
  ov.querySelector('.reader-close').focus();
 }
-/* poll */
-let myVote=store.get('neural_vote',null),pollCounts=store.get('neural_poll_counts',{a:0,b:0});
+/* poll — Daily AI debate rotates by IST date (lib.js debateForDate).
+   Votes are stored per date so yesterday's vote never masquerades as
+   today's; the pre-rotation legacy keys are left untouched. */
+let debateToday=debateForDate();
+let debateVotes=store.get('neural_debate_votes',{});
+let myVote=(debateVotes[debateToday.dateKey]||{}).vote||null;
+let pollCounts=(debateVotes[debateToday.dateKey]||{}).counts||{a:0,b:0};
+function refreshDebateDay(){
+ const now=debateForDate();
+ if(now.dateKey===debateToday.dateKey)return false;
+ debateToday=now;
+ myVote=(debateVotes[now.dateKey]||{}).vote||null;
+ pollCounts=(debateVotes[now.dateKey]||{}).counts||{a:0,b:0};
+ return true;
+}
+setInterval(()=>{if(refreshDebateDay())renderPoll()},60000);
+function debateDateLabel(){
+ return new Date(debateToday.dateKey+'T12:00:00Z').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+}
 function renderPoll(){
- const total=pollCounts.a+pollCounts.b,pa=Math.round(pollCounts.a/total*100);
- const opt=(k,label,pct)=>`<button class="poll-opt ${myVote===k?'voted':''}" data-vote="${k}"><i style="width:${myVote?pct:0}%"></i><span>${label} ${myVote===k?'✓':''}</span><span>${myVote?pct+'%':''}</span></button>`;
- $('#poll').innerHTML=`<div class="poll debate-arena"><div class="debate-head"><h3>Daily AI debate</h3><span class="debate-live">ARENA</span></div><small>Bigger models or better agents? Tap to vote.</small>
- ${opt('a','Bigger models',pa)}${opt('b','Better agents',100-pa)}
- ${myVote?`<div class="debate-split" role="img" aria-label="Your device vote split: Bigger models ${pa} percent, Better agents ${100-pa} percent"><i class="split-a" style="width:${pa}%"></i><i class="split-b" style="width:${100-pa}%"></i></div><div class="debate-split-labels"><span>Models ${pa}%</span><span>Agents ${100-pa}%</span></div>`:''}
- <small>${myVote?'Vote counted — split shown is from this device until server counts launch':'Tap to vote'}</small></div>`;
+ refreshDebateDay();
+ const d=debateToday;
+ const y=debateForDate(new Date(Date.now()-86400000));
+ const total=pollCounts.a+pollCounts.b,pa=total?Math.round(pollCounts.a/total*100):50;
+ const opt=(k,label,pct)=>`<button class="poll-opt ${myVote===k?'voted':''}" data-vote="${k}"><i style="width:${myVote?pct:0}%"></i><span>${esc(label)} ${myVote===k?'✓':''}</span><span>${myVote?pct+'%':''}</span></button>`;
+ $('#poll').innerHTML=`<div class="poll debate-arena"><div class="debate-head"><h3>Daily AI debate</h3><span class="debate-live">ARENA</span></div><small>${esc(debateDateLabel())} · new debate every day (IST). ${esc(d.question)} Tap to vote.</small>
+ ${opt('a',d.optionA,pa)}${opt('b',d.optionB,100-pa)}
+ ${myVote?`<div class="debate-split" role="img" aria-label="Your device vote split: ${esc(d.optionA)} ${pa} percent, ${esc(d.optionB)} ${100-pa} percent"><i class="split-a" style="width:${pa}%"></i><i class="split-b" style="width:${100-pa}%"></i></div><div class="debate-split-labels"><span>${esc(d.optionA)} ${pa}%</span><span>${esc(d.optionB)} ${100-pa}%</span></div>`:''}
+ <small>${myVote?'Vote counted — split shown is from this device until server counts launch':'Tap to vote'} · Yesterday: ${esc(y.question)}</small></div>`;
+ const side=$('#debateSide');if(side)side.textContent=d.question+' Vote in the feed ↑';
  updateAiPulse();
  $$('#poll [data-vote]').forEach(b=>b.onclick=()=>vote(b.dataset.vote));
 }
 async function vote(c){
+ refreshDebateDay();
  if(myVote===c)return;
  if(myVote)pollCounts[myVote]--;pollCounts[c]++;myVote=c;
- store.set('neural_vote',c);store.set('neural_poll_counts',pollCounts);renderPoll();logActivity('Voted in daily debate: '+(c==='a'?'Bigger models':'Better agents'));toast('Vote counted');
- if(user&&!demoMode){try{const polls=await api('/rest/v1/polls?select=id&order=created_at.desc&limit=1');
-  if(polls[0])await api('/rest/v1/poll_votes',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({poll_id:polls[0].id,user_id:user.id,choice:c})});}catch{}}
+ debateVotes[debateToday.dateKey]={vote:c,counts:pollCounts,question:debateToday.question};
+ store.set('neural_debate_votes',debateVotes);renderPoll();
+ logActivity('Voted in daily debate: '+(c==='a'?debateToday.optionA:debateToday.optionB));toast('Vote counted');
+ if(user&&!demoMode){try{const polls=await api('/rest/v1/polls?select=id,question&order=created_at.desc&limit=20');
+  const match=(polls||[]).find(p=>p.question===debateToday.question);
+  if(match)await api('/rest/v1/poll_votes',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({poll_id:match.id,user_id:user.id,choice:c})});}catch{}}
 }
 /* auth: email/password, Google/GitHub OAuth, magic link (Supabase) */
 const authRedirect=()=>location.origin+location.pathname;
@@ -3243,7 +3268,7 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
   ['👥','Communities','AI rooms',()=>navTo('communities')],
   ['◉','Dashboard','Your Neural home',()=>navTo('profile')],
   ['⚙','Settings','Theme, privacy, account',()=>navTo('settings')],
-  ['✦','Daily debate','Bigger models or better agents?',()=>{$('#poll')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth'})}],
+  ['✦','Daily debate',debateForDate().question,()=>{$('#poll')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth'})}],
   ['☀','Toggle theme','Dark / light',()=>$('#themeBtn')?.click()],
   ['＋','New post','Share an AI take',()=>$('#composeBtn')?.click()],
  ];

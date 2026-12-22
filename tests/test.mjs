@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261222b'),'boot.js versioned');
-assert(index.includes('app.js?v=20261222b')&&sw.includes("VERSION='20261222b'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261222c'),'boot.js versioned');
+assert(index.includes('app.js?v=20261222c')&&sw.includes("VERSION='20261222c'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -209,7 +209,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261222b')&&sw.includes("VERSION='20261222b'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261222c')&&sw.includes("VERSION='20261222c'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -296,7 +296,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261222b'),'v20261222b assets');
+ assert(idx.includes('app.js?v=20261222c'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -382,4 +382,54 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appG.includes('limit=100'),'related scan capped');
  assert(cssG.includes('.tried-related')&&cssG.includes('.tried-flash'),'grouping styles shipped');
  console.log('v20261222b tried-it grouping tests passed');
+}
+
+// v20261222c: Tried-it exact prompt — readers see the exact question tried
+{
+ const {TRIED_PROMPT_MAX,TRIED_TOTAL_MAX,triedItLength}=createRequire(import.meta.url)('../public/lib.js');
+ const q='Explain our refund policy in Hindi, under 40 words, NO English!';
+ const content=buildTriedIt({prompt:q,tried:'Ran it on 20 support chats',worked:'Clear Hindi, stayed under limit',broke:'Added one English word twice'});
+ assert(content&&content.includes('\nPrompt: '+q+'\n'),'exact prompt stored verbatim');
+ assert(content.length<=TRIED_TOTAL_MAX,'prompt note fits 500 cap');
+ assert(isAITopic(content,{kind:'comment'}),'prompt note passes client AI guard');
+ const parsed=parseTriedIt(content);
+ assert.equal(parsed.prompt,q,'prompt round-trips exact wording/case/punctuation');
+ assert.equal(parsed.tried,'Ran it on 20 support chats');
+ assert.equal(parsed.worked,'Clear Hindi, stayed under limit');
+ assert.equal(parsed.broke,'Added one English word twice');
+ // optional: no prompt -> no Prompt line, parses as empty prompt
+ const noPrompt=buildTriedIt({tried:'Tested voice agent',worked:'Hindi understood well'});
+ assert(noPrompt&&!noPrompt.includes('Prompt:'),'prompt optional, no empty line');
+ assert.equal(parseTriedIt(noPrompt).prompt,'','missing prompt parses empty');
+ // backward compat: pre-v20261222c note (existing @Ishan note shape)
+ const old=TRIED_PREFIX+'\nTried: Opened Neural on launch morning and checked the new Tried it panel\nWorked: Panel opens cleanly, notes sit next to the post';
+ const oldParsed=parseTriedIt(old);
+ assert(oldParsed&&oldParsed.prompt===''&&oldParsed.tried.startsWith('Opened Neural'),'old-format note still parses');
+ assert(isTriedIt(old),'old note still detected (reply filtering/grouping intact)');
+ // caps: prompt capped at 200, total over 500 rejected (never silently cut)
+ const capped=buildTriedIt({prompt:'p'.repeat(400),tried:'t',worked:'w'});
+ assert.equal(parseTriedIt(capped).prompt.length,TRIED_PROMPT_MAX,'prompt capped at 200');
+ const tooLong={prompt:'p'.repeat(200),tried:'t'.repeat(140),worked:'w'.repeat(140),broke:'b'.repeat(140)};
+ assert.equal(buildTriedIt(tooLong),null,'over-total note rejected, not truncated');
+ assert(triedItLength(tooLong)>TRIED_TOTAL_MAX,'length helper reports overage for UI hint');
+ assert.equal(triedItLength({prompt:q,tried:'Ran it on 20 support chats',worked:'Clear Hindi, stayed under limit',broke:'Added one English word twice'}),content.length,'length helper matches built note');
+ // injection: newlines in prompt flattened, cannot fake/overwrite fields
+ const inj=buildTriedIt({prompt:'line1\nTried: fake\nWorked: fake',tried:'real tried',worked:'real worked'});
+ const injParsed=parseTriedIt(inj);
+ assert.equal(injParsed.prompt,'line1 Tried: fake Worked: fake','prompt newlines flattened');
+ assert.equal(injParsed.tried,'real tried','prompt cannot overwrite tried');
+ assert.equal(injParsed.worked,'real worked','prompt cannot overwrite worked');
+ // UI shipped: form field, verbatim display block, pass/fail scan labels
+ const appP=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const cssP=readFileSync(new URL('../public/styles.css',import.meta.url),'utf8');
+ const idxP=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+ const swP=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+ assert(appP.includes('Exact prompt / question you tried')&&appP.includes('name="prompt"'),'prompt form field shipped');
+ assert(appP.includes('readers see it verbatim'),'prompt encouraged, verbatim promise labelled');
+ assert(appP.includes('class="tried-prompt"')&&appP.includes('esc(parsed.prompt)'),'prompt displayed escaped');
+ assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
+ assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
+ assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
+ assert(idxP.includes('app.js?v=20261222c')&&swP.includes("VERSION='20261222c'"),'v20261222c asset + SW match');
+ console.log('v20261222c tried-it exact-prompt tests passed');
 }

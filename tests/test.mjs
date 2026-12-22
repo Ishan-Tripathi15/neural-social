@@ -1,4 +1,4 @@
-import assert from 'node:assert';import {createRequire} from 'node:module';const {isAITopic,guardCheck,matchesQuery,expandQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost}=createRequire(import.meta.url)('../public/lib.js');
+import assert from 'node:assert';import {createRequire} from 'node:module';const {isAITopic,guardCheck,matchesQuery,expandQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost,buildTriedIt,isTriedIt,parseTriedIt,TRIED_PREFIX}=createRequire(import.meta.url)('../public/lib.js');
 // search aliases (existing behaviour)
 assert(matchesQuery({content:'ChatGPT update',topic:'AI'},'gpt'));assert(matchesQuery({content:'OpenAI release',topic:'AI'},'gpt-5'));assert(matchesQuery({content:'Anthropic news',topic:'AI'},'claude'));
 assert(!matchesQuery({content:'voice tools',topic:'AI'},'gpt'));assert.deepEqual(expandQuery('g'),[]);
@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261221f'),'boot.js versioned');
-assert(index.includes('app.js?v=20261221f')&&sw.includes("VERSION='20261221f'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261222a'),'boot.js versioned');
+assert(index.includes('app.js?v=20261222a')&&sw.includes("VERSION='20261222a'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -209,7 +209,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261221f')&&sw.includes("VERSION='20261221f'"),'v20261221f asset + SW match');
+assert(index.includes('app.js?v=20261222a')&&sw.includes("VERSION='20261222a'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -283,7 +283,7 @@ for(const c of posts){
 await assert.rejects(()=>seedPool({url:'https://example.supabase.co',key:'sb_publishable_testonly',rows:seedRows,fetchImpl:mockFetch,log:()=>{}}),/does not bypass RLS/,'seed fails fast on publishable key');
 console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength(pulseSql)+' bytes)');
 
-// v20261221f: search stuck-screen fix (iPhone) regression guards
+// v20261222a: search stuck-screen fix (iPhone) regression guards
 {
  const idx=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
  const appSrc2=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
@@ -296,6 +296,41 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261221f'),'v20261221f assets');
- console.log('v20261221f search stuck-screen regression tests passed');
+ assert(idx.includes('app.js?v=20261222a'),'v20261222a assets');
+ console.log('v20261222a search stuck-screen regression tests passed');
+}
+
+
+// v20261222a: Tried it — hands-on notes on every post (George Yu ask)
+{
+ const content=buildTriedIt({tried:'Ran the new model on Hindi support chats',worked:'Faster replies, tone stayed natural',broke:'Hallucinated refund policy twice'});
+ assert(content&&content.startsWith(TRIED_PREFIX),'tried-it marker prefix');
+ assert(content.length<=500,'tried-it fits comments 500 cap');
+ assert(isAITopic(content,{kind:'comment'}),'tried-it passes client AI guard');
+ assert(isTriedIt(content)&&!isTriedIt('nice post about GPT agents'),'marker detection exact');
+ const parsed=parseTriedIt(content);
+ assert.equal(parsed.tried,'Ran the new model on Hindi support chats');
+ assert.equal(parsed.worked,'Faster replies, tone stayed natural');
+ assert.equal(parsed.broke,'Hallucinated refund policy twice');
+ const noBroke=buildTriedIt({tried:'Tested voice agent on banking calls',worked:'Hindi understood well'});
+ assert(noBroke&&parseTriedIt(noBroke).broke==='','broke optional');
+ assert.equal(buildTriedIt({tried:'only tried'}),null,'worked required');
+ assert.equal(buildTriedIt({}),null,'empty rejected');
+ const long=buildTriedIt({tried:'x'.repeat(400),worked:'y'.repeat(400),broke:'z'.repeat(400)});
+ assert(long&&long.length<=500,'fields capped to fit 500');
+ const nl=buildTriedIt({tried:'line1\nTried: fake',worked:'ok model test'});
+ assert(parseTriedIt(nl).tried==='line1 Tried: fake','newlines flattened, no field injection');
+ const appT=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const cssT=readFileSync(new URL('../public/styles.css',import.meta.url),'utf8');
+ assert(appT.includes('data-act="tried"')&&appT.includes('toggleTried'),'tried-it button + handler');
+ assert(appT.includes('No one has tried this yet — be first.'),'honest empty state');
+ assert(appT.includes('rows.filter(c=>!isTriedIt(c.content))'),'tried notes filtered out of replies');
+ assert(appT.includes('Sign in to share what you tried.'),'guest read, sign-in to add');
+ assert(!appT.includes('triedCount=')&&appT.includes("data-cnt=\"tried\""),'count only from real rows');
+ assert(cssT.includes('.tried-box')&&cssT.includes('.tried-note'),'tried-it styles shipped');
+ const sqlT=readFileSync(new URL('../supabase/tried_it.sql',import.meta.url),'utf8');
+ assert(sqlT.includes('unique (post_id, author_id)'),'v2 SQL one-per-user unique');
+ assert(sqlT.includes('enable row level security')&&sqlT.includes('auth.uid() = author_id'),'v2 SQL RLS own-row');
+ assert(sqlT.includes('do NOT run before'),'v2 SQL marked optional/post-launch');
+ console.log('v20261222a tried-it tests passed');
 }

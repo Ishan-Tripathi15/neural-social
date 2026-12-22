@@ -1,4 +1,4 @@
-import assert from 'node:assert';import {createRequire} from 'node:module';const {isAITopic,guardCheck,matchesQuery,expandQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost,buildTriedIt,isTriedIt,parseTriedIt,TRIED_PREFIX}=createRequire(import.meta.url)('../public/lib.js');
+import assert from 'node:assert';import {createRequire} from 'node:module';const {isAITopic,guardCheck,matchesQuery,expandQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost,decodeEntities,buildTriedIt,isTriedIt,parseTriedIt,TRIED_PREFIX,triedGroupKeys,triedRelatedLabel}=createRequire(import.meta.url)('../public/lib.js');
 // search aliases (existing behaviour)
 assert(matchesQuery({content:'ChatGPT update',topic:'AI'},'gpt'));assert(matchesQuery({content:'OpenAI release',topic:'AI'},'gpt-5'));assert(matchesQuery({content:'Anthropic news',topic:'AI'},'claude'));
 assert(!matchesQuery({content:'voice tools',topic:'AI'},'gpt'));assert.deepEqual(expandQuery('g'),[]);
@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261222a'),'boot.js versioned');
-assert(index.includes('app.js?v=20261222a')&&sw.includes("VERSION='20261222a'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261222b'),'boot.js versioned');
+assert(index.includes('app.js?v=20261222b')&&sw.includes("VERSION='20261222b'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -209,7 +209,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261222a')&&sw.includes("VERSION='20261222a'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261222b')&&sw.includes("VERSION='20261222b'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -296,7 +296,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261222a'),'v20261222a assets');
+ assert(idx.includes('app.js?v=20261222b'),'v20261222b assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -333,4 +333,53 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(sqlT.includes('enable row level security')&&sqlT.includes('auth.uid() = author_id'),'v2 SQL RLS own-row');
  assert(sqlT.includes('do NOT run before'),'v2 SQL marked optional/post-launch');
  console.log('v20261222a tried-it tests passed');
+}
+
+// v20261222b: RSS entity codes (&#8217;) must never show raw in the feed
+{
+ assert.equal(decodeEntities('a16z&#8217;s Martin Casado'),'a16z’s Martin Casado');
+ assert.equal(decodeEntities('&#8216;Dune&#8217; director'),'‘Dune’ director');
+ assert.equal(decodeEntities('hex &#x2019; and &rsquo; named'),'hex ’ and ’ named');
+ assert.equal(decodeEntities('AT&amp;T &amp;#8217; stays literal'),'AT&T &#8217; stays literal');
+ assert.equal(decodeEntities('bad &#99999999; code'),'bad   code');
+ assert.equal(decodeEntities(null),'');
+ const pipe=readFileSync(new URL('../scripts/pipeline.mjs',import.meta.url),'utf8');
+ assert(pipe.includes('decodeEntities')&&pipe.includes('&#(\\d+);'),'pipeline decodes numeric entities at ingest');
+ const appE=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ assert(appE.includes('esc(decodeEntities(p.content))'),'post render decodes then escapes');
+ console.log('v20261222b entity-decode tests passed');
+}
+
+// v20261222b: Tried-it grouping — same model, separate posts, notes together
+{
+ // exact version groups, with a truthful label
+ assert.equal(triedRelatedLabel('GPT-5 is out','I tried GPT-5 on coding'),'GPT-5');
+ assert.equal(triedRelatedLabel('Claude Sonnet 4.5 released','Claude Sonnet 4.5 vs my repo'),'Claude Sonnet 4.5');
+ assert.equal(triedRelatedLabel('DeepSeek R1 weights drop','DeepSeek R1 on my laptop'),'DeepSeek R1');
+ // different versions / tiers never group (no false "same release")
+ assert.equal(triedRelatedLabel('GPT-5 is out','GPT-4o still better for me'),null);
+ assert.equal(triedRelatedLabel('Claude Sonnet 4.5 released','Claude Opus 4.5 thoughts'),null);
+ assert.equal(triedRelatedLabel('Gemini 2.5 Pro benchmarks','Gemini 2.5 Flash is fast'),null);
+ // versioned mention never groups with a bare family mention
+ assert.equal(triedRelatedLabel('GPT-5 is out','ChatGPT memory update'),null);
+ assert.equal(triedRelatedLabel('Sora 2 launch','Sora-style video physics'),null);
+ // bare family mentions group as related (labelled by family only)
+ assert.equal(triedRelatedLabel('Claude feels careful','Claude for writing'),'Claude');
+ assert.equal(triedRelatedLabel({topic:'GPT',content:'agents get useful'},{topic:'AI Trends',content:'GPT benchmarks matter'}),'GPT');
+ // generic words never group; ambiguous lowercase words never group
+ assert.equal(triedRelatedLabel('new model release, agents everywhere','another model release for agents'),null);
+ assert.equal(triedRelatedLabel('the cursor moved on screen','mouse cursor lag in games'),null);
+ assert.equal(triedRelatedLabel('Cursor editor shipped agents','Cursor AI tab completion'),'Cursor');
+ assert.equal(triedRelatedLabel('flux of users grew','user flux this week'),null);
+ // keys are deduped and entity-safe
+ const keys=triedGroupKeys('GPT-5, GPT-5 again, and a16z&#8217;s take');
+ assert.equal(keys.length,1);assert.equal(keys[0].display,'GPT-5');
+ assert.deepEqual(triedGroupKeys('hello world, nice day'),[]);
+ const appG=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const cssG=readFileSync(new URL('../public/styles.css',import.meta.url),'utf8');
+ assert(appG.includes('Also tried on related posts')&&appG.includes('loadTriedRelated'),'related-notes section shipped');
+ assert(appG.includes('data-tried-jump'),'source post jump shipped');
+ assert(appG.includes('limit=100'),'related scan capped');
+ assert(cssG.includes('.tried-related')&&cssG.includes('.tried-flash'),'grouping styles shipped');
+ console.log('v20261222b tried-it grouping tests passed');
 }

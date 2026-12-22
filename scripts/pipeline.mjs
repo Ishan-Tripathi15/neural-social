@@ -21,11 +21,24 @@ if (!live && process.env.GITHUB_ACTIONS) {
   process.exit(1);
 }
 
+const NAMED_ENTITIES = { quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—',
+  ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»',
+  copy: '©', reg: '®', trade: '™', deg: '°', middot: '·', bull: '•', eacute: 'é' };
+// RSS titles (WordPress feeds especially) carry entities like &#8217; —
+// decode them so posts never show raw codes. &amp; goes last so an
+// intentionally escaped &amp;#8217; is not double-decoded.
+const decodeEntities = (s) => s
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => safeCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, n) => safeCodePoint(+n))
+  .replace(/&([a-z]+);/gi, (m, name) => NAMED_ENTITIES[name.toLowerCase()] ?? m)
+  .replace(/&amp;/g, '&');
+const safeCodePoint = (n) =>
+  Number.isInteger(n) && n > 31 && n < 0x110000 && !(n >= 0xd800 && n <= 0xdfff)
+    ? String.fromCodePoint(n) : ' ';
 const pick = (x, t) => {
   const m = x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, 'i'));
-  return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '')
-    .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim() : '';
+  return m ? decodeEntities(m[1].replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ''))
+    .replace(/\s+/g, ' ').trim() : '';
 };
 
 const ROUTES = [

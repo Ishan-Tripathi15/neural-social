@@ -759,6 +759,7 @@ function postHtml(p){postCache.set(p.id,p);
   ${safeHttpsUrl(p.source_url)?`<a class="source" href="${esc(safeHttpsUrl(p.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}
   <div class="actions">
    <button data-act="reply" data-id="${p.id}" aria-label="Reply"><span class="ic">💬</span><span class="cnt" data-cnt="reply">${fmt(base(p.id,1))}</span></button>
+   <button data-act="tried" data-id="${p.id}" class="tried-act" aria-label="Tried it — hands-on experiences with this" title="Tried it — what people actually tried, what worked, what broke"><span class="ic">🧪</span>Tried it<span class="cnt" data-cnt="tried"></span></button>
    <button data-act="reposts" data-id="${p.id}" class="${reposted.has(p.id)?'reposted':''}" aria-label="Repost"><span class="ic">🔁</span><span class="cnt">${fmt(base(p.id,2)+(reposted.has(p.id)?1:0))}</span></button>
    <button data-act="likes" data-id="${p.id}" class="${liked.has(p.id)?'liked':''}" aria-label="Like"><span class="ic">${liked.has(p.id)?'♥':'♡'}</span><span class="cnt">${fmt(base(p.id,3)+(liked.has(p.id)?1:0))}</span></button>
    <button data-act="bookmarks" data-id="${p.id}" class="${saved.has(p.id)?'saved':''}" aria-label="Save"><span class="ic">${saved.has(p.id)?'🔖':'🏷'}</span></button>
@@ -770,6 +771,7 @@ function postHtml(p){postCache.set(p.id,p);
    <button data-act="report" data-id="${p.id}" class="${reported.has(p.id)?'reported':''}" aria-label="${reported.has(p.id)?'Reported':'Report'}" aria-pressed="${reported.has(p.id)}" title="${reported.has(p.id)?'Reported — moderation will review':'Report this post'}"><span class="ic">⚑</span></button>
   </div>
   <div class="comments" id="comments-${p.id}-${instanceSeq++}"></div>
+  <div class="tried-box" hidden></div>
  </div></article>`;
 }
 const skeleton=()=>Array(4).fill('<div class="skeleton"><div class="sk sk-av"></div><div class="sk-lines"><div class="sk sk-line" style="width:38%"></div><div class="sk sk-line" style="width:92%"></div><div class="sk sk-line" style="width:64%"></div></div></div>').join('');
@@ -847,6 +849,7 @@ async function feedClick(e){
  const fb=e.target.closest('[data-follow]');if(fb)return toggleFollow(fb);
  const b=e.target.closest('[data-act]');if(!b)return;const id=+b.dataset.id,act=b.dataset.act;
  if(act==='reply')return toggleComments(id,b);
+ if(act==='tried')return toggleTried(id,b);
  if(act==='share'){const url=location.href.split('#')[0]+'#post-'+id;
   if(navigator.share)navigator.share({title:'Neural',url}).catch(()=>{});else{navigator.clipboard?.writeText(url);toast('Link copied')}return}
  if(act==='report')return openReportModal(id);
@@ -934,7 +937,7 @@ async function toggleComments(id,btn){
  const box=btn.closest('.post')?.querySelector('.comments');if(!box)return;const open=box.classList.toggle('open');if(!open)return;
  box.innerHTML='<p style="color:#71767b;font-size:14px">Loading replies…</p>';
  let rows=[];
- if(!demoMode&&id>0){try{rows=await api(`/rest/v1/comments?select=*,profiles(handle)&post_id=eq.${id}&order=created_at.asc&limit=50`)}catch{rows=null}}
+ if(!demoMode&&id>0){try{rows=await api(`/rest/v1/comments?select=*,profiles(handle)&post_id=eq.${id}&order=created_at.asc&limit=50`);if(Array.isArray(rows))rows=rows.filter(c=>!isTriedIt(c.content))}catch{rows=null}}
  const replyHandle=myHandle();
  box.innerHTML=(rows===null?'<p style="color:#71767b;font-size:14px">Could not load replies — tap Reply again to retry.</p>':rows.length?rows.map(c=>{const ch='@'+(c.profiles?.handle||'member');return `<div class="comment">${avatar(ch)}<div><b>${esc(ch.slice(1))}</b> <span>· ${relTime(c.created_at)}</span><p>${esc(c.content)}</p></div></div>`}).join('')
   :'<p style="color:#71767b;font-size:14px">No replies yet. Start the AI debate.</p>')
@@ -956,6 +959,82 @@ async function toggleComments(id,btn){
    input.value='';hint.textContent='';toast('Reply posted');
    const cnt=btn.querySelector('.cnt');if(cnt)cnt.textContent=fmt(base(id,1)+1);
   }catch(err){const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);toast(ai?ai[0].replace('AI_ONLY:','').trim():'Reply failed');send.disabled=false}};
+}
+
+
+/* "Tried it" (v20261222a): hands-on experience attached to a post —
+   what each person actually tried, what worked, what broke. Real rows
+   only (comments table, structured marker; see lib.js). Guests read,
+   signed-in members add one note per post. No fake counts: the button
+   count appears only after real rows load. */
+function triedNoteHtml(c){
+ const parsed=parseTriedIt(c.content);if(!parsed)return'';
+ const ch='@'+(c.profiles?.handle||'member');
+ const row=(label,val,cls)=>val?`<p class="tried-line ${cls}"><b>${label}</b> ${esc(val)}</p>`:'';
+ return `<div class="tried-note">${avatar(ch)}<div class="tried-note-main">
+  <div class="tried-note-head"><b>${esc(ch.slice(1))}</b><span class="handle">${esc(ch)}</span><span class="time">· ${relTime(c.created_at)}</span><span class="tried-badge">🧪 tried it</span></div>
+  ${row('Tried',parsed.tried,'')}${row('Worked',parsed.worked,'ok')}${row('Broke',parsed.broke,'bad')}
+ </div></div>`;
+}
+async function toggleTried(id,btn){
+ const article=btn.closest('.post'),box=article?.querySelector('.tried-box');if(!box)return;
+ if(!box.hidden){box.hidden=true;btn.classList.remove('tried-open');return}
+ box.hidden=false;btn.classList.add('tried-open');
+ box.innerHTML='<p class="tried-empty">Loading hands-on notes…</p>';
+ let rows=null;
+ if(id>0){
+  try{const all=await api(`/rest/v1/comments?select=id,author_id,content,created_at,profiles(handle)&post_id=eq.${id}&order=created_at.desc&limit=100`);
+   rows=Array.isArray(all)?all.filter(c=>isTriedIt(c.content)):null}catch{rows=null}
+ }
+ if(rows===null){box.innerHTML='<p class="tried-empty">Could not load tried-it notes — tap Tried it again to retry.</p>';return}
+ const cnt=btn.querySelector('[data-cnt="tried"]');if(cnt)cnt.textContent=rows.length?fmt(rows.length):'';
+ const mine=user?rows.find(c=>c.author_id===user.id):null;
+ const head=`<div class="tried-head"><b>🧪 Tried it</b><span>${rows.length?rows.length+' hands-on note'+(rows.length===1?'':'s')+' · experience next to the headline':'No one has tried this yet — be first.'}</span></div>`;
+ const list=rows.map(triedNoteHtml).join('');
+ let formHtml='';
+ if(!user)formHtml='<p class="tried-empty">Sign in to share what you tried.</p>';
+ else if(mine)formHtml='<p class="tried-empty">✓ Your tried-it note is on this post.</p>';
+ else formHtml=`<form class="tried-form" data-tried="${id}">
+   <label>What did you try?<input name="tried" maxlength="${TRIED_FIELD_MAX}" placeholder="e.g. Ran the new model on my Hindi support chats" autocomplete="off"></label>
+   <label>What worked?<input name="worked" maxlength="${TRIED_FIELD_MAX}" placeholder="e.g. Faster replies, tone stayed natural" autocomplete="off"></label>
+   <label>What broke? <span>(optional)</span><input name="broke" maxlength="${TRIED_FIELD_MAX}" placeholder="e.g. Hallucinated refund policy twice" autocomplete="off"></label>
+   <div class="tried-row"><span class="tried-hint" role="status"></span><button type="submit" disabled>Post tried-it</button></div>
+  </form>`;
+ box.innerHTML=head+list+formHtml;
+ const form=box.querySelector('.tried-form');if(!form)return;
+ const send=form.querySelector('button[type="submit"]'),hint=form.querySelector('.tried-hint');
+ const check=()=>{
+  const content=buildTriedIt({tried:form.tried.value,worked:form.worked.value,broke:form.broke.value});
+  if(!content){send.disabled=true;hint.textContent='Fill “tried” and “worked” to post.';return null}
+  const g=guardCheck(content,{kind:'comment'});
+  send.disabled=!g.allowed;
+  hint.textContent=g.allowed?'✓ Hands-on, AI-only':g.reason;
+  hint.className='tried-hint '+(g.allowed?'ok':'warn');
+  return g.allowed?content:null;
+ };
+ form.addEventListener('input',check);check();
+ form.onsubmit=async ev=>{
+  ev.preventDefault();const content=check();if(!content)return;
+  send.disabled=true;send.textContent='Posting…';
+  try{
+   /* one per user per post: re-check right before insert */
+   const existing=await api(`/rest/v1/comments?select=id,author_id,content&post_id=eq.${id}&author_id=eq.${user.id}&limit=20`);
+   if(Array.isArray(existing)&&existing.some(c=>isTriedIt(c.content))){toast('You already shared a tried-it note here');box.hidden=true;btn.classList.remove('tried-open');btn.click();return}
+   const inserted=await api('/rest/v1/comments',{method:'POST',body:JSON.stringify({post_id:id,author_id:user.id,content})});
+   const row=Array.isArray(inserted)&&inserted[0]?inserted[0]:{content,created_at:new Date().toISOString(),author_id:user.id,profiles:{handle:myHandle().slice(1)}};
+   if(!row.profiles)row.profiles={handle:myHandle().slice(1)};
+   form.outerHTML='<p class="tried-empty">✓ Your tried-it note is on this post.</p>';
+   box.querySelector('.tried-head').insertAdjacentHTML('afterend',triedNoteHtml(row));
+   const headSpan=box.querySelector('.tried-head span');
+   const n=rows.length+1;if(headSpan)headSpan.textContent=n+' hands-on note'+(n===1?'':'s')+' · experience next to the headline';
+   if(cnt)cnt.textContent=fmt(n);
+   logActivity('Shared a tried-it note');toast('🧪 Tried-it posted');
+  }catch(err){
+   const m=String(err&&err.message||err);const ai=m.match(/AI_ONLY:[^"\\]+/);const rate=m.match(/NEURAL_RATE:[^"\\]+/);
+   toast(ai?ai[0].replace('AI_ONLY:','').trim():rate?'Slow down — hourly limit reached, try again later':'Tried-it failed — try again');
+   send.disabled=false;send.textContent='Post tried-it';
+  }
+ };
 }
 
 /* AI Pulse live-activity engine (never fabricated activity).

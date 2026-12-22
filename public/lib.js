@@ -423,4 +423,39 @@ function explainPost(post){
   :`Simply put: this post is about ${topic}. ${author} is saying: “${excerpt}”\n\nIn other words, the main point is exactly that${topicNote?' — with this background: '+topicNote:''}${question?'\n\nIt ends by asking for your take, so a good reply shares your view and why.':'\n\nIf you agree or disagree, reply with your take and your reason.'}`;
  return{reply,topic:'explain',prompt};
 }
-if(typeof module!=='undefined')module.exports={ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};
+
+/* "Tried it" hands-on notes (v20261222a, George Yu's LinkedIn ask):
+   experience next to the headline — what each person actually tried
+   with the thing in the post, what worked, what broke.
+   Storage v1 deliberately reuses public.comments (no manual SQL before
+   launch): RLS already forces author_id=auth.uid() (identity cannot be
+   spoofed), the DB rate guard caps comments at 60/hr, the AI guard
+   checks content server-side, guests can read. A structured marker
+   prefix separates tried-it notes from replies; the client filters
+   them out of the reply list and counts them honestly from real rows.
+   One note per user per post is enforced in the UI + a pre-insert
+   check. A dedicated tried_it table (unique post+author, edit/delete
+   policies) is the post-launch v2 — see supabase/tried_it.sql. */
+const TRIED_PREFIX='🧪 Tried it · AI model test';
+const TRIED_FIELD_MAX=140;
+function triedField(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,TRIED_FIELD_MAX)}
+function buildTriedIt(input){
+ const tried=triedField(input&&input.tried),worked=triedField(input&&input.worked),broke=triedField(input&&input.broke);
+ if(!tried||!worked)return null;
+ const lines=[TRIED_PREFIX,'Tried: '+tried,'Worked: '+worked];
+ if(broke)lines.push('Broke: '+broke);
+ const content=lines.join('\n');
+ return content.length<=500?content:null;
+}
+function isTriedIt(content){return String(content||'').startsWith(TRIED_PREFIX)}
+function parseTriedIt(content){
+ if(!isTriedIt(content))return null;
+ const out={tried:'',worked:'',broke:''};
+ for(const line of String(content).split('\n').slice(1)){
+  const m=line.match(/^(Tried|Worked|Broke):\s*(.*)$/);
+  if(m)out[m[1].toLowerCase()]=m[2].trim();
+ }
+ return out.tried?out:null;
+}
+
+if(typeof module!=='undefined')module.exports={TRIED_PREFIX,TRIED_FIELD_MAX,buildTriedIt,isTriedIt,parseTriedIt,ALIASES,AI_TERMS,STRONG_AI_TERMS,MEDIUM_AI_TERMS,CONTEXT_TERMS,BLOCKED_CATEGORIES,HARD_SPAM,guardCheck,isAITopic,expandQuery,matchesQuery,VERIFY_CATEGORIES,isValidProofUrl,safeHttpsUrl,enhancePost,detectEnhanceTopic,isHinglish,neuralAIReply,NEURAL_AI_SUGGESTIONS,explainPost};

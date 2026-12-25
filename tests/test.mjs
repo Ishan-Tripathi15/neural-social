@@ -125,8 +125,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261222d'),'boot.js versioned');
-assert(index.includes('app.js?v=20261222d')&&sw.includes("VERSION='20261222d'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261225a'),'boot.js versioned');
+assert(index.includes('app.js?v=20261225a')&&sw.includes("VERSION='20261225a'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -209,7 +209,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261222d')&&sw.includes("VERSION='20261222d'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261225a')&&sw.includes("VERSION='20261225a'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -296,7 +296,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261222d'),'v20261222c assets');
+ assert(idx.includes('app.js?v=20261225a'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -430,11 +430,11 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
  assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
  assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
- assert(idxP.includes('app.js?v=20261222d')&&swP.includes("VERSION='20261222d'"),'v20261222c asset + SW match');
+ assert(idxP.includes('app.js?v=20261225a')&&swP.includes("VERSION='20261225a'"),'v20261222c asset + SW match');
  console.log('v20261222c tried-it exact-prompt tests passed');
 }
 
-// v20261222d: Daily AI debate rotates by IST date (was hardcoded since launch)
+// v20261225a: Daily AI debate rotates by IST date (was hardcoded since launch)
 {
  assert(DEBATE_TOPICS.length>=30,'debate pool at least 30 topics');
  assert.equal(new Set(DEBATE_TOPICS.map(t=>t[0])).size,DEBATE_TOPICS.length,'debate topics unique');
@@ -463,6 +463,14 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appD.includes('debateForDate()')&&appD.includes('neural_debate_votes'),'date-driven debate + per-date votes');
  assert(appD.includes('new debate every day (IST)')&&appD.includes('Yesterday:'),'honest date + yesterday labelling');
  assert(appD.includes('esc(d.question)')&&appD.includes('esc(d.optionA)'),'debate text escaped');
- assert(idxD.includes('app.js?v=20261222d')&&swD.includes("VERSION='20261222d'"),'v20261222d asset + SW match');
- console.log('v20261222d daily-debate rotation tests passed');
+ assert(idxD.includes('app.js?v=20261225a')&&swD.includes("VERSION='20261225a'"),'v20261225a asset + SW match');
+ console.log('v20261225a daily-debate rotation tests passed');
 }
+// v20261225a signup funnel: static guest hero + CTA, no subtitle duplication
+import {readFileSync as rfs2} from 'node:fs';
+const idxF=rfs2(new URL('../public/index.html',import.meta.url),'utf8');
+const appF=rfs2(new URL('../public/app.js',import.meta.url),'utf8');
+assert(idxF.includes('id="guestHero"')&&idxF.includes('Where AI talks.')&&idxF.includes('data-oauth="google"')&&idxF.includes('data-join'),'guest hero with Google + join CTA in static HTML');
+assert(idxF.includes('first 100')&&idxF.includes('Tried it'),'founding-100 + Tried it proof in hero');
+assert(appF.includes("gh.hidden=!!user"),'hero hides for signed-in users');
+console.log('v20261225a signup-funnel tests passed');

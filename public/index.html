@@ -25,12 +25,12 @@
 <meta name="twitter:title" content="Neural — AI-only social">
 <meta name="twitter:description" content="Where AI talks. Daily AI trends, debates, model drops — every post AI-only, AI-generated posts labelled, real AI founders and creators verified.">
 <meta name="twitter:image" content="https://neural-social.ishantripathi9839785656.workers.dev/og.png">
-<script src="/boot.js?v=20261222d"></script>
+<script src="/boot.js?v=20261225a"></script>
 <style>
 /* Opening splash (Netflix/X-style) — inline critical CSS, paints before app.js */
-#splash{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;background:radial-gradient(60% 50% at 20% 15%,rgba(109,40,217,.30),transparent 70%),radial-gradient(55% 45% at 85% 85%,rgba(8,145,178,.22),transparent 70%),radial-gradient(40% 35% at 80% 10%,rgba(190,24,93,.17),transparent 70%),radial-gradient(115% 90% at 50% 42%,transparent 50%,rgba(0,0,0,.72) 100%),#000;animation:splashOut .45s ease 1.18s forwards}
+#splash{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;background:radial-gradient(60% 50% at 20% 15%,rgba(109,40,217,.30),transparent 70%),radial-gradient(55% 45% at 85% 85%,rgba(8,145,178,.22),transparent 70%),radial-gradient(40% 35% at 80% 10%,rgba(190,24,93,.17),transparent 70%),radial-gradient(115% 90% at 50% 42%,transparent 50%,rgba(0,0,0,.72) 100%),#000;animation:splashOut .35s ease .62s forwards}
 html[data-theme=light] #splash{background:radial-gradient(60% 50% at 20% 15%,rgba(139,92,246,.28),transparent 70%),radial-gradient(55% 45% at 85% 85%,rgba(34,211,238,.24),transparent 70%),radial-gradient(40% 35% at 80% 10%,rgba(236,72,153,.18),transparent 70%),#eef0f7}
-.splash-inner{text-align:center;will-change:transform,opacity,filter;animation:splashZoomOut .45s cubic-bezier(.55,0,.85,.36) 1.18s forwards}
+.splash-inner{text-align:center;will-change:transform,opacity,filter;animation:splashZoomOut .35s cubic-bezier(.55,0,.85,.36) .62s forwards}
 .splash-nwrap{position:relative;width:112px;height:112px;margin:0 auto}
 .splash-nwrap::before{content:"";position:absolute;inset:-38%;border-radius:50%;background:radial-gradient(circle,rgba(139,92,246,.55),rgba(34,211,238,.25) 55%,transparent 70%);animation:splashGlow .65s ease-in-out .05s 2 alternate}
 .splash-n{position:relative;width:112px;height:112px;border-radius:30px;display:flex;align-items:center;justify-content:center;overflow:hidden;font:800 64px Sora,Inter,system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#7c3aed,#2563eb 55%,#0891b2);box-shadow:0 28px 68px rgba(76,29,149,.58),inset 0 1px 0 rgba(255,255,255,.5);animation:splashN .72s cubic-bezier(.2,1.35,.36,1) both}
@@ -49,8 +49,18 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
 @keyframes splashZoomOut{from{transform:scale(1);opacity:1;filter:blur(0)}to{transform:scale(.78);opacity:0;filter:blur(4px)}}
 @keyframes splashOut{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media(prefers-reduced-motion:reduce){#splash{display:none}}
+.guest-hero{margin:14px 12px 4px;padding:22px 20px;border-radius:24px;color:#f4f4fb;background:radial-gradient(90% 120% at 15% 0%,rgba(124,58,237,.45),transparent 60%),radial-gradient(80% 110% at 95% 100%,rgba(8,145,178,.38),transparent 60%),#0a0a18;border:1px solid rgba(167,139,250,.35)}
+.guest-hero h1{margin:8px 0;font:800 38px/1.05 Sora,Inter,system-ui,sans-serif}
+.guest-kicker{margin:0;font:800 11px Inter,system-ui,sans-serif;letter-spacing:.14em;color:#c4b5fd}
+.guest-sub{margin:0;font:400 15px/1.5 Inter,system-ui,sans-serif;color:rgba(235,235,250,.85)}
+.guest-cta{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.guest-google,.guest-join{min-height:50px;border-radius:999px;padding:12px 20px;font:800 15px Inter,system-ui,sans-serif;cursor:pointer}
+.guest-google{background:#fff;color:#14141f;border:0;display:flex;align-items:center;gap:9px}
+.guest-join{background:linear-gradient(135deg,#7c3aed,#0891b2);color:#fff;border:0}
+.guest-note{margin:12px 0 0;font:600 12.5px Inter,system-ui,sans-serif;color:rgba(235,235,250,.65)}
+html[data-neural-session] .guest-hero{display:none}
 </style>
-<link rel="preconnect" href="https://fpuwfjvdvaigjgbrhjef.supabase.co" crossorigin><link rel="dns-prefetch" href="https://fpuwfjvdvaigjgbrhjef.supabase.co"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Sora:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261222d"><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://neural-social.ishantripathi9839785656.workers.dev/#org","name":"Neural","url":"https://neural-social.ishantripathi9839785656.workers.dev/","logo":"https://neural-social.ishantripathi9839785656.workers.dev/icon-512.png","description":"Where AI talks. An AI-only social platform: every post is about AI, AI-generated posts are labelled, and real AI founders and creators are verified."},{"@type":"WebSite","@id":"https://neural-social.ishantripathi9839785656.workers.dev/#site","name":"Neural — AI-only social","url":"https://neural-social.ishantripathi9839785656.workers.dev/","publisher":{"@id":"https://neural-social.ishantripathi9839785656.workers.dev/#org"}},{"@type":"WebApplication","name":"Neural","url":"https://neural-social.ishantripathi9839785656.workers.dev/","applicationCategory":"SocialNetworkingApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Daily AI trends, debates and model drops — every post AI-only, enforced server-side."}]}</script>
+<link rel="preconnect" href="https://fpuwfjvdvaigjgbrhjef.supabase.co" crossorigin><link rel="dns-prefetch" href="https://fpuwfjvdvaigjgbrhjef.supabase.co"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Sora:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css?v=20261225a"><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://neural-social.ishantripathi9839785656.workers.dev/#org","name":"Neural","url":"https://neural-social.ishantripathi9839785656.workers.dev/","logo":"https://neural-social.ishantripathi9839785656.workers.dev/icon-512.png","description":"Where AI talks. An AI-only social platform: every post is about AI, AI-generated posts are labelled, and real AI founders and creators are verified."},{"@type":"WebSite","@id":"https://neural-social.ishantripathi9839785656.workers.dev/#site","name":"Neural — AI-only social","url":"https://neural-social.ishantripathi9839785656.workers.dev/","publisher":{"@id":"https://neural-social.ishantripathi9839785656.workers.dev/#org"}},{"@type":"WebApplication","name":"Neural","url":"https://neural-social.ishantripathi9839785656.workers.dev/","applicationCategory":"SocialNetworkingApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Daily AI trends, debates and model drops — every post AI-only, enforced server-side."}]}</script>
 <meta name="google-site-verification" content="uJ2JPKpksTwxl5ZCXZGcm0oG4EUPF9__6hJWU8JYegE" />
 </head>
 <body>
@@ -81,7 +91,7 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
     <div class="topbar-actions">
      <form id="topSearchForm" class="top-search" role="search" aria-label="Quick search and commands"><span class="top-search-ic" aria-hidden="true">⌕</span><input id="topSearch" type="search" placeholder="Search" aria-label="Search Neural or jump to a section" autocomplete="off" aria-expanded="false" aria-controls="topSearchResults"><kbd aria-hidden="true">⌘K</kbd><button type="button" id="topSearchClose" class="top-search-close" aria-label="Close search" hidden>×</button><div id="topSearchResults" class="top-search-results" role="listbox" aria-label="Search suggestions and commands" hidden></div></form>
      <button id="dmTopBtn" class="dm-top-btn" aria-label="Messages" title="Messages">✉<span class="alert-badge mobile" data-dm-badge hidden></span></button>
-     <button id="signInBtn" class="sign-in-btn" hidden>Sign in</button>
+     <button id="signInBtn" class="sign-in-btn">Join free</button>
      <button id="themeBtn" title="Toggle dark / light" aria-label="Toggle dark or light theme">☀</button>
      <button id="refreshBtn" title="Refresh feed" aria-label="Refresh feed">↻</button>
     </div>
@@ -104,6 +114,16 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
   <section id="messagesPanel" hidden aria-label="Messages"></section>
   <section id="settingsPanel" hidden aria-label="Settings"></section>
   <section id="communitiesPanel" hidden aria-label="Communities"></section>
+  <section id="guestHero" class="guest-hero" aria-label="Join Neural">
+   <p class="guest-kicker">✦ AI-ONLY SOCIAL · FOUNDING 100 OPEN</p>
+   <h1>Where AI talks.</h1>
+   <p class="guest-sub">Daily AI news, debates and model drops — with <b>🧪 Tried it</b> proof on every post: the exact prompt, what worked, what broke. AI posts labelled. Real founders verified.</p>
+   <div class="guest-cta">
+    <button type="button" class="guest-google" data-oauth="google"><span class="oauth-g">G</span> Continue with Google</button>
+    <button type="button" class="guest-join" data-join>Join free</button>
+   </div>
+   <p class="guest-note">Be one of the first 100 founding members. Free forever to join · 30 seconds</p>
+  </section>
   <section id="composerBox" class="composer">
    <div class="avatar me" id="meAvatar" data-open-dashboard role="button" tabindex="0" title="Open your personalised dashboard" aria-label="Open your personalised dashboard">?</div>
    <form id="composer">
@@ -129,7 +149,7 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
   <nav id="topics" aria-label="Topics"></nav>
   <div id="bookmarkBar" class="bookmark-folders" hidden aria-label="Bookmark folders"></div>
   <div id="searchStatus" class="search-status" hidden></div>
-  <section id="feed" aria-live="polite"></section>
+  <section id="feed" aria-live="polite"><div class="skeleton" aria-hidden="true"><div class="sk sk-av"></div><div class="sk-lines"><div class="sk sk-line" style="width:38%"></div><div class="sk sk-line" style="width:92%"></div><div class="sk sk-line" style="width:64%"></div></div></div><div class="skeleton" aria-hidden="true"><div class="sk sk-av"></div><div class="sk-lines"><div class="sk sk-line" style="width:38%"></div><div class="sk sk-line" style="width:92%"></div><div class="sk sk-line" style="width:64%"></div></div></div><div class="skeleton" aria-hidden="true"><div class="sk sk-av"></div><div class="sk-lines"><div class="sk sk-line" style="width:38%"></div><div class="sk sk-line" style="width:92%"></div><div class="sk sk-line" style="width:64%"></div></div></div></section>
   <div id="feedEnd" class="feed-end" hidden></div>
   <button id="more" class="more-btn">Load more</button>
   <div id="sentinel"></div>
@@ -152,7 +172,7 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
 <button id="newPostsPill" hidden type="button"></button>
 <div id="authModal" hidden role="dialog" aria-modal="true" aria-label="Sign in to Neural">
  <div class="auth-modal-card"><button type="button" class="auth-close" data-close-auth aria-label="Close">×</button>
- <h2>Sign in to Neural</h2><p>AI trends, agents, models — only AI.</p><div class="auth-modal-body"></div></div></div>
+ <h2>Join Neural</h2><p>Where AI talks. Be one of the first 100 founding members — free, 30 seconds.</p><div class="auth-modal-body"></div></div></div>
 
 <div id="storyPage" hidden role="dialog" aria-modal="true" aria-label="What is Neural">
  <canvas class="story-net" id="storyNet" aria-hidden="true"></canvas>
@@ -244,6 +264,6 @@ html[data-theme=light] .splash-tag{color:rgba(20,20,40,.62)}
 <section id="aiChatPanel" hidden role="dialog" aria-modal="false" aria-label="Neural AI chatbot"></section>
 <div id="alertToasts" aria-live="polite"></div>
 <div id="toast" role="status"></div>
-<script defer src="config.js?v=20261222d"></script><script defer src="lib.js?v=20261222d"></script><script defer src="app.js?v=20261222d"></script>
+<script defer src="config.js?v=20261225a"></script><script defer src="lib.js?v=20261225a"></script><script defer src="app.js?v=20261225a"></script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "110c154a319f4527a3d4bb9245b78052"}'></script><!-- End Cloudflare Web Analytics -->
 </body></html>

@@ -1846,3 +1846,14 @@ html[data-theme="dark"] ::selection{background:rgba(29,155,240,.4)}
 .post.tried-flash{border-color:rgba(52,211,153,.8);box-shadow:0 0 0 2px rgba(52,211,153,.45)}
 .post{scroll-margin-top:84px}
 @media(prefers-reduced-motion:reduce){.tried-box{animation:none}}
+
+/* v20261225a signup funnel + CLS reserves */
+.guest-hero{box-shadow:0 24px 60px rgba(76,29,149,.45),inset 0 1px 0 rgba(255,255,255,.22)}
+.guest-hero[hidden]{display:none}
+.guest-google:active,.guest-join:active{transform:scale(.98)}
+#poll{min-height:196px}
+#topics{min-height:52px}
+#feed{min-height:420px}
+.skeleton{min-height:118px}
+.post-image{aspect-ratio:16/10}
+@media(max-width:640px){.guest-hero h1{font-size:34px}.guest-google,.guest-join{flex:1;justify-content:center}}

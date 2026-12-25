@@ -1222,7 +1222,7 @@ function openAuthModal(){const m=$('#authModal');if(!m)return;
  clearTimeout(m._exitT);m.classList.remove('overlay-out');
  m.querySelector('.auth-modal-body').innerHTML=authOptionsHtml();m.hidden=false;
  m.classList.add('overlay-in');animatePanelIn(m.querySelector('.auth-modal-card'));
- m.querySelector('input[name=email]')?.focus();mountTurnstile();}
+ if(matchMedia('(pointer:fine)').matches)m.querySelector('input[name=email]')?.focus();mountTurnstile();}
 function closeAuthModal(){const m=$('#authModal');if(!m||m.hidden)return;
  m.classList.add('overlay-out');m.querySelector('.auth-modal-card')?.classList.add('panel-exit');
  clearTimeout(m._exitT);m._exitT=setTimeout(()=>{m.hidden=true;m.classList.remove('overlay-in','overlay-out')},reducedMotion()?0:200)}
@@ -1230,7 +1230,7 @@ document.addEventListener('click',async e=>{
  const oauth=e.target.closest('[data-oauth]');
  if(oauth){if(!cfg.SUPABASE_URL)return toast('Auth not configured');
   location.href=`${cfg.SUPABASE_URL}/auth/v1/authorize?provider=${oauth.dataset.oauth}&redirect_to=${encodeURIComponent(authRedirect())}`;return}
- if(e.target.closest('#signInBtn')){openAuthModal();return}
+ if(e.target.closest('#signInBtn')||e.target.closest('[data-join]')){openAuthModal();return}
  if(e.target.closest('[data-close-auth]')||e.target.id==='authModal'){closeAuthModal();return}
  const magic=e.target.closest('[data-magic]');
  if(magic){const form=magic.closest('form'),em=form.querySelector('input[name=email]').value.trim();
@@ -1304,6 +1304,8 @@ function renderAuth(){try{syncComposerLimit()}catch{}
  $('#meAvatar').outerHTML=user?avatar(h,'me').replace('<div ','<div id="meAvatar" '+dashAttrs+' ')
    :`<div class="avatar me" id="meAvatar" ${dashAttrs} style="background:#333">?</div>`;
  const signIn=$('#signInBtn');if(signIn)signIn.hidden=!!user;
+ const gh=$('#guestHero');if(gh)gh.hidden=!!user;
+ document.documentElement.toggleAttribute('data-neural-session',!!user);
  $('#auth').innerHTML=user
   ?`<div class="user-chip" ${dashAttrs}>${avatar(h)}<div class="chip-text"><b>${esc(myProfile.display_name||h.slice(1))} ${verifiedBadge()}</b><small>${esc(h)}</small><span class="chip-dash">◉ Dashboard ›</span></div><button id="chipMenuBtn" title="Menu" aria-label="Open menu">☰</button><button id="logoutBtn" title="Logout" aria-label="Logout">⎋</button></div>`
   :authOptionsHtml();if(!user)setTimeout(mountTurnstile,0);

@@ -1523,7 +1523,7 @@ function navTo(n,opts={}){
   if(panelWasOpen&&!reducedMotion())setTimeout(reset,430);else reset()}
  /* opts.pop (back button / edge swipe): iOS-style pop only — feed,
     tab, query and scroll position stay exactly as left. */
- document.body.classList.toggle('explore-open',n==='explore');
+ if(n==='explore')openExploreSheet();else if(document.body.classList.contains('explore-open'))closeExploreSheet();
  if(n==='explore'){/* mobile: no autofocus — keyboard over the sheet felt stuck; user taps field when ready */
   if(matchMedia('(min-width:901px)').matches)setTimeout(()=>$('#search').focus(),60);
   window.scrollTo({top:0,behavior:'smooth'})}
@@ -1537,9 +1537,78 @@ function navTo(n,opts={}){
  syncOverlayChrome();
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navTo(b.dataset.nav));
-/* mobile Explore/search sheet must always have a visible way out */
-document.getElementById('exploreClose')?.addEventListener('click',()=>{
- document.activeElement?.blur?.();navTo('home')});
+/* v20261228f: Explore sheet exits — visible Back (sticky), swipe-right/
+   edge-swipe to slide it away, and history so physical back closes the
+   sheet instead of leaving Neural. */
+let explorePopSuppress=false,exploreClosing=false;
+function openExploreSheet(){
+ if(document.body.classList.contains('explore-open'))return;
+ exploreClosing=false;
+ const sheet=document.querySelector('.right');
+ if(sheet){sheet.style.transition='';sheet.style.transform=''}
+ document.body.classList.add('explore-open');
+ try{if(!history.state?.neuralExplore)history.pushState({neuralExplore:1},'','#explore')}catch(e){}
+}
+function closeExploreSheet(opts={}){
+ if(!document.body.classList.contains('explore-open')||exploreClosing)return;
+ exploreClosing=true;
+ document.activeElement?.blur?.();
+ const sheet=document.querySelector('.right');
+ const finish=()=>{document.body.classList.remove('explore-open');exploreClosing=false;
+  if(sheet){sheet.style.transition='';sheet.style.transform=''}};
+ if(sheet&&!reducedMotion()&&matchMedia('(max-width:900px)').matches){
+  sheet.style.transition='transform .32s cubic-bezier(.32,.72,.24,1)';
+  sheet.style.transform='translate3d(100%,0,0)';
+  setTimeout(finish,330);
+ }else finish();
+ if(!opts.fromHistory&&history.state?.neuralExplore){
+  explorePopSuppress=true;history.back();
+  setTimeout(()=>{explorePopSuppress=false},400);
+ }
+}
+window.addEventListener('popstate',()=>{
+ if(explorePopSuppress){explorePopSuppress=false;return}
+ if(document.body.classList.contains('explore-open')){
+  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='home'));
+  closeExploreSheet({fromHistory:true});
+ }
+});
+document.getElementById('exploreClose')?.addEventListener('click',()=>navTo('home',{pop:true}));
+/* swipe-right anywhere on the sheet (edge included): horizontal-dominant
+   drags slide the sheet with the finger; vertical scroll, inputs, buttons
+   and horizontal chip rows are left alone (touch-action:pan-y in CSS). */
+(function(){
+ const sheet=document.querySelector('.right');if(!sheet)return;
+ let drag=null;
+ sheet.addEventListener('pointerdown',e=>{
+  if(!document.body.classList.contains('explore-open')||exploreClosing)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(e.target.closest('input,textarea,select,button,a,[role=button],.explore-personas,#topics,.chips'))return;
+  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,dx:0,dy:0,t:performance.now(),active:false};
+ },{passive:true});
+ sheet.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  drag.dx=e.clientX-drag.sx;drag.dy=e.clientY-drag.sy;
+  if(!drag.active){
+   if(Math.abs(drag.dy)>14&&Math.abs(drag.dy)>=Math.abs(drag.dx)){drag=null;return} /* vertical scroll wins */
+   if(drag.dx>14&&drag.dx>Math.abs(drag.dy)*1.4){drag.active=true;sheet.style.transition='none'}
+   else return;
+  }
+  sheet.style.transform=`translate3d(${Math.max(0,drag.dx)}px,0,0)`;
+ },{passive:true});
+ const end=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const wasActive=drag.active,dx=drag.dx,dt=Math.max(1,performance.now()-drag.t);
+  drag=null;
+  if(!wasActive)return;
+  const velocity=dx/dt; /* px per ms */
+  if(dx>90||(dx>45&&velocity>0.55)){navTo('home',{pop:true})} /* close animates from finger position */
+  else{sheet.style.transition='transform .28s cubic-bezier(.32,.72,.24,1)';
+   sheet.style.transform='translate3d(0,0,0)';
+   setTimeout(()=>{if(!exploreClosing){sheet.style.transition='';sheet.style.transform=''}},300)}
+ };
+ sheet.addEventListener('pointerup',end);sheet.addEventListener('pointercancel',end);
+})();
 /* iOS Liquid Glass tab bar: press, glide, release to select (tap still works) */
 (function(){
  const nav=document.querySelector('.bottom-nav');if(!nav)return;

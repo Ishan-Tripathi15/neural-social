@@ -1881,3 +1881,20 @@ html[data-theme="dark"] ::selection{background:rgba(29,155,240,.4)}
 }
 @keyframes explore-slide-in{from{transform:translate3d(100%,0,0)}to{transform:translate3d(0,0,0)}}
 @media(prefers-reduced-motion:reduce){body.explore-open .right{animation:none}}
+
+/* v20261228g: Explore header row — Back + search side by side, no overlap.
+   The sticky Back pill used to scroll over the search input (placeholder
+   cut on iPhone). Now the whole header row is sticky: Back left (fixed),
+   search flex-1, content scrolls underneath the opaque header. */
+.explore-head{display:contents} /* desktop right rail: layout unchanged */
+@media(max-width:900px){
+ body.explore-open .right{padding-top:0}
+ body.explore-open .explore-head{display:flex;align-items:center;gap:10px;
+  position:sticky;top:0;z-index:6;
+  margin:0 -16px 14px;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;
+  background:var(--bg,#05050d)}
+ body.explore-open .explore-close{position:static;flex:none;margin-bottom:0;
+  padding:10px 16px;white-space:nowrap}
+ body.explore-open .explore-head .searchbox{flex:1 1 auto;min-width:0;margin-bottom:0}
+ body.explore-open .explore-head .searchbox input{min-width:0;text-overflow:ellipsis}
+}

@@ -166,8 +166,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261228i'),'boot.js versioned');
-assert(index.includes('app.js?v=20261228i')&&sw.includes("VERSION='20261228i'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261228j'),'boot.js versioned');
+assert(index.includes('app.js?v=20261228j')&&sw.includes("VERSION='20261228j'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -256,7 +256,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261228i')&&sw.includes("VERSION='20261228i'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261228j')&&sw.includes("VERSION='20261228j'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -343,7 +343,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261228i'),'v20261222c assets');
+ assert(idx.includes('app.js?v=20261228j'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -477,7 +477,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
  assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
  assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
- assert(idxP.includes('app.js?v=20261228i')&&swP.includes("VERSION='20261228i'"),'v20261222c asset + SW match');
+ assert(idxP.includes('app.js?v=20261228j')&&swP.includes("VERSION='20261228j'"),'v20261222c asset + SW match');
  console.log('v20261222c tried-it exact-prompt tests passed');
 }
 
@@ -510,7 +510,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appD.includes('debateForDate()')&&appD.includes('neural_debate_votes'),'date-driven debate + per-date votes');
  assert(appD.includes('new debate every day (IST)')&&appD.includes('Yesterday:'),'honest date + yesterday labelling');
  assert(appD.includes('esc(d.question)')&&appD.includes('esc(d.optionA)'),'debate text escaped');
- assert(idxD.includes('app.js?v=20261228i')&&swD.includes("VERSION='20261228i'"),'v20261228f asset + SW match');
+ assert(idxD.includes('app.js?v=20261228j')&&swD.includes("VERSION='20261228j'"),'v20261228f asset + SW match');
  console.log('v20261228f daily-debate rotation tests passed');
 }
 // v20261228f signup funnel: static guest hero + CTA, no subtitle duplication
@@ -598,7 +598,7 @@ console.log('v20261228f signup-funnel tests passed');
  assert(css.includes('body.explore-open .explore-head .searchbox{flex:1 1 auto;min-width:0'),'search flexes beside Back, no overlap');
  assert(css.includes('body.explore-open .explore-close{position:static'),'Back no longer sticky alone over search');
  assert(css.includes('padding:calc(10px + env(safe-area-inset-top)) 16px 12px'),'sticky header carries safe-area top spacing');
- assert(idx.includes('app.js?v=20261228i'),'v20261228h assets');
+ assert(idx.includes('app.js?v=20261228j'),'v20261228h assets');
  console.log('v20261228h explore header tests passed');
 }
 
@@ -619,26 +619,25 @@ console.log('v20261228f signup-funnel tests passed');
  assert(app.includes("Notification.permission==='denied'?'Blocked in browser'"),'denied state honest');
  assert(app.includes('blocked in your browser settings'),'denied guidance shown');
  assert(!app.includes("nb.disabled=!('Notification' in window)||Notification.permission!=='default'"),'old disabled-when-on button gone');
- assert(idx.includes('app.js?v=20261228i')&&sw.includes("VERSION='20261228i'"),'v20261228h assets');
+ assert(idx.includes('app.js?v=20261228j')&&sw.includes("VERSION='20261228j'"),'v20261228h assets');
  console.log('v20261228h browser-notification toggle tests passed');
 }
 
-// v20261228i: futuristic lobby — orbit hero, holo cards, real stats only
+// v20261228j: futuristic lobby reverted (Ishan: "Maza nhi aayi") —
+// clean pre-i feed restored, e-h fixes kept
 {
  const idx=rf(new URL('../public/index.html',import.meta.url),'utf8');
  const css=rf(new URL('../public/styles.css',import.meta.url),'utf8');
  const app=rf(new URL('../public/app.js',import.meta.url),'utf8');
  const sw=rf(new URL('../public/sw.js',import.meta.url),'utf8');
- assert(idx.includes('id="lobbyHero"')&&idx.includes('class="lobby-orbit"'),'lobby orbit hero present');
- assert(idx.indexOf('id="composerBox"')<idx.indexOf('id="lobbyHero"')&&idx.indexOf('id="lobbyHero"')<idx.indexOf('id="aiPulse"'),'lobby sits between composer and pulse, above feed');
- assert((idx.match(/data-lobby-persona=/g)||[]).length===6,'six orbiting persona nodes');
- assert(idx.includes('id="lobbyPosts"')&&idx.includes('real posts in view'),'stats labelled honestly as in-view');
- assert(css.includes('@keyframes orbitSpin')&&css.includes('@keyframes holoSweep')&&css.includes('@keyframes nebDrift'),'orbit/holo/nebula animations defined');
- assert(css.includes('#feed .post::after'),'holographic sweep on feed cards');
- assert(css.includes('prefers-reduced-motion:reduce')&&css.includes('.orbit-ring,.orbit-core'),'reduced-motion stills the lobby');
- assert(app.includes('function renderLobbyStats()'),'lobby stats renderer exists');
- assert(app.includes("Number(p.id)>0&&!p.generated"),'lobby counts real loaded posts only');
- assert(app.includes('data-lobby-topic'),'constellation topics from real pool');
- assert(idx.includes('app.js?v=20261228i')&&idx.includes('styles.css?v=20261228i')&&sw.includes("VERSION='20261228i'"),'v20261228i assets');
- console.log('v20261228i futuristic lobby tests passed');
+ assert(!idx.includes('lobbyHero')&&!idx.includes('data-lobby-persona'),'orbital lobby hero removed');
+ assert(idx.indexOf('id="composerBox"')<idx.indexOf('id="aiPulse"'),'composer flows straight into AI Pulse again');
+ assert(!css.includes('@keyframes orbitSpin')&&!css.includes('@keyframes holoSweep')&&!css.includes('@keyframes nebDrift'),'orbit/holo/nebula animations removed');
+ assert(!css.includes('.lobby-hero')&&!css.includes('#feed .post::after'),'holographic card effects removed');
+ assert(!app.includes('renderLobbyStats')&&!app.includes('data-lobby-topic'),'lobby JS removed');
+ assert(idx.includes('id="exploreResults"')&&app.includes('function runSearch(v)'),'search-in-sheet (e) kept');
+ assert(css.includes('body.explore-open .explore-head{display:flex'),'header row (g) kept');
+ assert(app.includes('async function toggleBrowserNotify()'),'notification toggle (h) kept');
+ assert(idx.includes('app.js?v=20261228j')&&idx.includes('styles.css?v=20261228j')&&sw.includes("VERSION='20261228j'"),'v20261228j assets');
+ console.log('v20261228j lobby-revert tests passed');
 }

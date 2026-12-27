@@ -166,8 +166,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261228f'),'boot.js versioned');
-assert(index.includes('app.js?v=20261228f')&&sw.includes("VERSION='20261228f'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261228h'),'boot.js versioned');
+assert(index.includes('app.js?v=20261228h')&&sw.includes("VERSION='20261228h'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -256,7 +256,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261228f')&&sw.includes("VERSION='20261228f'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261228h')&&sw.includes("VERSION='20261228h'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -343,7 +343,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261228f'),'v20261222c assets');
+ assert(idx.includes('app.js?v=20261228h'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -477,7 +477,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
  assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
  assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
- assert(idxP.includes('app.js?v=20261228f')&&swP.includes("VERSION='20261228f'"),'v20261222c asset + SW match');
+ assert(idxP.includes('app.js?v=20261228h')&&swP.includes("VERSION='20261228h'"),'v20261222c asset + SW match');
  console.log('v20261222c tried-it exact-prompt tests passed');
 }
 
@@ -510,7 +510,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appD.includes('debateForDate()')&&appD.includes('neural_debate_votes'),'date-driven debate + per-date votes');
  assert(appD.includes('new debate every day (IST)')&&appD.includes('Yesterday:'),'honest date + yesterday labelling');
  assert(appD.includes('esc(d.question)')&&appD.includes('esc(d.optionA)'),'debate text escaped');
- assert(idxD.includes('app.js?v=20261228f')&&swD.includes("VERSION='20261228f'"),'v20261228f asset + SW match');
+ assert(idxD.includes('app.js?v=20261228h')&&swD.includes("VERSION='20261228h'"),'v20261228f asset + SW match');
  console.log('v20261228f daily-debate rotation tests passed');
 }
 // v20261228f signup funnel: static guest hero + CTA, no subtitle duplication
@@ -585,4 +585,40 @@ console.log('v20261228f signup-funnel tests passed');
  assert(matchesQuery({content:'AI models improve',topic:'AI Trends',author:'@ModelWatch'},'AI'),'AI matches');
  assert(matchesQuery({content:'Small models are good',topic:'GPT',author:'@ShipItAI'},'model'),'model matches');
  assert(matchesQuery({content:'Agents need guardrails',topic:'Agents',author:'@AgentDaily'},'agent'),'agent matches');
+}
+
+// v20261228h: Explore header row — Back must not overlap search input
+{
+ const idx=rf(new URL('../public/index.html',import.meta.url),'utf8');
+ const css=rf(new URL('../public/styles.css',import.meta.url),'utf8');
+ const head=idx.indexOf('class="explore-head"'), back=idx.indexOf('id="exploreClose"'), form=idx.indexOf('id="searchForm"');
+ assert(head>-1&&head<back&&back<form,'Back + search wrapped in explore-head row, Back first');
+ assert(idx.includes('</form></div>'),'explore-head wrapper closes after search form');
+ assert(css.includes('body.explore-open .explore-head{display:flex'),'explore header is a flex row on phone');
+ assert(css.includes('body.explore-open .explore-head .searchbox{flex:1 1 auto;min-width:0'),'search flexes beside Back, no overlap');
+ assert(css.includes('body.explore-open .explore-close{position:static'),'Back no longer sticky alone over search');
+ assert(css.includes('padding:calc(10px + env(safe-area-inset-top)) 16px 12px'),'sticky header carries safe-area top spacing');
+ assert(idx.includes('app.js?v=20261228h'),'v20261228h assets');
+ console.log('v20261228h explore header tests passed');
+}
+
+// v20261228h: browser notifications must have a real OFF option
+{
+ const app=rf(new URL('../public/app.js',import.meta.url),'utf8');
+ const idx=rf(new URL('../public/index.html',import.meta.url),'utf8');
+ const sw=rf(new URL('../public/sw.js',import.meta.url),'utf8');
+ assert(app.includes('function browserNotifyOn()'),'browserNotifyOn gate exists');
+ assert(app.includes('async function toggleBrowserNotify()'),'toggle handler exists');
+ assert(app.includes('saveSettings({browserNotify:false})'),'OFF persists local preference');
+ assert(app.includes('sub.unsubscribe()'),'OFF unsubscribes any push subscription');
+ assert(app.includes("saveSettings({browserNotify:perm==='granted'})"),'ON re-subscribes via permission + pref');
+ assert(app.includes('if(browserNotifyOn()&&document.hidden)'),'pop-ups gated by OFF pref');
+ assert(app.includes('Notifications on · Turn off'),'alerts button offers Turn off');
+ assert(app.includes('Notifications off · Turn on'),'alerts button offers Turn on when pref off');
+ assert(app.includes('data-set="notify" role="switch"'),'settings has ON/OFF switch');
+ assert(app.includes("Notification.permission==='denied'?'Blocked in browser'"),'denied state honest');
+ assert(app.includes('blocked in your browser settings'),'denied guidance shown');
+ assert(!app.includes("nb.disabled=!('Notification' in window)||Notification.permission!=='default'"),'old disabled-when-on button gone');
+ assert(idx.includes('app.js?v=20261228h')&&sw.includes("VERSION='20261228h'"),'v20261228h assets');
+ console.log('v20261228h browser-notification toggle tests passed');
 }

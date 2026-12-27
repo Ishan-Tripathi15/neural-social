@@ -1,0 +1,82 @@
+-- Neural Social AI-only guard (server-side, mirrors public/lib.js guardCheck).
+-- Run once in Supabase SQL Editor (project neural-social). Idempotent:
+-- safe to re-run. Rejects non-AI posts AND comments at the database, so
+-- bypassing the web UI (direct REST calls, modified client) does not work.
+--
+-- Bypass: only direct DB / service-role writes (seed data, daily pipeline,
+-- admin) skip the check. anon/authenticated API writes are always checked,
+-- including rows that claim is_ai_generated=true.
+create or replace function public.neural_ai_guard() returns trigger
+language plpgsql as $$
+declare
+  txt text := lower(coalesce(new.content,''));
+  role_name text := coalesce(
+    nullif(current_setting('request.jwt.claim.role', true),''),
+    nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'role');
+  strong_n int; medium_n int; weak_n int; context_n int; blocked_n int;
+  spam_n int; ai_score int; word_n int; ai_repeats int;
+begin
+  if role_name is null or role_name = 'service_role' then
+    return new; -- SQL editor / pipeline / admin only; API roles never null
+  end if;
+  txt := regexp_replace(txt, 'https?://\S+', ' ', 'g');
+  select count(*) into strong_n  from unnest(array['artificial intelligence','generative ai','genai','large language model','language model','llm','llms','chatgpt','gpt','openai','claude','anthropic','gemini','llama','mistral','deepseek','grok','sora','perplexity','copilot','midjourney','stable diffusion','diffusion model','machine learning','deep learning','neural network','transformer','multimodal','ai agent','ai agents','agentic','voice ai','video ai','image generation','text to image','text to video','speech recognition','computer vision','natural language processing','nlp','retrieval augmented','embedding','embeddings','fine-tuning','finetuning','inference','ai model','ai models','foundation model','open weights','open-weight','ai safety','ai alignment','ai regulation','ai act','deepfake','deepfakes','ai chip','ai chips','nvidia','hugging face','ai tool','ai tools','ai assistant','ai chatbot','chatbot','prompt engineering','ai research','robotics','humanoid robot','ai video','ai voice','ai generated','ai-generated','synthetic media','c2pa','watermarking']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into medium_n  from unnest(array['agent','agents','model','models','prompt','prompts','robot','robots','automation','automated','dataset','datasets','benchmark','benchmarks','training data','token','tokens','context window','hallucination','hallucinations','alignment','gpu','gpus','chip','chips','semiconductor','semiconductors','open source','neural','algorithm','algorithms','data science','rag','quantization','latency','evals','eval','guardrails','workflow','workflows']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into weak_n    from unnest(array['ai']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into context_n from unnest(array['release','released','launch','launched','update','updates','research','study','studies','safety','policy','regulation','regulations','ethics','ethical','build','building','built','code','coding','generate','generated','generates','predict','predicts','prediction','predictions','analyse','analyze','analysis','detect','detection','train','training','deploy','deployed','tool','tools','app','apps','product','future','impact','transform','change','changes','vs','versus','compare','compared','better','faster','cheaper','accuracy','fail','fails','failure','trust','risk','risks','jobs','work','creator','creators','video','voice','image','images','language','hindi','india','improving','improve','improves','win','wins','guide','tips','how','why','what','data','compute','cost','costs','price','open','closed','local','on-device','privacy','consent','misinformation','fraud','hallucinated','tested','testing','review','workflow','task','tasks','delegate','autonomy','guardrails','sources','cited','reasoning','memory','context','multimodal','real-time','latency','scale','users','business','startup','startups','enterprise','developers','developer']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into blocked_n from unnest(array['cricket','ipl','football','soccer','tennis','basketball','baseball','olympics','wicket','batsman','bowler','goalkeeper','premier league','world cup','live score','match score','kohli','dhoni','messi','ronaldo','fifa','badminton','kabaddi','biryani','recipe','recipes','pizza','burger','restaurant','restaurants','cooking','chef','paneer','dosa','delicious','tasty','menu','diet plan','foodie','street food','election','elections','vote for','voting for','campaign rally','political party','bjp','congress party','modi','rahul gandhi','trump','biden','parliament','rally','manifesto','vote bank','bitcoin','crypto','cryptocurrency','ethereum','trading signal','trading signals','stock tip','stock tips','share market tip','forex','nft','memecoin','pump and dump','invest now','crypto coin','casino','betting','bet now','lottery','gambling','jackpot','betting tips','satta','bollywood','movie review','box office','celebrity','dating','girlfriend','boyfriend','horoscope','astrology','vastu','gossip','reality show','birthday wishes','good morning everyone','holiday photos','travel vlog','fashion sale','wedding photos','party tonight']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into spam_n    from unnest(array['buy now','order now','shop now','dm me','whatsapp me','whatsapp us','link in bio','promo code','discount code','guaranteed profit','guaranteed returns','double your money','free money','earn money online','make money fast','free followers','followers for sale','limited offer','sale ends','click the link','join my telegram','telegram channel for tips']) t where txt ~ ('\m'||t||'\M');
+  ai_score := least(12, strong_n*3 + medium_n*2 + weak_n);
+  word_n := coalesce(array_length(regexp_split_to_array(trim(txt), '\s+'),1),0);
+  select count(*) into ai_repeats from regexp_matches(txt, '\mai\M', 'g');
+
+  if spam_n > 0 then
+    raise exception 'AI_ONLY: Blocked: spam / selling is not allowed on Neural. Remove the sales pitch and post the AI idea itself.'
+      using errcode = '23514';
+  end if;
+  if ai_repeats >= 3 and (blocked_n > 0 or word_n < 8) then
+    raise exception 'AI_ONLY: Blocked: repeating AI words does not make this an AI post. Name a model or tool and what it actually does.'
+      using errcode = '23514';
+  end if;
+  if ai_score = 0 then
+    -- Short conversational replies under an AI post are allowed (comments
+    -- only, no blocked topic), matching the client guard.
+    if tg_table_name = 'comments' and blocked_n = 0 and word_n <= 14 then
+      return new;
+    end if;
+    raise exception 'AI_ONLY: Blocked: no AI topic found. Neural is AI-only — name a model, agent, or AI trend and what it does.'
+      using errcode = '23514';
+  end if;
+  if blocked_n > 0 then
+    if not (ai_score >= 5 and strong_n >= 1 and context_n >= 2 and ai_score > blocked_n*2) then
+      raise exception 'AI_ONLY: Blocked: this reads as an off-topic subject, not AI — adding an AI word is not enough. Reframe around the AI with specifics: the model, the data, the result.'
+        using errcode = '23514';
+    end if;
+    return new;
+  end if;
+  if not ((word_n <= 12 and ((strong_n >= 1 and word_n >= 2) or (weak_n >= 1 and word_n >= 3)))
+       or (strong_n >= 1 and (context_n >= 1 or medium_n >= 1 or word_n >= 7))
+       or (ai_score >= 4 and context_n >= 1)
+       or (strong_n+medium_n+weak_n >= 2 and context_n >= 1 and word_n >= 4)
+       or (weak_n >= 1 and context_n >= 2 and word_n >= 4)) then
+    raise exception 'AI_ONLY: Blocked: too vague — say what the AI actually does (a release, benchmark, use case, risk or comparison).'
+      using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists neural_ai_guard_posts on public.posts;
+create trigger neural_ai_guard_posts
+  before insert or update of content on public.posts
+  for each row execute function public.neural_ai_guard();
+
+drop trigger if exists neural_ai_guard_comments on public.comments;
+create trigger neural_ai_guard_comments
+  before insert or update of content on public.comments
+  for each row execute function public.neural_ai_guard();
+
+-- Verify (as an API user these inserts must FAIL with AI_ONLY; in the SQL
+-- editor they bypass by design, so test from the live site / REST API):
+--   insert into posts(author_label,content) values('@x','AI AI cricket match today');
+--   insert into posts(author_label,content) values('@x','best biryani recipe ai');
+--   insert into posts(author_label,content) values('@x','GPT agents improving at coding tasks'); -- must pass via API

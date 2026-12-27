@@ -15,13 +15,13 @@
 //    are always blocked.
 const ALIASES={gpt:['gpt','chatgpt','openai'],chatgpt:['gpt','chatgpt','openai'],openai:['gpt','chatgpt','openai'],claude:['claude','anthropic'],anthropic:['claude','anthropic'],gemini:['gemini','google ai','bard'],llama:['llama','meta ai'],sora:['sora','openai video']};
 
-const STRONG_AI_TERMS=['artificial intelligence','generative ai','genai','large language model','language model','llm','llms','chatgpt','gpt','openai','claude','anthropic','gemini','llama','mistral','deepseek','grok','sora','perplexity','copilot','midjourney','stable diffusion','diffusion model','machine learning','deep learning','neural network','transformer','multimodal','ai agent','ai agents','agentic','voice ai','video ai','image generation','text to image','text to video','speech recognition','computer vision','natural language processing','nlp','retrieval augmented','embedding','embeddings','fine-tuning','finetuning','inference','ai model','ai models','foundation model','open weights','open-weight','ai safety','ai alignment','ai regulation','ai act','deepfake','deepfakes','ai chip','ai chips','nvidia','hugging face','ai tool','ai tools','ai assistant','ai chatbot','chatbot','prompt engineering','ai research','robotics','humanoid robot','ai video','ai voice','ai generated','ai-generated','synthetic media','c2pa','watermarking'];
-const MEDIUM_AI_TERMS=['agent','agents','model','models','prompt','prompts','robot','robots','automation','automated','dataset','datasets','benchmark','benchmarks','training data','token','tokens','context window','hallucination','hallucinations','alignment','gpu','gpus','chip','chips','semiconductor','semiconductors','open source','neural','algorithm','algorithms','data science','rag','quantization','latency','evals','eval','guardrails','workflow','workflows'];
+const STRONG_AI_TERMS=['artificial intelligence','generative ai','genai','large language model','language model','llm','llms','chatgpt','gpt','openai','claude','anthropic','gemini','llama','mistral','deepseek','grok','sora','perplexity','copilot','midjourney','stable diffusion','diffusion model','machine learning','deep learning','neural network','transformer','multimodal','ai agent','ai agents','agentic','voice ai','video ai','image generation','text to image','text to video','speech recognition','computer vision','natural language processing','nlp','retrieval augmented','embedding','embeddings','fine-tuning','finetuning','inference','ai model','ai models','foundation model','open weights','open-weight','ai safety','ai alignment','ai regulation','ai act','deepfake','deepfakes','ai chip','ai chips','nvidia','hugging face','ai tool','ai tools','ai assistant','ai chatbot','chatbot','prompt engineering','ai research','robotics','humanoid robot','ai video','ai voice','ai generated','ai-generated','synthetic media','c2pa','watermarking','reasoning model','reasoning models','voice agent','voice agents','coding model','coding models','coding assistant','ai coding','small model','small models','frontier model','frontier models','open model','open models','local model','local models','ai search','ai tutor','ai video','ai voice','text to speech','speech to text','image model','video model','world model','world models','computer use','tool use','function calling','structured output','synthetic data','model eval','model evals','ai startup','ai startups','ai product','ai products','ai app','ai apps'];
+const MEDIUM_AI_TERMS=['agent','agents','model','models','prompt','prompts','robot','robots','automation','automated','dataset','datasets','benchmark','benchmarks','training data','token','tokens','context window','hallucination','hallucinations','alignment','gpu','gpus','chip','chips','semiconductor','semiconductors','open source','neural','algorithm','algorithms','data science','rag','quantization','latency','evals','eval','guardrails','workflow','workflows','prompting','retrieval','reasoning','hallucinate','hallucinates','hallucinating','citations','citation','context','memory','tool','tools','coding','voice','video','search','tutor','assistant','assistants','copilots','fine tuning','pretraining','post training','distillation','inference cost','tokens per second'];
 const WEAK_AI_TERMS=['ai'];
 const AI_TERMS=[...new Set([...WEAK_AI_TERMS,...MEDIUM_AI_TERMS,...STRONG_AI_TERMS])];
 
 // Words that show the AI term is actually being discussed, not dropped in.
-const CONTEXT_TERMS=['release','released','launch','launched','update','updates','research','study','studies','safety','policy','regulation','regulations','ethics','ethical','build','building','built','code','coding','generate','generated','generates','predict','predicts','prediction','predictions','analyse','analyze','analysis','detect','detection','train','training','deploy','deployed','tool','tools','app','apps','product','future','impact','transform','change','changes','vs','versus','compare','compared','better','faster','cheaper','accuracy','fail','fails','failure','trust','risk','risks','jobs','work','creator','creators','video','voice','image','images','language','hindi','india','improving','improve','improves','win','wins','guide','tips','how','why','what','data','compute','cost','costs','price','open','closed','local','on-device','privacy','consent','misinformation','fraud','hallucinated','tested','testing','review','workflow','task','tasks','delegate','autonomy','guardrails','sources','cited','reasoning','memory','context','multimodal','real-time','latency','scale','users','business','startup','startups','enterprise','developers','developer'];
+const CONTEXT_TERMS=['release','released','launch','launched','update','updates','research','study','studies','safety','policy','regulation','regulations','ethics','ethical','build','building','built','code','coding','generate','generated','generates','predict','predicts','prediction','predictions','analyse','analyze','analysis','detect','detection','train','training','deploy','deployed','tool','tools','app','apps','product','future','impact','transform','change','changes','vs','versus','compare','compared','better','faster','cheaper','accuracy','fail','fails','failure','trust','risk','risks','jobs','work','creator','creators','video','voice','image','images','language','hindi','india','improving','improve','improves','win','wins','guide','tips','how','why','what','data','compute','cost','costs','price','open','closed','local','on-device','privacy','consent','misinformation','fraud','hallucinated','tested','testing','review','workflow','task','tasks','delegate','autonomy','guardrails','sources','cited','reasoning','memory','context','multimodal','real-time','latency','scale','users','business','startup','startups','enterprise','developers','developer','should','use','using','used','good','great','natural','sound','sounds','fail','fails','failed','messy','replace','replaces','replacing','remember','remembers','struggle','struggles','need','needs','matter','matters','hard','practical','useful','overhyped','ready','down','slow','expensive','impressive','surprisingly','finally','still','less','more','well','bad','wrong','right','help','helps','helped','debug','write','writes','writing','read','reads','see','hear','speak','talk','plan','plans','book','buy','sell','learn','learns','teach','grade','diagnose','detect','predict','search','answer','answers','question','questions','choice','choose','pick','which','when','where','who','can','could','will','would','is','are','or','versus','against','than','for','with','without','before','after','today','now','soon','long','term','caution','skill','skills','real','actually','finally','getting','becoming','sound','look','looks','feel','feels'];
 
 const BLOCKED_CATEGORIES={
  sports:{label:'sports',terms:['cricket','ipl','football','soccer','tennis','basketball','baseball','olympics','wicket','batsman','bowler','goalkeeper','premier league','world cup','live score','match score','kohli','dhoni','messi','ronaldo','fifa','badminton','kabaddi']},
@@ -65,7 +65,7 @@ function slangHits(text){
 }
 // Professional English praise words that show a short post is a real
 // take on the AI thing named, e.g. "This model is impressive".
-const ENGLISH_TAKE_TERMS=['wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive','excellent','solid','top class','next level','game changer','game-changer'];
+const ENGLISH_TAKE_TERMS=['wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive','excellent','solid','top class','next level','game changer','game-changer','good','useful','practical','natural','overhyped','disappointing','ready','surprising','surprisingly good','getting good','hard','difficult','important','matters','works','working','better','faster','cheaper','slower','expensive','reliable','unreliable','accurate','inaccurate'];
 function profanityHits(text){
  const hits=distinctMatches(text,PROFANITY);
  for(const w of PROFANITY_DEVANAGARI)if(text.includes(w))hits.push(w);
@@ -172,14 +172,22 @@ function guardCheck(rawText,opts={}){
  const shortAIPost=wordCount<=12&&((strong.length>=1&&wordCount>=2)
   ||(weak.length>=1&&wordCount>=3)
   ||(medium.length>=1&&wordCount>=3&&englishTake));
+ const isQuestion=/\?\s*$/.test(String(rawText||'').trim())
+  ||/^(which|what|why|how|when|where|who|can|could|should|is|are|do|does|will|would)\b/.test(text.trim());
+ const isComparison=/\b(vs|versus|or|against|better than|compared to)\b/.test(text);
  const meaningful=shortAIPost
-  ||(strong.length>=1&&(context.length>=1||medium.length>=1||wordCount>=7))
+  ||(strong.length>=1&&wordCount>=3)
+  ||(medium.length>=1&&context.length>=1&&wordCount>=4)
+  ||(medium.length>=1&&englishTake&&wordCount>=3)
+  ||(distinctAI>=2&&wordCount>=4)
+  ||(distinctAI>=1&&isQuestion&&wordCount>=4)
+  ||(distinctAI>=1&&isComparison&&wordCount>=4)
+  ||(weak.length>=1&&wordCount>=5)
   ||(aiScore>=4&&context.length>=1)
-  ||(distinctAI>=2&&context.length>=1&&wordCount>=4)
   ||(weak.length>=1&&context.length>=2&&wordCount>=4);
  if(!meaningful)return result(false,'vague',
   'Blocked: too vague — say what the AI actually does.',
-  'Add a specific angle: a release, benchmark, use case, risk or comparison. '+REWRITE_HINT);
+  'Fix: name the model/tool and add one concrete point — what it does, a result, a comparison, or a question. Example: “Claude is better for long documents.” Tap ✦ Enhance for a rewrite.');
  return result(true,'ok','AI topic ✓','');
 }
 function isAITopic(text,opts){return guardCheck(text,opts).allowed;}
@@ -479,29 +487,35 @@ function fitEnhance(candidate,original){
  }
  return s;
 }
+function grammarPolish(s){
+ let t=String(s||'').replace(/\s+/g,' ').replace(/\s+([.!?,;:])/g,'$1')
+  .replace(/([.!?]){2,}/g,'$1').replace(/,{2,}/g,',')
+  .replace(/\bteh\b/gi,'the').replace(/\brecieve\b/gi,'receive')
+  .replace(/\bseperate\b/gi,'separate').replace(/\bdefinately\b/gi,'definitely')
+  .replace(/\balot\b/gi,'a lot').replace(/\boccured\b/gi,'occurred')
+  .replace(/\bdont\b/gi,"don't").replace(/\bcant\b/gi,"can't")
+  .replace(/\bwont\b/gi,"won't").replace(/\bisnt\b/gi,"isn't")
+  .replace(/\bdoesnt\b/gi,"doesn't").replace(/\bdidnt\b/gi,"didn't")
+  .replace(/\bim\b/gi,"I'm").replace(/\bive\b/gi,"I've")
+  .replace(/\bthats\b/gi,"that's").replace(/\bwhats\b/gi,"what's")
+  .replace(/\bits (great|good|better|faster|cheaper|impressive|useful|hard|ready|working|natural|amazing|excellent|solid|practical|overhyped)\b/gi,"it's $1")
+  .replace(/(^|\s)i(\s|$)/g,'$1I$2')
+  .replace(/\bdeepseek\b/gi,'DeepSeek').replace(/\bmistral\b/gi,'Mistral')
+  .replace(/\bgrok\b/gi,'Grok').replace(/\bcopilot\b/gi,'Copilot')
+  .replace(/\bperplexity\b/gi,'Perplexity').replace(/\bsora\b/gi,'Sora')
+  .replace(/\bmidjourney\b/gi,'Midjourney').replace(/\bhugging face\b/gi,'Hugging Face');
+ t=t.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+ return t.trim();
+}
 function polishPost(base,original,info,hi,notePrefix){
- let text=capFirst(fixModelCasing(professionalizeSlang(base.trim())));
- if(/[a-z0-9]$/i.test(text))text+='.';
- // Short post: casing/punctuation only — no forced question/hashtags.
- if(original.length<=80&&guardCheck(text).allowed)
-  return{enhanced:text,topic:info.topic,changed:text!==original,
-   note:notePrefix+(text===original?'Already post-ready':'Polished')};
- const question=hi?'Aapka kya take hai?':"What's your take?";
- const needQ=!text.includes('?'),needTags=!/#[a-z0-9]/i.test(text);
- const withQ=t=>{const m=t.match(/^(.*?)\s*(#[^\s#]+(?:\s+#[^\s#]+)*)$/);
-  return m?m[1]+' '+question+' '+m[2]:t+' '+question;};
- const tries=[];
- if(needQ&&needTags)tries.push([withQ(text)+' '+info.tags.join(' '),'Question + hashtags added']);
- if(needQ)tries.push([withQ(text),'Question added']);
- if(needTags)tries.push([text+' '+info.tags.join(' '),'Hashtags added']);
- tries.push([text,'Polished']);
- for(const[cand,note]of tries){
-  const c=fit500(cand);
-  if(c.length<=500&&guardCheck(c).allowed)
-   return{enhanced:c,topic:info.topic,changed:c!==original,note:notePrefix+(c===original?'Already post-ready':note)};
- }
+ let text=capFirst(grammarPolish(fixModelCasing(professionalizeSlang(base.trim()))));
+ const isQ=/^(which|what|why|how|when|where|who|can|could|should|is|are|do|does|will|would)\b/i.test(text);
+ if(/[a-z0-9]$/i.test(text))text+=isQ?'?':'.';
+ // No forced question/hashtags at any length (Ishan): polish only,
+ // keep the author's meaning, length and own hashtags untouched.
  const c=fit500(text);
- return{enhanced:c,topic:info.topic,changed:c!==original,note:notePrefix+'Polished'};
+ return{enhanced:c,topic:info.topic,changed:c!==original,
+  note:notePrefix+(c===original?'Already post-ready':'Polished')};
 }
 function enhancePost(rawText){
  const original=String(rawText||'').trim();
@@ -520,7 +534,7 @@ function enhancePost(rawText){
    base=cleaned;if(g.code==='spam')notePrefix='Sales pitch removed · ';if(g.code==='profanity'||g.code==='sexual')notePrefix='Cleaned to professional tone · ';
    g=guardCheck(base);
   }else{
-   const c=enhanceGeneric(hi);
+   const c=enhanceGeneric(hi).replace(/\s+#[A-Za-z0-9_]+/g,'');
    return{enhanced:c,topic:info.topic,changed:c!==original,note:(g.code==='spam'?'Sales pitch removed · ':'')+'AI angle added'};
   }
  }
@@ -546,18 +560,18 @@ function enhancePost(rawText){
   candidate=enhanceReframe(embedOrig(base)||'This',hi);topic=info.topic;
   note=notePrefix+'AI angle added';
  }
- candidate=fitEnhance(candidate,original);
+ candidate=fitEnhance(candidate.replace(/\s+#[A-Za-z0-9_]+/g,''),original);
  if(guardCheck(candidate).allowed)
   return{enhanced:candidate,topic,changed:candidate!==original,note};
  // Strengthen AI context, then fall back to a subject-only template
  // (drops excess blocked terms from the original if they outweigh it).
- const stronger=fit500(candidate+' '+ENHANCE_TAIL[hi?'hi':'en']); // guard-failure fallback may exceed cap
+ const stronger=fit500((candidate+' '+ENHANCE_TAIL[hi?'hi':'en']).replace(/\s+#[A-Za-z0-9_]+/g,''));
  if(guardCheck(stronger).allowed)
   return{enhanced:stronger,topic,changed:true,note};
- const fb=angle?fit500(angle[hi?'hi':'en'](angle.subject)):enhanceGeneric(hi);
+ const fb=(angle?fit500(angle[hi?'hi':'en'](angle.subject)):enhanceGeneric(hi)).replace(/\s+#[A-Za-z0-9_]+/g,'');
  if(guardCheck(fb).allowed)
   return{enhanced:fb,topic,changed:true,note};
- const generic=enhanceGeneric(hi);
+ const generic=enhanceGeneric(hi).replace(/\s+#[A-Za-z0-9_]+/g,'');
  return{enhanced:generic,topic:info.topic,changed:true,note:notePrefix+'AI angle added'};
 }
 /* Neural AI chatbot: client-side knowledge assistant. Original concise

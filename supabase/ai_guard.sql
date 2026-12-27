@@ -15,7 +15,8 @@ declare
     nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'role');
   strong_n int; medium_n int; weak_n int; context_n int; blocked_n int;
   spam_n int; ai_score int; word_n int; ai_repeats int;
-  profanity_n int; sexual_n int; slang_n int; url_n int; hashtag_n int;
+  profanity_n int; sexual_n int; slang_strong_n int; hinglish_n int;
+  english_take_n int; url_n int; hashtag_n int;
 begin
   if role_name is null or role_name = 'service_role' then
     return new; -- SQL editor / pipeline / admin only; API roles never null
@@ -29,20 +30,24 @@ begin
   select count(*) into context_n from unnest(array['release','released','launch','launched','update','updates','research','study','studies','safety','policy','regulation','regulations','ethics','ethical','build','building','built','code','coding','generate','generated','generates','predict','predicts','prediction','predictions','analyse','analyze','analysis','detect','detection','train','training','deploy','deployed','tool','tools','app','apps','product','future','impact','transform','change','changes','vs','versus','compare','compared','better','faster','cheaper','accuracy','fail','fails','failure','trust','risk','risks','jobs','work','creator','creators','video','voice','image','images','language','hindi','india','improving','improve','improves','win','wins','guide','tips','how','why','what','data','compute','cost','costs','price','open','closed','local','on-device','privacy','consent','misinformation','fraud','hallucinated','tested','testing','review','workflow','task','tasks','delegate','autonomy','guardrails','sources','cited','reasoning','memory','context','multimodal','real-time','latency','scale','users','business','startup','startups','enterprise','developers','developer']) t where txt ~ ('\m'||t||'\M');
   select count(*) into blocked_n from unnest(array['cricket','ipl','football','soccer','tennis','basketball','baseball','olympics','wicket','batsman','bowler','goalkeeper','premier league','world cup','live score','match score','kohli','dhoni','messi','ronaldo','fifa','badminton','kabaddi','biryani','recipe','recipes','pizza','burger','restaurant','restaurants','cooking','chef','paneer','dosa','delicious','tasty','menu','diet plan','foodie','street food','election','elections','vote for','voting for','campaign rally','political party','bjp','congress party','modi','rahul gandhi','trump','biden','parliament','rally','manifesto','vote bank','bitcoin','crypto','cryptocurrency','ethereum','trading signal','trading signals','stock tip','stock tips','share market tip','forex','nft','memecoin','pump and dump','invest now','crypto coin','casino','betting','bet now','lottery','gambling','jackpot','betting tips','satta','bollywood','movie review','box office','celebrity','dating','girlfriend','boyfriend','horoscope','astrology','vastu','gossip','reality show','birthday wishes','good morning everyone','holiday photos','travel vlog','fashion sale','wedding photos','party tonight']) t where txt ~ ('\m'||t||'\M');
   select count(*) into spam_n    from unnest(array['buy now','order now','shop now','dm me','whatsapp me','whatsapp us','link in bio','promo code','discount code','guaranteed profit','guaranteed returns','double your money','free money','earn money online','make money fast','free followers','followers for sale','limited offer','sale ends','click the link','join my telegram','telegram channel for tips']) t where txt ~ ('\m'||t||'\M');
-  -- Professional line (28 Dec): slang/Hinglish AI posts welcome, but
-  -- profanity/gaali, sexual content and spam patterns blocked.
-  -- Client also catches obfuscated gaali (f*ck) and repeated-word
-  -- spam; those two are client-only (noted honestly), the rest mirror.
+  -- Professional line (28 Dec, revised same day): feed is professional
+  -- English for now. Hindi/Hinglish slang takes blocked (client
+  -- enhancer rewrites them professionally); profanity/gaali, sexual
+  -- content and spam patterns blocked outright. Client also catches
+  -- obfuscated gaali (f*ck) and repeated-word spam; those two are
+  -- client-only (noted honestly), the rest mirror.
   select count(*) into profanity_n from unnest(array['fuck','fucking','fucker','motherfucker','shit','bullshit','bitch','bastard','asshole','dickhead','whore','slut','nigger','nigga','faggot','madarchod','behenchod','bhenchod','chutiya','chutiye','gaandu','gandu','randi','bhosdi','bhosdike','bhosdika','lund','haramzada','haramzade','kill all','gas the','death to all','hang all']) t where txt ~ ('\m'||t||'\M');
   profanity_n := profanity_n + (select count(*) from unnest(array['मादरचोद','बहनचोद','चूतिया','गांडू','रंडी','भोसड़ी','भोसडी','लंड','हरामज़ादा','हरामजादा']) t where position(t in txt) > 0);
   select count(*) into sexual_n from unnest(array['porn','pornography','pornhub','onlyfans','nude','nudes','sex video','sex chat','xxx video','hot girls','escort service','call girl','call girls']) t where txt ~ ('\m'||t||'\M');
-  select count(*) into slang_n from unnest(array['mast','kamaal','kamal','ekdum','zabardast','badhiya','badiya','gazab','dhamaal','dhamaka','solid','sahi hai','bahut acha','bahut accha','bohot acha','acha hai','accha hai','best hai','top class','next level','game changer','game-changer','wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into slang_strong_n from unnest(array['mast','kamaal','kamal','ekdum','zabardast','badhiya','badiya','gazab','dhamaal','dhamaka','yaar','bhai','sahi hai','bahut acha','bahut accha','bohot acha','acha hai','accha hai','best hai','toh kamaal','kamaal hai']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into hinglish_n from unnest(array['hai','hain','kya','mera','meri','mujhe','bahut','bohot','acha','accha','kaise','kyun','kyu','nahi','nhi','bhi','aur','mein','karo','karna','hoga','chahiye','wala','wali','aaj','kal','padhai','hui','hua','dukaan','naukri','gaana','khana','dekhi','liya','karun','karu','lagta','raha','rahi','gaya','gayi','abhi','phir','matlab','sahi','galat','batao','samjhao','milega','toh','yeh','woh','ke liye','kaam ke']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into english_take_n from unnest(array['wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive','excellent','solid','top class','next level','game changer','game-changer']) t where txt ~ ('\m'||t||'\M');
   ai_score := least(12, strong_n*3 + medium_n*2 + weak_n);
   word_n := coalesce(array_length(regexp_split_to_array(trim(txt), '\s+'),1),0);
   select count(*) into ai_repeats from regexp_matches(txt, '\mai\M', 'g');
 
   if profanity_n > 0 then
-    raise exception 'AI_ONLY: Blocked: abuse / gaali is not allowed on Neural — slang is fine, gaali is not. Keep it professional.'
+    raise exception 'AI_ONLY: Blocked: abuse / gaali is not allowed on Neural. Keep it professional.'
       using errcode = '23514';
   end if;
   if sexual_n > 0 then
@@ -61,6 +66,10 @@ begin
     raise exception 'AI_ONLY: Blocked: repeating AI words does not make this an AI post. Name a model or tool and what it actually does.'
       using errcode = '23514';
   end if;
+  if slang_strong_n >= 1 or hinglish_n >= 2 or txt ~ '[ऀ-ॿ]' then
+    raise exception 'AI_ONLY: Blocked: Neural''s feed is professional English for now — Hindi/Hinglish slang posts are not allowed yet. Rewrite the same AI take in simple professional English.'
+      using errcode = '23514';
+  end if;
   if ai_score = 0 then
     -- Short conversational replies under an AI post are allowed (comments
     -- only, no blocked topic), matching the client guard.
@@ -77,7 +86,7 @@ begin
     end if;
     return new;
   end if;
-  if not ((word_n <= 12 and ((strong_n >= 1 and word_n >= 2) or (weak_n >= 1 and word_n >= 3) or (medium_n >= 1 and word_n >= 3 and slang_n >= 1)))
+  if not ((word_n <= 12 and ((strong_n >= 1 and word_n >= 2) or (weak_n >= 1 and word_n >= 3) or (medium_n >= 1 and word_n >= 3 and english_take_n >= 1)))
        or (strong_n >= 1 and (context_n >= 1 or medium_n >= 1 or word_n >= 7))
        or (ai_score >= 4 and context_n >= 1)
        or (strong_n+medium_n+weak_n >= 2 and context_n >= 1 and word_n >= 4)
@@ -103,3 +112,5 @@ create trigger neural_ai_guard_comments
 --   insert into posts(author_label,content) values('@x','AI AI cricket match today');
 --   insert into posts(author_label,content) values('@x','best biryani recipe ai');
 --   insert into posts(author_label,content) values('@x','GPT agents improving at coding tasks'); -- must pass via API
+--   insert into posts(author_label,content) values('@x','AI bahut acha hai yaar'); -- must FAIL (slang)
+--   insert into posts(author_label,content) values('@x','ChatGPT is impressive'); -- must pass via API

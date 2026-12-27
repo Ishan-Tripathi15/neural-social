@@ -776,9 +776,10 @@ function postHtml(p){postCache.set(p.id,p);
 }
 const skeleton=()=>Array(4).fill('<div class="skeleton"><div class="sk sk-av"></div><div class="sk-lines"><div class="sk sk-line" style="width:38%"></div><div class="sk sk-line" style="width:92%"></div><div class="sk sk-line" style="width:64%"></div></div></div>').join('');
 function setEnd(html){const e=$('#feedEnd');if(html){e.innerHTML=html;e.hidden=false}else e.hidden=true;$('#more').hidden=(exhausted&&!loopEnabled())||!!html}
+let loadPending=false;
 async function load(reset=false){
  renderBookmarkBar();
- if(loading)return;
+ if(loading){if(reset)loadPending=true;return}
  if(exhausted&&!reset){
    if(loopEnabled()&&appendLoop()){updateSearchStatus();maybeFill()}
    return;
@@ -787,6 +788,9 @@ async function load(reset=false){
  if(reset){cursor=null;exhausted=false;pool=[];loopCount=0;shownContent=new Set();genSeq=0;genSeedIdx=0;$('#feed').innerHTML=skeleton();setEnd('')}
  try{
   let q=`/rest/v1/posts?select=*&order=created_at.desc,id.desc&limit=20`;
+  if(query){/* server-side search across ALL posts, not only latest 100 */
+   const terms=expandQuery(query).map(t=>t.replace(/[^a-z0-9 -]/gi,'').trim()).filter(t=>t.length>=2).slice(0,4);
+   if(terms.length)q+='&or=('+terms.flatMap(t=>['content','topic','author_label'].map(c=>`${c}.ilike.*${encodeURIComponent(t)}*`)).join(',')+')'}
   if(cursor)q+=`&id=lt.${cursor}`;if(topic!=='All')q+=`&topic=eq.${encodeURIComponent(topic)}`;
   if(tab==='following'&&following.size)q+=`&author_label=in.(${[...following].map(h=>encodeURIComponent('"'+String(h).replace(/"/g,'')+'"')).join(',')})`;
   /* Loop-fetch raw pages until 20 matches or raw exhaustion (max 5 pages):
@@ -824,7 +828,7 @@ async function load(reset=false){
    $('#feed').innerHTML=cached.rows.map(postHtml).join('');
    setEnd('<b>You are offline</b>Showing your last Neural feed from '+new Date(cached.at).toLocaleTimeString()+'.<button id="feedRetry" style="color:#1d9bf0;font-weight:700;margin-top:8px">↻ Retry live feed</button>');
    const rb2=$('#feedRetry');if(rb2)rb2.onclick=()=>load(true);
-   loading=false;updateSearchStatus();return;
+   loading=false;updateSearchStatus();renderExploreResults();return;
   }
   demoMode=true;let rows=demo.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query)&&(topic==='All'||p.topic===topic));
   if(tab==='following')rows=rows.filter(p=>following.has(p.author_label));
@@ -836,7 +840,22 @@ async function load(reset=false){
   else{setEnd((tab==='following'&&!following.size?'<b>Not following anyone yet</b>Follow AI voices and their new takes will flow here endlessly.':rows.length?'<b>Live feed hiccuped</b>Showing the demo feed — your connection or our server blinked.':'<b>No results</b>Try GPT, Claude, agents.')+'<button id="feedRetry" style="color:#1d9bf0;font-weight:700;margin-top:8px">↻ Retry live feed</button>');
    const rb=$('#feedRetry');if(rb)rb.onclick=()=>load(true)}
  }
- loading=false;updateSearchStatus();updateAiPulse();maybeFill();
+ loading=false;updateSearchStatus();renderExploreResults();updateAiPulse();maybeFill();
+ if(loadPending){loadPending=false;load(true)}
+}
+/* v20261228e search fix: bottom-nav Explore sheet is a full-screen
+   overlay, so feed results rendered behind it were invisible — searching
+   "Claude" looked like nothing happened. Mirror results INSIDE the sheet. */
+function renderExploreResults(){
+ const box=$('#exploreResults');if(!box)return;
+ if(!query){box.hidden=true;box.innerHTML='';return}
+ const posts=pool.filter(p=>matchesQuery({content:p.content,topic:p.topic,author:p.author_label},query));
+ const personas=[...new Set(posts.map(p=>p.author_label))].slice(0,6);
+ box.hidden=false;
+ box.innerHTML=`<div class="explore-results-head">Results for <b>${esc(query)}</b> · ${posts.length} post(s)</div>`
+  +(personas.length?`<div class="explore-personas">${personas.map(h=>`<button type="button" class="explore-persona" data-persona="${esc(h)}">${avatar(h,'sm')}<span><b>${esc(nameFor(h))}</b><small>${esc(h)}</small></span></button>`).join('')}</div>`:'')
+  +(posts.length?posts.slice(0,20).map(postHtml).join(''):'<div class="explore-empty"><b>No results for '+esc(query)+'</b><span>Try GPT, Claude, agents, model — or post the first take.</span></div>');
+ box.querySelectorAll('[data-persona]').forEach(b=>b.onclick=()=>{$('#search').value=b.dataset.persona;query=b.dataset.persona;$('#clearSearch').hidden=false;load(true)});
 }
 function updateSearchStatus(){const s=$('#searchStatus');
  if(query){s.hidden=false;s.innerHTML=`Results for <b>${esc(query)}</b> · ${$('#feed').querySelectorAll('.post').length} post(s) <button id="clearQ" style="color:#1d9bf0;font-weight:700">Clear</button>`;
@@ -876,6 +895,7 @@ async function feedClick(e){
  }catch{/* local state kept */}}
 }
 $('#feed').addEventListener('click',feedClick);
+$('#exploreResults')?.addEventListener('click',feedClick);
 function startEditPost(id,btn){
  const article=btn.closest('.post'),post=postCache.get(id);
  if(!article||!post||article.querySelector('.edit-box'))return;
@@ -1628,10 +1648,14 @@ TOPICS.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.da
  b.onclick=()=>{topic=t;syncTopics();load(true)};$('#topics').append(b)});
 /* search: live */
 let searchT;
+function runSearch(v){query=String(v||'').trim();
+ if(query){topic='All';syncTopics();if(tab!=='foryou'){tab='foryou';$$('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='foryou'))}
+  const box=$('#exploreResults');if(box){box.hidden=false;box.innerHTML='<div class="explore-results-head">Searching “'+esc(query)+'”…</div>'}}
+ load(true)}
 $('#search').addEventListener('input',e=>{clearTimeout(searchT);$('#clearSearch').hidden=!e.target.value;
- searchT=setTimeout(()=>{query=e.target.value.trim();load(true)},280)});
-$('#searchForm').onsubmit=e=>{e.preventDefault();query=$('#search').value.trim();load(true)};
-$('#clearSearch').onclick=()=>{$('#search').value='';query='';$('#clearSearch').hidden=true;load(true)};
+ searchT=setTimeout(()=>runSearch(e.target.value),280)});
+$('#searchForm').onsubmit=e=>{e.preventDefault();clearTimeout(searchT);runSearch($('#search').value)};
+$('#clearSearch').onclick=()=>{$('#search').value='';query='';$('#clearSearch').hidden=true;renderExploreResults();load(true)};
 $('#refreshBtn').onclick=()=>{load(true);toast('Feed refreshed')};
 $('#more').onclick=()=>load();
 window.__sentinelObs=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!isPushAnimating()&&!panelIsOpen()&&(!exhausted||loopEnabled()))load()},{rootMargin:'600px'});window.__sentinelObs.observe($('#sentinel'));
@@ -2066,7 +2090,7 @@ $('#newPostsPill').onclick=()=>{
 
 /* sidebar */
 $('#trending').innerHTML=TRENDS.map(([t,n])=>`<button class="trend" data-trend="${esc(t.replace('#',''))}"><div><small>AI · Trending</small><b>${esc(t)}</b><small>${n}</small></div></button>`).join('');
-$$('#trending [data-trend]').forEach(b=>b.onclick=()=>{$('#search').value=b.dataset.trend;query=b.dataset.trend;$('#clearSearch').hidden=false;load(true);window.scrollTo({top:0,behavior:'smooth'})});
+$$('#trending [data-trend]').forEach(b=>b.onclick=()=>{$('#search').value=b.dataset.trend;$('#clearSearch').hidden=false;runSearch(b.dataset.trend);window.scrollTo({top:0,behavior:'smooth'})});
 $('#whoFollow').innerHTML=PERSONAS.map(([h,n,d])=>`<div class="who">${avatar(h)}<div><b>${n}</b><small>${h} · ${d}</small></div><button class="dm-mini-btn" data-dm="${h}" aria-label="Message ${h}" title="Message ${h}">✉</button><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${h}">${following.has(h)?'Following':'Follow'}</button></div>`).join('');
 $('#whoFollow').addEventListener('click',e=>{const b=e.target.closest('[data-follow]');if(b)toggleFollow(b)});
 renderPoll();

@@ -35,21 +35,37 @@ const BLOCKED_CATEGORIES={
 // Sales/spam intent: blocked no matter how much AI vocabulary is stuffed in.
 const HARD_SPAM=['buy now','order now','shop now','dm me','whatsapp me','whatsapp us','link in bio','promo code','discount code','guaranteed profit','guaranteed returns','double your money','free money','earn money online','make money fast','free followers','followers for sale','limited offer','sale ends','click the link','join my telegram','telegram channel for tips'];
 
-// Professional line (Ishan, 28 Dec): slang / Hinglish AI posts are
-// welcome ("chatgpt toh kamaal hai bhai", "ye model ekdum mast hai") —
-// slang itself is never a block reason when the topic is AI. But the
-// feed stays professional: profanity/abuse/slurs (English + Hindi
-// gaali, roman + Devanagari), sexual content, hate phrases and spam
-// patterns are blocked outright, in posts and comments alike.
-// Word-boundary matching keeps innocent words safe ("class",
-// "assistant", "Scunthorpe"-style substrings never match).
+// Professional line (Ishan, 28 Dec, revised same day): the feed is
+// professional English for now — Hindi/Hinglish slang takes
+// ("chatgpt toh kamaal hai bhai", "ye model ekdum mast hai") are
+// blocked and guided to a professional English rewrite via the
+// enhancer. Short professional English AI posts still post as-is.
+// Profanity/abuse/slurs (English + Hindi gaali, roman + Devanagari),
+// sexual content, hate phrases and spam patterns stay blocked
+// outright, in posts and comments alike. Word-boundary matching
+// keeps innocent words safe ("class", "assistant" never match), and
+// professional English about Hindi AI ("Hindi voice AI agents are
+// improving banking calls") is fine — the word "Hindi" is not slang.
 const PROFANITY=['fuck','fucking','fucker','motherfucker','shit','bullshit','bitch','bastard','asshole','dickhead','whore','slut','nigger','nigga','faggot','madarchod','behenchod','bhenchod','chutiya','chutiye','gaandu','gandu','randi','bhosdi','bhosdike','bhosdika','lund','haramzada','haramzade','kamina kutta','saala kutta'];
 const PROFANITY_DEVANAGARI=['मादरचोद','बहनचोद','चूतिया','गांडू','रंडी','भोसड़ी','भोसडी','लंड','हरामज़ादा','हरामजादा'];
 const SEXUAL_CONTENT=['porn','pornography','pornhub','onlyfans','nude','nudes','sex video','sex chat','xxx video','hot girls','escort service','call girl','call girls'];
 const HATE_PHRASES=['kill all','gas the','death to all','hang all'];
-// Slang/praise words that show a short post is a real take on the AI
-// thing named, e.g. "ye model ekdum mast hai".
-const SLANG_TAKE_TERMS=['mast','kamaal','kamal','ekdum','zabardast','badhiya','badiya','gazab','dhamaal','dhamaka','solid','sahi hai','bahut acha','bahut accha','bohot acha','acha hai','accha hai','best hai','top class','next level','game changer','game-changer','wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive'];
+// Hindi/Hinglish slang markers: one strong slang word, or two
+// Hinglish function words, marks a slang take -> blocked, enhancer
+// rewrites it in professional English. Ambiguous short words
+// (par/se/ka/ki/ke/ko/kar) are deliberately excluded.
+const HINGLISH_SLANG_TERMS=['mast','kamaal','kamal','ekdum','zabardast','badhiya','badiya','gazab','dhamaal','dhamaka','yaar','bhai','sahi hai','bahut acha','bahut accha','bohot acha','acha hai','accha hai','best hai','toh kamaal','kamaal hai'];
+const HINGLISH_MARKERS=['hai','hain','kya','mera','meri','mujhe','bahut','bohot','acha','accha','kaise','kyun','kyu','nahi','nhi','bhi','aur','mein','karo','karna','hoga','chahiye','wala','wali','aaj','kal','padhai','hui','hua','dukaan','naukri','gaana','khana','dekhi','liya','karun','karu','lagta','raha','rahi','gaya','gayi','abhi','phir','matlab','sahi','galat','batao','samjhao','milega','toh','yeh','woh','ke liye','kaam ke'];
+function slangHits(text){
+ const strong=distinctMatches(text,HINGLISH_SLANG_TERMS);
+ const markers=distinctMatches(text,HINGLISH_MARKERS);
+ const devanagari=/[\u0900-\u097F]/.test(text);
+ return{strong,markers,devanagari,
+  isSlang:strong.length>=1||markers.length>=2||devanagari};
+}
+// Professional English praise words that show a short post is a real
+// take on the AI thing named, e.g. "This model is impressive".
+const ENGLISH_TAKE_TERMS=['wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive','excellent','solid','top class','next level','game changer','game-changer'];
 function profanityHits(text){
  const hits=distinctMatches(text,PROFANITY);
  for(const w of PROFANITY_DEVANAGARI)if(text.includes(w))hits.push(w);
@@ -108,8 +124,8 @@ function guardCheck(rawText,opts={}){
 
  if(!wordCount)return result(false,'empty','Write something about AI first.','Name a model, agent, or AI trend — e.g. “GPT agents are…”');
  if(profanity.length||hate.length)return result(false,'profanity',
-  'Blocked: abuse / gaali is not allowed on Neural — slang is fine, gaali is not. Keep it professional.',
-  'Remove the abusive word and post the AI take itself — Hinglish/slang like “kamaal hai bhai” is welcome.');
+  'Blocked: abuse / gaali is not allowed on Neural. Keep it professional.',
+  'Remove the abusive word and post the AI take itself in professional English — or tap ✦ Enhance for a clean rewrite.');
  if(sexual.length)return result(false,'sexual',
   'Blocked: sexual content is not allowed on Neural. Keep the feed professional.',
   'Post about the AI itself — model, tool, release or result.');
@@ -118,13 +134,18 @@ function guardCheck(rawText,opts={}){
   'Keep at most a source link or two and a couple of hashtags; let the AI point carry the post.');
  if(repeatedChars||repeatedWord)return result(false,'spam',
   'Blocked: repeated characters/words read as spam. Keep it clean and professional.',
-  'Write it once, normally — “mast hai” works, stretching it does not.');
+  'Write it once, normally and professionally — stretching words reads as spam.');
  if(spam.length)return result(false,'spam',
   'Blocked: this looks like spam / selling (“'+spam[0]+'”), which is not allowed on Neural.',
   'Remove the sales pitch, links and promises. Post the AI idea itself — what the model/tool does and why it matters.');
  if(stuffed&&(blockedScore>0||contentWords<5))return result(false,'stuffing',
   'Blocked: repeating AI words does not make this an AI post.',
   REWRITE_HINT);
+ // Professional English only for now (Ishan, 28 Dec): Hindi/Hinglish
+ // slang takes are guided to the enhancer's professional rewrite.
+ if(slangHits(text).isSlang)return result(false,'slang',
+  'Blocked: Neural\'s feed is professional English for now — Hindi/Hinglish slang posts are not allowed yet.',
+  'Tap ✦ Enhance to rewrite this in professional English, or write the same AI take in simple professional English.');
  if(aiScore===0){
   // Short conversational replies are fine under an AI post, as long as
   // they bring no blocked topic or spam with them.
@@ -142,14 +163,15 @@ function guardCheck(rawText,opts={}){
    'Reframe around the AI with specifics: how a model/agent/tool analyses, predicts, builds or affects this — e.g. the data, model and result.');
   return result(true,'ok','AI topic ✓','');
  }
- // Small AI posts post as-is (Ishan, 28 Dec): a short post naming a
- // model/AI ("ChatGPT wow", "AI bahut acha hai") is clearly AI-related;
- // demanding context words blocked it and forced the enhancer to inflate
- // it. Spam, stuffing and blocked topics are already rejected above.
- const slangTake=distinctMatches(text,SLANG_TAKE_TERMS).length>0;
+ // Small professional AI posts post as-is (Ishan, 28 Dec): a short
+ // English post naming a model/AI ("ChatGPT wow", "ChatGPT is
+ // impressive") is clearly AI-related; demanding context words
+ // blocked it and forced the enhancer to inflate it. Spam, stuffing,
+ // slang and blocked topics are already rejected above.
+ const englishTake=distinctMatches(text,ENGLISH_TAKE_TERMS).length>0;
  const shortAIPost=wordCount<=12&&((strong.length>=1&&wordCount>=2)
   ||(weak.length>=1&&wordCount>=3)
-  ||(medium.length>=1&&wordCount>=3&&slangTake));
+  ||(medium.length>=1&&wordCount>=3&&englishTake));
  const meaningful=shortAIPost
   ||(strong.length>=1&&(context.length>=1||medium.length>=1||wordCount>=7))
   ||(aiScore>=4&&context.length>=1)
@@ -192,7 +214,8 @@ function matchesQuery(post,q){const terms=expandQuery(q);if(!terms.length)return
 // templates ask questions / name the AI angle, they never add claims,
 // numbers or names that were not in the author's text. Already-good
 // posts are only polished (casing, punctuation, question, hashtags).
-// Hinglish input stays Hinglish. Result is verified with guardCheck.
+// Slang/Hinglish input is rewritten in professional English (feed
+// rule, 28 Dec). Result is verified with guardCheck.
 const ENHANCE_TOPIC_RULES=[
  ['GPT','GPT',['#GPT','#ChatGPT'],/\b(gpt|chatgpt|openai|sora)\b/],
  ['Claude','Claude',['#Claude','#Anthropic'],/\b(claude|anthropic)\b/],
@@ -218,17 +241,88 @@ function isHinglish(text){
  return hits.length>=2||hits.some(w=>['yaar','bhai','padhai','dukaan','naukri','gaana','chahiye','mujhe'].includes(w));
 }
 const capFirst=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
-/* Light professional polish for slang posts: keep the Hinglish take and
-   its length, drop filler address (yaar/bhai) and stretched spellings,
-   swap the roughest slang for a clean equivalent. Meaning unchanged. */
+/* Light polish for already-professional posts: stretched spellings
+   and filler address only. Slang posts never reach polish — the
+   guard blocks them and slangToProfessional rewrites them. */
 function professionalizeSlang(s){
  let t=String(s||'')
   .replace(/(.)\1{2,}/g,'$1$1')
   .replace(/\b(yaar|bhai|bro|dude)\b/gi,'')
-  .replace(/\bekdum\b/gi,'bilkul')
-  .replace(/\bmast\b/gi,'badhiya')
   .replace(/\s+/g,' ').replace(/\s+([.!?,])/g,'$1').trim();
  return t;
+}
+/* Slang take -> professional English (Ishan, 28 Dec): same meaning,
+   capped length, no invented facts. Short takes become
+   "<subject> is <sentiment>."; longer ones get a lexical translation
+   of common Hinglish words and must pass the guard to be used. */
+const SLANG_SUBJECTS=[
+ [/\bchatgpt\b/i,'ChatGPT',false],[/\bgpt\b/i,'GPT',false],
+ [/\bclaude\b/i,'Claude',false],[/\bgemini\b/i,'Gemini',false],
+ [/\bllama\b/i,'Llama',false],[/\bdeepseek\b/i,'DeepSeek',false],
+ [/\bmistral\b/i,'Mistral',false],[/\bcopilot\b/i,'Copilot',false],
+ [/\bperplexity\b/i,'Perplexity',false],[/\bsora\b/i,'Sora',false],
+ [/\bai agents\b/i,'AI agents',true],[/\bai agent\b/i,'This AI agent',false],
+ [/\bvoice ai\b/i,'Voice AI',false],[/\bvideo ai\b/i,'Video AI',false],
+ [/\bchatbot\b/i,'This chatbot',false],[/\bmodel\b/i,'This model',false],
+ [/\bagent\b/i,'This AI agent',false],[/\bai\b/i,'AI',false]];
+const SLANG_SENTIMENTS=[
+ [/\b(mast|zabardast|gazab|dhamaal|dhamaka)\b/i,'excellent'],
+ [/\b(kamaal|kamal)\b/i,'impressive'],
+ [/\b(bahut|bohot)\s+(acha|accha)\b/i,'very good'],
+ [/\b(badhiya|badiya)\b/i,'great'],
+ [/\b(acha|accha|sahi)\b/i,'good'],
+ [/\b(galat|bura|kharab|bekar)\b/i,'disappointing']];
+const HINGLISH_TO_ENGLISH=[
+ ['bahut kaam ke hain','are very useful'],['bahut kaam ka hai','is very useful'],
+ ['kaam ke hain','are useful'],['ke liye','for'],['bahut acha','very good'],
+ ['bohot acha','very good'],['kamaal hai','is impressive'],
+ ['mast hai','is excellent'],['zabardast hai','is excellent'],
+ ['badhiya hai','is great'],['acha hai','is good'],['accha hai','is good'],
+ ['sahi hai','is right'],['best hai','is the best'],
+ ['ekdum','truly'],['mast','excellent'],['kamaal','impressive'],
+ ['kamal','impressive'],['zabardast','excellent'],['badhiya','great'],
+ ['badiya','great'],['gazab','amazing'],['dhamaal','impressive'],
+ ['dhamaka','impressive'],['yaar',''],['bhai',''],['toh',''],
+ ['bahut','very'],['bohot','very'],['acha','good'],['accha','good'],
+ ['hai','is'],['hain','are'],['mein','in'],['aur','and'],['bhi','also'],
+ ['nahi','not'],['nhi','not'],['kya','what'],['kaise','how'],
+ ['kyun','why'],['kyu','why'],['mera','my'],['meri','my'],['mujhe','I'],
+ ['aaj','today'],['kal','tomorrow'],['padhai','studies'],['dukaan','shop'],
+ ['naukri','job'],['gaana','song'],['chahiye','is needed'],['wala',''],
+ ['wali',''],['wale',''],['lagta','seems'],['raha',''],['rahi',''],
+ ['rahe',''],['gaya','gone'],['gayi','gone'],['abhi','now'],['phir','then'],
+ ['matlab','means'],['sahi','right'],['galat','wrong'],['kaam','work'],
+ ['batao','tell me'],['samjhao','explain'],['milega','will be available'],
+ ['yeh','this'],['ye','this'],['woh','that'],['hoga','will happen'],
+ ['karna','to do'],['karo','do'],['sakta','can'],['sakti','can'],
+ ['ke',''],['ki',''],['ka',''],['ko',''],['se','from'],['par','on']];
+function slangToProfessional(raw){
+ const base=stripProfanity(String(raw||'')).replace(/[\u0900-\u097F]+/g,' ')
+  .replace(/https?:\/\/\S+/gi,' ').replace(/#[^\s#]+/g,' ')
+  .replace(/\s+/g,' ').trim();
+ if(!base)return '';
+ const words=base.split(/\s+/).filter(Boolean);
+ let subject=null,plural=false;
+ for(const[re,label,pl]of SLANG_SUBJECTS)
+  if(re.test(base)){subject=label;plural=pl;break;}
+ let sentiment=null;
+ for(const[re,label]of SLANG_SENTIMENTS)
+  if(re.test(base)){sentiment=label;break;}
+ if(subject&&sentiment&&words.length<=9)
+  return subject+' '+(plural?'are':'is')+' '+sentiment+'.';
+ // Longer take: lexical translation, kept only if it passes the guard.
+ let t=' '+base.toLowerCase()+' ';
+ for(const[from,to]of HINGLISH_TO_ENGLISH)
+  t=t.replace(new RegExp('\\b'+escRe(from)+'\\b','g'),to);
+ t=t.replace(/\bfor (are|is) (very )?useful\b/g,'$1 $2useful');
+ t=fixModelCasing(t.replace(/\s+/g,' ').replace(/\s+([.!?,])/g,'$1').trim());
+ t=capFirst(t);
+ if(t&&!/[.!?]$/.test(t))t+='.';
+ if(t.length<=enhanceCap(raw)&&!slangHits(t.toLowerCase()).isSlang
+    &&guardCheck(t).allowed)return t;
+ if(subject&&sentiment)
+  return subject+' '+(plural?'are':'is')+' '+sentiment+'.';
+ return '';
 }
 function stripProfanity(s){
  let t=String(s||'').replace(/\S*\*\S*/g,' ');
@@ -248,8 +342,13 @@ function fixModelCasing(s){
 // phrases and hashtags, collapse repeated words, keep at most one
 // standalone "AI" (repeated AI words trip the guard's stuffing rule).
 function cleanForEnhance(text){
- let s=String(text||'').replace(/(.)\1{2,}/g,'$1$1').replace(/https?:\/\/\S+/gi,' ');
+ let s=String(text||'').replace(/(.)\1{2,}/g,'$1$1').replace(/https?:\/\/\S+/gi,' ')
+  .replace(/[\u0900-\u097F]+/g,' ');
  for(const p of HARD_SPAM)s=s.replace(new RegExp('\\b'+escRe(p)+'\\b','gi'),' ');
+ // Professional feed: slang/Hinglish markers never ride into a template.
+ const slangWords=[...HINGLISH_SLANG_TERMS,...HINGLISH_MARKERS]
+  .sort((a,b)=>b.length-a.length);
+ for(const p of slangWords)s=s.replace(new RegExp('\\b'+escRe(p)+'\\b','gi'),' ');
  s=s.replace(/#[^\s#]+/g,' ').replace(/\s+/g,' ').trim()
   .replace(/^[\s.!?,;:\-–—]+|[\s.!?,;:\-–—]+$/g,'');
  const buzzSeen=new Set();let prev='';
@@ -370,12 +469,12 @@ function enhanceCap(original){
 }
 function fitEnhance(candidate,original){
  const cap=enhanceCap(original);
- let s=fit500(candidate);
+ let s=fit500(String(candidate||'').replace(/\s+/g,' ').trim());
  if(s.length<=cap)return s;
  const parts=s.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g)||[s];
  while(parts.length>1){
   parts.pop();
-  const t=parts.join(' ').trim();
+  const t=parts.join(' ').replace(/\s+/g,' ').trim();
   if(t.length<=cap&&guardCheck(t).allowed)return t;
  }
  return s;
@@ -407,10 +506,16 @@ function polishPost(base,original,info,hi,notePrefix){
 function enhancePost(rawText){
  const original=String(rawText||'').trim();
  if(!original)return{enhanced:'',topic:'AI Trends',changed:false,note:'Write something first'};
- const hi=isHinglish(original),info=detectEnhanceTopic(original);
+ // Feed is professional English for now: enhancer always outputs
+ // English (the chatbot may still reply in Hinglish — not the feed).
+ const hi=false,info=detectEnhanceTopic(original);
  let base=original,notePrefix='',g=guardCheck(original);
  if(!g.allowed&&(g.code==='spam'||g.code==='stuffing'||g.code==='profanity'||g.code==='sexual')){
-  const cleaned=cleanForEnhance(stripProfanity(original));
+  // Profanity/sexual: strip only the abusive words, keep the slang
+  // take intact so it can be rewritten professionally below. Spam /
+  // stuffing goes through the full clean (sales pitch removal).
+  const cleaned=(g.code==='profanity'||g.code==='sexual')
+   ?stripProfanity(original):cleanForEnhance(stripProfanity(original));
   if(cleaned.split(/\s+/).filter(Boolean).length>=2){
    base=cleaned;if(g.code==='spam')notePrefix='Sales pitch removed · ';if(g.code==='profanity'||g.code==='sexual')notePrefix='Cleaned to professional tone · ';
    g=guardCheck(base);
@@ -420,17 +525,25 @@ function enhancePost(rawText){
   }
  }
  if(g.allowed)return polishPost(base,original,info,hi,notePrefix);
+ if(g.code==='slang'){
+  const converted=slangToProfessional(base);
+  if(converted&&guardCheck(converted).allowed)
+   return{enhanced:converted,topic:info.topic,changed:converted!==original,
+    note:notePrefix+'Rewritten in professional English'};
+  // No AI subject to convert (e.g. off-topic slang): fall through to
+  // the English AI-angle templates below.
+ }
  const angle=detectEnhanceAngle(base);
  let candidate,topic,note;
  if(angle){
-  candidate=angle[hi?'hi':'en'](embedOrig(base));
+  candidate=angle[hi?'hi':'en'](embedOrig(base)||angle.subject);
   topic=info.specific?info.topic:angle.topic;
   note=notePrefix+'AI angle added: '+angle.label;
  }else if(g.aiScore>0){
   candidate=enhanceVague(base,info,hi);topic=info.topic;
   note=notePrefix+'Expanded your take';
  }else{
-  candidate=enhanceReframe(embedOrig(base),hi);topic=info.topic;
+  candidate=enhanceReframe(embedOrig(base)||'This',hi);topic=info.topic;
   note=notePrefix+'AI angle added';
  }
  candidate=fitEnhance(candidate,original);

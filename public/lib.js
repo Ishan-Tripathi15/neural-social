@@ -35,6 +35,33 @@ const BLOCKED_CATEGORIES={
 // Sales/spam intent: blocked no matter how much AI vocabulary is stuffed in.
 const HARD_SPAM=['buy now','order now','shop now','dm me','whatsapp me','whatsapp us','link in bio','promo code','discount code','guaranteed profit','guaranteed returns','double your money','free money','earn money online','make money fast','free followers','followers for sale','limited offer','sale ends','click the link','join my telegram','telegram channel for tips'];
 
+// Professional line (Ishan, 28 Dec): slang / Hinglish AI posts are
+// welcome ("chatgpt toh kamaal hai bhai", "ye model ekdum mast hai") —
+// slang itself is never a block reason when the topic is AI. But the
+// feed stays professional: profanity/abuse/slurs (English + Hindi
+// gaali, roman + Devanagari), sexual content, hate phrases and spam
+// patterns are blocked outright, in posts and comments alike.
+// Word-boundary matching keeps innocent words safe ("class",
+// "assistant", "Scunthorpe"-style substrings never match).
+const PROFANITY=['fuck','fucking','fucker','motherfucker','shit','bullshit','bitch','bastard','asshole','dickhead','whore','slut','nigger','nigga','faggot','madarchod','behenchod','bhenchod','chutiya','chutiye','gaandu','gandu','randi','bhosdi','bhosdike','bhosdika','lund','haramzada','haramzade','kamina kutta','saala kutta'];
+const PROFANITY_DEVANAGARI=['मादरचोद','बहनचोद','चूतिया','गांडू','रंडी','भोसड़ी','भोसडी','लंड','हरामज़ादा','हरामजादा'];
+const SEXUAL_CONTENT=['porn','pornography','pornhub','onlyfans','nude','nudes','sex video','sex chat','xxx video','hot girls','escort service','call girl','call girls'];
+const HATE_PHRASES=['kill all','gas the','death to all','hang all'];
+// Slang/praise words that show a short post is a real take on the AI
+// thing named, e.g. "ye model ekdum mast hai".
+const SLANG_TAKE_TERMS=['mast','kamaal','kamal','ekdum','zabardast','badhiya','badiya','gazab','dhamaal','dhamaka','solid','sahi hai','bahut acha','bahut accha','bohot acha','acha hai','accha hai','best hai','top class','next level','game changer','game-changer','wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive'];
+function profanityHits(text){
+ const hits=distinctMatches(text,PROFANITY);
+ for(const w of PROFANITY_DEVANAGARI)if(text.includes(w))hits.push(w);
+ // Light obfuscation: f*ck, f.u.c.k, bhench*d style separators.
+ for(const w of['fuck','madarchod','behenchod','bhenchod','chutiya','gaandu']){
+  if(hits.includes(w))continue;
+  const pat='(^|[^a-z])'+w.split('').map(c=>'['+c+'*]').join('[\\s._-]*')+'([^a-z]|$)';
+  if(new RegExp(pat).test(text))hits.push(w);
+ }
+ return hits;
+}
+
 const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const termRe=t=>new RegExp('\\b'+escRe(t)+'\\b','g');
 function distinctMatches(text,terms){return terms.filter(t=>termRe(t).test(text));}
@@ -60,6 +87,14 @@ function guardCheck(rawText,opts={}){
    if(hits.length>topHits.length){topCategory=key;topHits=hits;}}
  }
  const spam=distinctMatches(text,HARD_SPAM);
+ const urlCount=(String(rawText||'').match(/https?:\/\/\S+/gi)||[]).length;
+ const profanity=profanityHits(text);
+ const sexual=distinctMatches(text,SEXUAL_CONTENT);
+ const hate=distinctMatches(text,HATE_PHRASES);
+ const repeatedChars=/(.)\1{6,}/.test(text)||/[!?.]{5,}/.test(text);
+ const wordFreq={};for(const w of words)wordFreq[w]=(wordFreq[w]||0)+1;
+ const repeatedWord=Object.entries(wordFreq).some(([w,n])=>n>=5&&w.length>2);
+ const hashtagCount=(String(rawText||'').match(/#\S+/g)||[]).length;
  // Stuffing: same AI buzzword repeated, or AI tokens dominate a thin post.
  const aiTokenCount=['ai','gpt','chatgpt','claude','model','models','agent','agents'].reduce((n,t)=>n+occurrences(text,t),0);
  const repeatedAI=['ai','gpt','chatgpt','claude','model','agent'].some(t=>occurrences(text,t)>=3);
@@ -72,6 +107,18 @@ function guardCheck(rawText,opts={}){
   matchedBlocked:topHits,stuffed});
 
  if(!wordCount)return result(false,'empty','Write something about AI first.','Name a model, agent, or AI trend — e.g. “GPT agents are…”');
+ if(profanity.length||hate.length)return result(false,'profanity',
+  'Blocked: abuse / gaali is not allowed on Neural — slang is fine, gaali is not. Keep it professional.',
+  'Remove the abusive word and post the AI take itself — Hinglish/slang like “kamaal hai bhai” is welcome.');
+ if(sexual.length)return result(false,'sexual',
+  'Blocked: sexual content is not allowed on Neural. Keep the feed professional.',
+  'Post about the AI itself — model, tool, release or result.');
+ if(urlCount>=3||hashtagCount>5)return result(false,'spam',
+  'Blocked: too many links/hashtags — that reads as spam, not a post.',
+  'Keep at most a source link or two and a couple of hashtags; let the AI point carry the post.');
+ if(repeatedChars||repeatedWord)return result(false,'spam',
+  'Blocked: repeated characters/words read as spam. Keep it clean and professional.',
+  'Write it once, normally — “mast hai” works, stretching it does not.');
  if(spam.length)return result(false,'spam',
   'Blocked: this looks like spam / selling (“'+spam[0]+'”), which is not allowed on Neural.',
   'Remove the sales pitch, links and promises. Post the AI idea itself — what the model/tool does and why it matters.');
@@ -99,8 +146,10 @@ function guardCheck(rawText,opts={}){
  // model/AI ("ChatGPT wow", "AI bahut acha hai") is clearly AI-related;
  // demanding context words blocked it and forced the enhancer to inflate
  // it. Spam, stuffing and blocked topics are already rejected above.
+ const slangTake=distinctMatches(text,SLANG_TAKE_TERMS).length>0;
  const shortAIPost=wordCount<=12&&((strong.length>=1&&wordCount>=2)
-  ||(weak.length>=1&&wordCount>=3));
+  ||(weak.length>=1&&wordCount>=3)
+  ||(medium.length>=1&&wordCount>=3&&slangTake));
  const meaningful=shortAIPost
   ||(strong.length>=1&&(context.length>=1||medium.length>=1||wordCount>=7))
   ||(aiScore>=4&&context.length>=1)
@@ -169,6 +218,25 @@ function isHinglish(text){
  return hits.length>=2||hits.some(w=>['yaar','bhai','padhai','dukaan','naukri','gaana','chahiye','mujhe'].includes(w));
 }
 const capFirst=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+/* Light professional polish for slang posts: keep the Hinglish take and
+   its length, drop filler address (yaar/bhai) and stretched spellings,
+   swap the roughest slang for a clean equivalent. Meaning unchanged. */
+function professionalizeSlang(s){
+ let t=String(s||'')
+  .replace(/(.)\1{2,}/g,'$1$1')
+  .replace(/\b(yaar|bhai|bro|dude)\b/gi,'')
+  .replace(/\bekdum\b/gi,'bilkul')
+  .replace(/\bmast\b/gi,'badhiya')
+  .replace(/\s+/g,' ').replace(/\s+([.!?,])/g,'$1').trim();
+ return t;
+}
+function stripProfanity(s){
+ let t=String(s||'').replace(/\S*\*\S*/g,' ');
+ for(const w of[...PROFANITY,...SEXUAL_CONTENT])
+  t=t.replace(new RegExp('\\b'+escRe(w)+'\\b','gi'),' ');
+ for(const w of PROFANITY_DEVANAGARI)t=t.split(w).join(' ');
+ return t.replace(/\s+/g,' ').trim();
+}
 function fixModelCasing(s){
  return s.replace(/\bchatgpt\b/gi,'ChatGPT').replace(/\bgpt\b/gi,'GPT')
   .replace(/\bclaude\b/gi,'Claude').replace(/\bgemini\b/gi,'Gemini')
@@ -180,7 +248,7 @@ function fixModelCasing(s){
 // phrases and hashtags, collapse repeated words, keep at most one
 // standalone "AI" (repeated AI words trip the guard's stuffing rule).
 function cleanForEnhance(text){
- let s=String(text||'').replace(/https?:\/\/\S+/gi,' ');
+ let s=String(text||'').replace(/(.)\1{2,}/g,'$1$1').replace(/https?:\/\/\S+/gi,' ');
  for(const p of HARD_SPAM)s=s.replace(new RegExp('\\b'+escRe(p)+'\\b','gi'),' ');
  s=s.replace(/#[^\s#]+/g,' ').replace(/\s+/g,' ').trim()
   .replace(/^[\s.!?,;:\-–—]+|[\s.!?,;:\-–—]+$/g,'');
@@ -313,7 +381,7 @@ function fitEnhance(candidate,original){
  return s;
 }
 function polishPost(base,original,info,hi,notePrefix){
- let text=capFirst(fixModelCasing(base.trim()));
+ let text=capFirst(fixModelCasing(professionalizeSlang(base.trim())));
  if(/[a-z0-9]$/i.test(text))text+='.';
  // Short post: casing/punctuation only — no forced question/hashtags.
  if(original.length<=80&&guardCheck(text).allowed)
@@ -341,10 +409,10 @@ function enhancePost(rawText){
  if(!original)return{enhanced:'',topic:'AI Trends',changed:false,note:'Write something first'};
  const hi=isHinglish(original),info=detectEnhanceTopic(original);
  let base=original,notePrefix='',g=guardCheck(original);
- if(!g.allowed&&(g.code==='spam'||g.code==='stuffing')){
-  const cleaned=cleanForEnhance(original);
+ if(!g.allowed&&(g.code==='spam'||g.code==='stuffing'||g.code==='profanity'||g.code==='sexual')){
+  const cleaned=cleanForEnhance(stripProfanity(original));
   if(cleaned.split(/\s+/).filter(Boolean).length>=2){
-   base=cleaned;if(g.code==='spam')notePrefix='Sales pitch removed · ';
+   base=cleaned;if(g.code==='spam')notePrefix='Sales pitch removed · ';if(g.code==='profanity'||g.code==='sexual')notePrefix='Cleaned to professional tone · ';
    g=guardCheck(base);
   }else{
    const c=enhanceGeneric(hi);

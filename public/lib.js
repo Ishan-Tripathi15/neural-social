@@ -95,7 +95,14 @@ function guardCheck(rawText,opts={}){
    'Reframe around the AI with specifics: how a model/agent/tool analyses, predicts, builds or affects this — e.g. the data, model and result.');
   return result(true,'ok','AI topic ✓','');
  }
- const meaningful=(strong.length>=1&&(context.length>=1||medium.length>=1||wordCount>=7))
+ // Small AI posts post as-is (Ishan, 28 Dec): a short post naming a
+ // model/AI ("ChatGPT wow", "AI bahut acha hai") is clearly AI-related;
+ // demanding context words blocked it and forced the enhancer to inflate
+ // it. Spam, stuffing and blocked topics are already rejected above.
+ const shortAIPost=wordCount<=12&&((strong.length>=1&&wordCount>=2)
+  ||(weak.length>=1&&wordCount>=3));
+ const meaningful=shortAIPost
+  ||(strong.length>=1&&(context.length>=1||medium.length>=1||wordCount>=7))
   ||(aiScore>=4&&context.length>=1)
   ||(distinctAI>=2&&context.length>=1&&wordCount>=4)
   ||(weak.length>=1&&context.length>=2&&wordCount>=4);
@@ -286,9 +293,32 @@ function fit500(s){
  if(s.length<=500)return s;
  const cut=s.slice(0,497);return cut.slice(0,cut.lastIndexOf(' ')).trim()+'…';
 }
+/* Enhancer must not inflate (Ishan, 28 Dec): output stays close to the
+   author's length. Short posts get a short cap; sentence-dropping keeps
+   the author's words + AI angle and is re-checked against the guard. */
+function enhanceCap(original){
+ const n=original.length;
+ return n<=60?180:n<=150?Math.max(240,Math.round(n*1.8)):500;
+}
+function fitEnhance(candidate,original){
+ const cap=enhanceCap(original);
+ let s=fit500(candidate);
+ if(s.length<=cap)return s;
+ const parts=s.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g)||[s];
+ while(parts.length>1){
+  parts.pop();
+  const t=parts.join(' ').trim();
+  if(t.length<=cap&&guardCheck(t).allowed)return t;
+ }
+ return s;
+}
 function polishPost(base,original,info,hi,notePrefix){
  let text=capFirst(fixModelCasing(base.trim()));
  if(/[a-z0-9]$/i.test(text))text+='.';
+ // Short post: casing/punctuation only — no forced question/hashtags.
+ if(original.length<=80&&guardCheck(text).allowed)
+  return{enhanced:text,topic:info.topic,changed:text!==original,
+   note:notePrefix+(text===original?'Already post-ready':'Polished')};
  const question=hi?'Aapka kya take hai?':"What's your take?";
  const needQ=!text.includes('?'),needTags=!/#[a-z0-9]/i.test(text);
  const withQ=t=>{const m=t.match(/^(.*?)\s*(#[^\s#]+(?:\s+#[^\s#]+)*)$/);
@@ -335,12 +365,12 @@ function enhancePost(rawText){
   candidate=enhanceReframe(embedOrig(base),hi);topic=info.topic;
   note=notePrefix+'AI angle added';
  }
- candidate=fit500(candidate);
+ candidate=fitEnhance(candidate,original);
  if(guardCheck(candidate).allowed)
   return{enhanced:candidate,topic,changed:candidate!==original,note};
  // Strengthen AI context, then fall back to a subject-only template
  // (drops excess blocked terms from the original if they outweigh it).
- const stronger=fit500(candidate+' '+ENHANCE_TAIL[hi?'hi':'en']);
+ const stronger=fit500(candidate+' '+ENHANCE_TAIL[hi?'hi':'en']); // guard-failure fallback may exceed cap
  if(guardCheck(stronger).allowed)
   return{enhanced:stronger,topic,changed:true,note};
  const fb=angle?fit500(angle[hi?'hi':'en'](angle.subject)):enhanceGeneric(hi);

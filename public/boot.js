@@ -1,4 +1,4 @@
-/* Neural boot (v20261228i): theme before paint + splash lifecycle.
+/* Neural boot (v20261228j): theme before paint + splash lifecycle.
    Extracted from inline scripts so CSP can enforce script-src 'self'. */
 (function(){
   var t=null;

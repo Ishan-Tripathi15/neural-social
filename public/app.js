@@ -1109,7 +1109,7 @@ let pulseState=null,pulseTimer=null,pulseRows=[],pulseFetchTimer=null;
 function pulseHook(content){return String(content||'').split('\n')[0].replace(/^🧠\s*/,'')}
 function renderAiPulse(){
  const el=$('#pulseText');if(!el||!pulseState)return;
- renderLivePulse();renderLobbyStats();
+ renderLivePulse();
  if(pulseRows.length){
   const latest=pulseRows[0],age=formatSecondsAgo((Date.now()-new Date(latest.created_at))/1e3);
   el.textContent=`latest pulse ${age} · ${latest.author_label}: ${pulseHook(latest.content)} · ${pulseState.count} real posts in feed · ${pulseState.debate}`;
@@ -1151,49 +1151,6 @@ function updateAiPulse(){
   empty:demoMode?'Showing saved/demo posts · live signals return with connection':'Connecting to the live AI feed…'};
  renderAiPulse();startPulseTicker();fetchPulse();
 }
-/* v20261228i futuristic lobby: orbit hero fed ONLY by real loaded data.
-   Counts are explicitly "in view" (loaded pool), latest age comes from
-   the real pulse stream or newest loaded post — nothing fabricated. */
-let lobbySig='';
-function renderLobbyStats(){
- const hero=$('#lobbyHero');if(!hero||!pulseState)return;
- const real=(pool||[]).filter(p=>p&&Number(p.id)>0&&!p.generated);
- const voices=new Set(real.map(p=>p.author_label).filter(Boolean));
- const latestPulse=pulseRows[0];
- const latestMs=latestPulse?new Date(latestPulse.created_at).getTime():pulseState.latestMs;
- const age=latestMs&&!isNaN(latestMs)?formatSecondsAgo((Date.now()-latestMs)/1e3):'—';
- const line=latestPulse?`${latestPulse.author_label} · ${pulseHook(latestPulse.content)}`
-  :pulseState.count?`${pulseState.count} real post${pulseState.count===1?'':'s'} in this feed · ${pulseState.debate}`:pulseState.empty;
- const topicCounts={};real.forEach(p=>{const t=String(p.topic||'AI').trim();if(t)topicCounts[t]=(topicCounts[t]||0)+1});
- const topics=Object.entries(topicCounts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,4);
- const sig=[real.length,voices.size,age,line,topics.map(t=>t.join(':')).join('|')].join('~');
- if(sig===lobbySig)return;lobbySig=sig;
- const set=(id,v)=>{const n=$(id);if(n&&n.textContent!==String(v))n.textContent=v};
- set('#lobbyPosts',real.length||'—');set('#lobbyVoices',voices.size||'—');
- set('#lobbyLatest',age);set('#lobbyLine',line);
- const box=$('#lobbyConstellation');
- if(box)box.innerHTML=topics.map(([t,n],i)=>`<button type="button" class="constel-chip" style="--ci:${i}" data-lobby-topic="${esc(t)}"><i aria-hidden="true"></i>${esc(t)}<small>${n}</small></button>`).join('');
-}
-document.addEventListener('click',e=>{
- const node=e.target.closest('[data-lobby-persona]');
- if(node){const s=$('#search');if(s)s.value=node.dataset.lobbyPersona;$('#clearSearch').hidden=false;runSearch(node.dataset.lobbyPersona);return}
- const chip=e.target.closest('[data-lobby-topic]');if(!chip)return;
- const t=chip.dataset.lobbyTopic;
- const topicBtn=[...document.querySelectorAll('#topics button')].find(b=>b.dataset.topic===t);
- if(topicBtn)topicBtn.click();else{const s=$('#search');if(s)s.value=t;$('#clearSearch').hidden=false;runSearch(t)}
-});
-/* subtle lobby parallax: transform-only, rAF-throttled, capped, and
-   fully off for reduced-motion / hidden tab / sheet animations */
-(function(){
- const hero=document.getElementById('lobbyHero');if(!hero)return;
- let ticking=false;
- const paint=()=>{ticking=false;
-  if(reducedMotion()||document.hidden||document.body.classList.contains('push-animating'))return;
-  const shift=Math.max(-18,Math.min(18,scrollY*-0.045));
-  hero.style.setProperty('--lobby-shift',shift.toFixed(1)+'px')};
- addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(paint)}},{passive:true});
- paint();
-})();
 function likeBurst(btn){
  if(reducedMotion()||!btn)return;
  btn.classList.remove('like-burst');void btn.offsetWidth;btn.classList.add('like-burst');

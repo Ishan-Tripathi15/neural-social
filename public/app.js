@@ -1986,6 +1986,25 @@ function updateAlertBadge(){const n=unreadAlerts();
  $$('[data-alert-badge]').forEach(b=>{b.hidden=!n;b.textContent=n>99?'99+':n});
  $$('[data-nav="alerts"]').forEach(b=>b.setAttribute('aria-label',n?`Alerts, ${n} unread`:'Alerts'));}
 function alertTime(at){const d=new Date(at);return relTime(at)+(relTime(at)==='now'?'':' ago')+' · '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+/* v20261228h: browser notifications ON/OFF. Neural has no web-push
+   subscription/server record — pop-ups are local Notification API calls
+   while the tab is hidden — so OFF is a persisted local preference that
+   stops every pop-up and stops the Enable prompt nagging. Defensive
+   unsubscribe covers any push subscription a future build may add.
+   Browser permission itself cannot be revoked from JS; we say so. */
+function browserNotifyOn(){return 'Notification' in window&&Notification.permission==='granted'&&getSettings().browserNotify}
+async function toggleBrowserNotify(){
+ if(!('Notification' in window)){toast('Browser notifications unavailable on this browser');return}
+ if(browserNotifyOn()){
+  saveSettings({browserNotify:false});
+  try{const reg=await navigator.serviceWorker?.ready;const sub=await reg?.pushManager?.getSubscription();if(sub)await sub.unsubscribe()}catch{}
+  renderAlerts();renderSettings();toast('Browser notifications off 🔕');return}
+ if(Notification.permission==='denied'){toast('Notifications are blocked in your browser settings — allow Neural there to turn them on');renderAlerts();renderSettings();return}
+ const perm=await Notification.requestPermission();
+ saveSettings({browserNotify:perm==='granted'});
+ renderAlerts();renderSettings();
+ toast(perm==='granted'?'Browser notifications on 🔔':'Browser notifications not enabled');
+}
 function renderAlerts(){
  const list=$('#alertsList');if(!list)return;
  const ints=getInterests();
@@ -1993,8 +2012,12 @@ function renderAlerts(){
   :`Live · new ${following.size?'posts from '+[...following].join(', '):ints.length?'takes in '+ints.join(', '):'AI takes'} pushed every ~45s${user?' · Supabase checked every 30s':''}.`;
  $('#alertPauseBtn').textContent=alertsPaused?'Resume live':'Pause live';
  const nb=$('#alertNotifyBtn');
- nb.textContent='Notification' in window?(Notification.permission==='granted'?'Browser notifications on':Notification.permission==='denied'?'Browser notifications blocked':'Enable browser notifications'):'Browser notifications unavailable';
- nb.disabled=!('Notification' in window)||Notification.permission!=='default';
+ nb.textContent=!('Notification' in window)?'Browser notifications unavailable'
+  :Notification.permission==='denied'?'Browser notifications blocked'
+  :browserNotifyOn()?'🔔 Notifications on · Turn off'
+  :Notification.permission==='granted'?'🔕 Notifications off · Turn on':'Enable browser notifications';
+ nb.disabled=!('Notification' in window);
+ nb.setAttribute('aria-pressed',browserNotifyOn()?'true':'false');
  $('#alertMarkAllBtn').disabled=!unreadAlerts();
  list.innerHTML=alerts.length?alerts.map(a=>`<article class="alert-item ${a.read?'':'unread'}" data-alert-id="${esc(a.id)}" tabindex="0" role="button" aria-label="${esc(a.title)}">
    ${a.author?avatar(a.author):'<div class="avatar alert-icon">🔔</div>'}
@@ -2047,7 +2070,7 @@ function addAlert(a,{notify=true}={}){
   post:a.post||null,remoteId:a.remoteId||null,at:a.at||new Date().toISOString(),read:!!a.read};
  alerts.unshift(alert);alerts=alerts.slice(0,100);saveAlerts();renderAlerts();
  if(notify&&!alert.read){alertToast(alert);
-  if('Notification' in window&&Notification.permission==='granted'&&document.hidden){
+  if(browserNotifyOn()&&document.hidden){
    try{new Notification('Neural: '+alert.title,{body:alert.body})}catch{}}}
  return alert;
 }
@@ -2146,9 +2169,7 @@ $('#alertMarkAllBtn').onclick=markAllAlertsRead;
 $('#alertCloseBtn').onclick=()=>navTo('home');
 $('#alertPauseBtn').onclick=()=>{alertsPaused=!alertsPaused;store.set('neural_alerts_paused',alertsPaused);
  renderAlerts();scheduleAlerts();toast(alertsPaused?'Live alerts paused':'Live alerts resumed 🔔')};
-$('#alertNotifyBtn').onclick=async()=>{if(!('Notification' in window))return;
- const p=await Notification.requestPermission();renderAlerts();
- toast(p==='granted'?'Browser notifications on 🔔':'Browser notifications not enabled')};
+$('#alertNotifyBtn').onclick=toggleBrowserNotify;
 $('#newPostsPill').onclick=()=>{
  showMessages(false);showAlerts(false);showSettings(false);showDashboard(false);
  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='home'));
@@ -2791,7 +2812,10 @@ function buildPalette(hueBase){
 function getSettings(){
  const s=store.get(settingsKey(),{});
  return{theme:['dark','light','system'].includes(s.theme)?s.theme:(localStorage.getItem('neural_theme')||'system'),
-  alertsPush:s.alertsPush!==undefined?!!s.alertsPush:!alertsPaused};
+  alertsPush:s.alertsPush!==undefined?!!s.alertsPush:!alertsPaused,
+  /* browserNotify: explicit user choice wins; existing granted users
+     default ON, everyone else OFF until they enable (v20261228h) */
+  browserNotify:s.browserNotify!==undefined?!!s.browserNotify:('Notification' in window&&Notification.permission==='granted')};
 }
 function saveSettings(patch){const s={...getSettings(),...patch};store.set(settingsKey(),s);return s}
 function applyThemePref(pref){
@@ -2944,7 +2968,7 @@ function renderSettings(){
  const prof={handle:emailName(),display_name:user?emailName():'Guest',...getProfileLocal(),...myProfile};
  const muted=[...getMutedSet()];
  const notifState=!('Notification' in window)?'Unavailable'
-  :Notification.permission==='granted'?'On ✓':Notification.permission==='denied'?'Blocked in browser':'Off';
+  :Notification.permission==='denied'?'Blocked in browser':browserNotifyOn()?'On ✓':'Off';
  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
  p.innerHTML=`<div class="settings-wrap">
   <div class="settings-head"><div><h2>⚙ Settings</h2><p>Make Neural yours ✦</p></div>
@@ -2967,8 +2991,8 @@ function renderSettings(){
   <section class="set-sec"><h3>Notifications</h3>
    ${setRow('Live alerts push','New AI takes pushed into Alerts & your feed',
     `<button type="button" class="set-switch ${s.alertsPush?'on':''}" data-set="alerts-toggle" role="switch" aria-checked="${s.alertsPush}" aria-label="Live alerts push"><i></i></button>`)}
-   ${setRow('Browser notifications','Pop-ups when Neural is in the background',
-    `<span class="set-val">${notifState}</span>${notifState==='Off'?' <button type="button" class="set-btn" data-set="notify">Enable</button>':''}`)}
+   ${setRow('Browser notifications',notifState==='Blocked in browser'?'Blocked in your browser settings — allow Neural there to turn them on':'Pop-ups when Neural is in the background. Turning off stops Neural pop-ups on this device.',
+    `<span class="set-val">${notifState}</span> ${notifState==='Unavailable'?'':`<button type="button" class="set-switch ${browserNotifyOn()?'on':''}" data-set="notify" role="switch" aria-checked="${browserNotifyOn()}" aria-label="Browser notifications"><i></i></button>`}`)}
   </section>
 
   <section class="set-sec"><h3>Privacy</h3>
@@ -3020,11 +3044,7 @@ function renderSettings(){
    renderAlerts();scheduleAlerts();renderSettings();
    toast(next?'Live alerts on 🔔':'Live alerts paused');
   }
-  else if(act==='notify'){
-   if(!('Notification' in window))return;
-   const perm=await Notification.requestPermission();renderAlerts();renderSettings();
-   toast(perm==='granted'?'Browser notifications on 🔔':'Browser notifications not enabled');
-  }
+  else if(act==='notify'){await toggleBrowserNotify()}
   else if(act==='download'){
    const data={exported_at:new Date().toISOString(),handle:user?myHandle():'guest',stores:{}};
    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);

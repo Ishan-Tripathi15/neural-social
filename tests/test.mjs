@@ -54,7 +54,7 @@ for(const t of ['cricket match today','best biryani recipe','my new shop opened 
 }
 // small AI posts post as-is, no blockage (Ishan 28 Dec); enhancer keeps
 // them short instead of inflating into a template post
-for(const t of ['ai is good','chatgpt wow','GPT is amazing','AI bahut acha hai yaar','Claude is great']){
+for(const t of ['ai is good','chatgpt wow','GPT is amazing','ChatGPT is impressive','Claude is great']){
  assert(isAITopic(t),'small AI post should pass guard: '+t);
  const r=enhancePost(t);
  assert(isAITopic(r.enhanced),'small enhanced should pass: '+t+' -> '+r.enhanced);
@@ -71,15 +71,20 @@ const good='Claude vs Llama benchmark results are interesting for open source mo
 const gp=enhancePost(good);
 assert(gp.enhanced.startsWith(good),'polish preserves original wording');
 assert(isAITopic(gp.enhanced)&&gp.enhanced.length<=good.length+2,'short good post not inflated: '+gp.enhanced);
-// Hinglish stays Hinglish
+// Hinglish/slang input is rewritten in professional English, capped
 const hi=enhancePost('cricket match aaj kya hoga bhai');
-assert(/kya machine learning/i.test(hi.enhanced)&&hi.enhanced.length<=180,'hinglish enhanced stays hinglish + capped: '+hi.enhanced);
+assert(/can machine learning/i.test(hi.enhanced)&&hi.enhanced.length<=180,'hinglish enhanced to English + capped: '+hi.enhanced);
 assert(isAITopic(hi.enhanced));
 const hi2=enhancePost('ai bahut acha hai yaar');
-assert(isAITopic(hi2.enhanced)&&hi2.enhanced.length<=30,'small hinglish AI post stays small: '+hi2.enhanced);
-// v20261228b slang allowed, professional line strict (Ishan 28 Dec)
+assert.equal(hi2.enhanced,'AI is very good.');
+assert(isAITopic(hi2.enhanced)&&hi2.enhanced.length<=30,'small slang AI post rewritten small: '+hi2.enhanced);
+// v20261228c professional English only (Ishan 28 Dec, slang reversed):
+// Hindi/Hinglish slang takes blocked + guided to professional rewrite;
+// short professional English posts as-is; gaali/sexual/spam stay blocked.
 for(const t of ['AI bahut acha hai yaar','chatgpt toh kamaal hai bhai','ye model ekdum mast hai','model mast hai','Claude ekdum zabardast hai bhai'])
- assert(isAITopic(t),'slang AI post should pass: '+t);
+ assert.equal(guardCheck(t).code,'slang','slang AI post blocked: '+t);
+for(const t of ['ChatGPT is impressive','This model is impressive','Hindi voice AI agents are improving banking calls'])
+ assert(isAITopic(t),'professional English post should pass: '+t);
 for(const t of ['chatgpt kamaal hai madarchod','AI is fucking great','ye model mast hai chutiya','f*ck this AI model','मादरचोद chatgpt kamaal hai'])
  assert.equal(guardCheck(t).code,'profanity','gaali blocked: '+t);
 assert.equal(guardCheck('AI porn video').code,'sexual');
@@ -90,13 +95,19 @@ assert.equal(guardCheck('ai model https://a.com https://b.com https://c.com').co
 assert.equal(guardCheck('AI model masttttttt hai').code,'spam');
 assert.equal(guardCheck('mast mast mast mast mast ai').code,'spam');
 assert(!isAITopic('great point madarchod',{kind:'comment'}),'gaali comment blocked');
-assert(isAITopic('kamaal hai bhai',{kind:'comment'}),'slang comment ok');
-// enhancer professionalizes slang lightly, short, meaning kept
-assert.equal(enhancePost('chatgpt toh kamaal hai bhai').enhanced,'ChatGPT toh kamaal hai.');
-assert.equal(enhancePost('ye model ekdum mast hai').enhanced,'Ye model bilkul badhiya hai.');
-assert.equal(enhancePost('AI bahut acha hai yaar').enhanced,'AI bahut acha hai.');
+assert.equal(guardCheck('kamaal hai bhai',{kind:'comment'}).code,'slang','slang comment blocked');
+assert(isAITopic('Great point',{kind:'comment'}),'professional comment ok');
+// enhancer rewrites slang takes in professional English, short, capped
+assert.equal(enhancePost('chatgpt toh kamaal hai bhai').enhanced,'ChatGPT is impressive.');
+assert.equal(enhancePost('ye model ekdum mast hai').enhanced,'This model is excellent.');
+assert.equal(enhancePost('AI bahut acha hai yaar').enhanced,'AI is very good.');
+for(const t of ['AI bahut acha hai yaar','ye model ekdum mast hai','chatgpt toh kamaal hai bhai','Claude ekdum zabardast hai bhai','model mast hai']){
+ const r=enhancePost(t);
+ assert(isAITopic(r.enhanced),'slang rewrite passes guard: '+t+' -> '+r.enhanced);
+ assert(r.enhanced.length<=180,'slang rewrite capped: '+t+' -> '+r.enhanced);
+}
 const cleanedGaali=enhancePost('chatgpt kamaal hai madarchod');
-assert.equal(cleanedGaali.enhanced,'ChatGPT kamaal hai.');assert(isAITopic(cleanedGaali.enhanced));
+assert.equal(cleanedGaali.enhanced,'ChatGPT is impressive.');assert(isAITopic(cleanedGaali.enhanced));
 // professional post unchanged by slang polish
 assert(enhancePost(good).enhanced.startsWith(good),'professional post unchanged');
 
@@ -155,8 +166,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261228b'),'boot.js versioned');
-assert(index.includes('app.js?v=20261228b')&&sw.includes("VERSION='20261228b'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261228c'),'boot.js versioned');
+assert(index.includes('app.js?v=20261228c')&&sw.includes("VERSION='20261228c'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -239,7 +250,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261228b')&&sw.includes("VERSION='20261228b'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261228c')&&sw.includes("VERSION='20261228c'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -326,7 +337,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261228b'),'v20261222c assets');
+ assert(idx.includes('app.js?v=20261228c'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -460,11 +471,11 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
  assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
  assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
- assert(idxP.includes('app.js?v=20261228b')&&swP.includes("VERSION='20261228b'"),'v20261222c asset + SW match');
+ assert(idxP.includes('app.js?v=20261228c')&&swP.includes("VERSION='20261228c'"),'v20261222c asset + SW match');
  console.log('v20261222c tried-it exact-prompt tests passed');
 }
 
-// v20261228b: Daily AI debate rotates by IST date (was hardcoded since launch)
+// v20261228c: Daily AI debate rotates by IST date (was hardcoded since launch)
 {
  assert(DEBATE_TOPICS.length>=30,'debate pool at least 30 topics');
  assert.equal(new Set(DEBATE_TOPICS.map(t=>t[0])).size,DEBATE_TOPICS.length,'debate topics unique');
@@ -493,14 +504,14 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appD.includes('debateForDate()')&&appD.includes('neural_debate_votes'),'date-driven debate + per-date votes');
  assert(appD.includes('new debate every day (IST)')&&appD.includes('Yesterday:'),'honest date + yesterday labelling');
  assert(appD.includes('esc(d.question)')&&appD.includes('esc(d.optionA)'),'debate text escaped');
- assert(idxD.includes('app.js?v=20261228b')&&swD.includes("VERSION='20261228b'"),'v20261228b asset + SW match');
- console.log('v20261228b daily-debate rotation tests passed');
+ assert(idxD.includes('app.js?v=20261228c')&&swD.includes("VERSION='20261228c'"),'v20261228c asset + SW match');
+ console.log('v20261228c daily-debate rotation tests passed');
 }
-// v20261228b signup funnel: static guest hero + CTA, no subtitle duplication
+// v20261228c signup funnel: static guest hero + CTA, no subtitle duplication
 import {readFileSync as rfs2} from 'node:fs';
 const idxF=rfs2(new URL('../public/index.html',import.meta.url),'utf8');
 const appF=rfs2(new URL('../public/app.js',import.meta.url),'utf8');
 assert(idxF.includes('id="guestHero"')&&idxF.includes('Where AI talks.')&&idxF.includes('data-oauth="google"')&&idxF.includes('data-join'),'guest hero with Google + join CTA in static HTML');
 assert(idxF.includes('first 100')&&idxF.includes('Tried it'),'founding-100 + Tried it proof in hero');
 assert(appF.includes("gh.hidden=!!user"),'hero hides for signed-in users');
-console.log('v20261228b signup-funnel tests passed');
+console.log('v20261228c signup-funnel tests passed');

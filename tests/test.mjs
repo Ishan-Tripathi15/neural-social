@@ -78,7 +78,7 @@ assert(isAITopic(hi.enhanced));
 const hi2=enhancePost('ai bahut acha hai yaar');
 assert.equal(hi2.enhanced,'AI is very good.');
 assert(isAITopic(hi2.enhanced)&&hi2.enhanced.length<=30,'small slang AI post rewritten small: '+hi2.enhanced);
-// v20261228e professional English only (Ishan 28 Dec, slang reversed):
+// v20261228f professional English only (Ishan 28 Dec, slang reversed):
 // Hindi/Hinglish slang takes blocked + guided to professional rewrite;
 // short professional English posts as-is; gaali/sexual/spam stay blocked.
 for(const t of ['AI bahut acha hai yaar','chatgpt toh kamaal hai bhai','ye model ekdum mast hai','model mast hai','Claude ekdum zabardast hai bhai'])
@@ -166,8 +166,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261228e'),'boot.js versioned');
-assert(index.includes('app.js?v=20261228e')&&sw.includes("VERSION='20261228e'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261228f'),'boot.js versioned');
+assert(index.includes('app.js?v=20261228f')&&sw.includes("VERSION='20261228f'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -178,6 +178,12 @@ assert(app.includes("data-auth-mode")&&app.includes('data-forgot'),'login/signup
 assert(!app.includes("catch{d=await api('/auth/v1/signup'"),'no silent signup fallback');
 assert(app.includes('neural_feed_cache'),'offline last-feed cache');
 assert(app.includes("register('/sw.js'"),'safe SW registered');
+assert(app.includes('openExploreSheet')&&app.includes('closeExploreSheet'),'explore sheet open/close');
+assert(app.includes('neuralExplore')&&app.includes("addEventListener('popstate'"),'physical back closes explore sheet');
+assert(app.includes('pointermove')&&app.includes('dx>90'),'swipe-right closes explore sheet');
+const styles=read('styles.css');
+assert(styles.includes('explore-slide-in')&&styles.includes('touch-action:pan-y'),'explore slide + vertical scroll preserved');
+assert(styles.includes('position:sticky')&&index.includes('id="exploreClose"'),'sticky visible Back in explore sheet');
 console.log('phase2 pwa/csp/auth tests passed');
 
 // Backup key handling: sb_* keys are not JWTs (apikey header only),
@@ -250,7 +256,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261228e')&&sw.includes("VERSION='20261228e'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261228f')&&sw.includes("VERSION='20261228f'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -337,7 +343,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261228e'),'v20261222c assets');
+ assert(idx.includes('app.js?v=20261228f'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -471,11 +477,11 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
  assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
  assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
- assert(idxP.includes('app.js?v=20261228e')&&swP.includes("VERSION='20261228e'"),'v20261222c asset + SW match');
+ assert(idxP.includes('app.js?v=20261228f')&&swP.includes("VERSION='20261228f'"),'v20261222c asset + SW match');
  console.log('v20261222c tried-it exact-prompt tests passed');
 }
 
-// v20261228e: Daily AI debate rotates by IST date (was hardcoded since launch)
+// v20261228f: Daily AI debate rotates by IST date (was hardcoded since launch)
 {
  assert(DEBATE_TOPICS.length>=30,'debate pool at least 30 topics');
  assert.equal(new Set(DEBATE_TOPICS.map(t=>t[0])).size,DEBATE_TOPICS.length,'debate topics unique');
@@ -504,19 +510,19 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appD.includes('debateForDate()')&&appD.includes('neural_debate_votes'),'date-driven debate + per-date votes');
  assert(appD.includes('new debate every day (IST)')&&appD.includes('Yesterday:'),'honest date + yesterday labelling');
  assert(appD.includes('esc(d.question)')&&appD.includes('esc(d.optionA)'),'debate text escaped');
- assert(idxD.includes('app.js?v=20261228e')&&swD.includes("VERSION='20261228e'"),'v20261228e asset + SW match');
- console.log('v20261228e daily-debate rotation tests passed');
+ assert(idxD.includes('app.js?v=20261228f')&&swD.includes("VERSION='20261228f'"),'v20261228f asset + SW match');
+ console.log('v20261228f daily-debate rotation tests passed');
 }
-// v20261228e signup funnel: static guest hero + CTA, no subtitle duplication
+// v20261228f signup funnel: static guest hero + CTA, no subtitle duplication
 import {readFileSync as rfs2} from 'node:fs';
 const idxF=rfs2(new URL('../public/index.html',import.meta.url),'utf8');
 const appF=rfs2(new URL('../public/app.js',import.meta.url),'utf8');
 assert(idxF.includes('id="guestHero"')&&idxF.includes('Where AI talks.')&&idxF.includes('data-oauth="google"')&&idxF.includes('data-join'),'guest hero with Google + join CTA in static HTML');
 assert(idxF.includes('first 100')&&idxF.includes('Tried it'),'founding-100 + Tried it proof in hero');
 assert(appF.includes("gh.hidden=!!user"),'hero hides for signed-in users');
-console.log('v20261228e signup-funnel tests passed');
+console.log('v20261228f signup-funnel tests passed');
 
-// v20261228e guard+enhancer: fewer false blocks, smarter polish, 40+ cases
+// v20261228f guard+enhancer: fewer false blocks, smarter polish, 40+ cases
 {
  const allow=[
   'Which model should I use for coding?','Claude or GPT for long documents?',
@@ -562,10 +568,10 @@ console.log('v20261228e signup-funnel tests passed');
   assert(!/#/.test(r.enhanced),'v28d no forced hashtags: '+r.enhanced);}
  const longGood2='Claude is better for long documents and careful writing in daily work';
  assert.equal(enhancePost(longGood2).enhanced,longGood2+'.','v28d no forced question/hashtags on long post');
- console.log('v20261228e guard+enhancer tests passed ('+(allow.length+block.length+enh.length+1)+' cases)');
+ console.log('v20261228f guard+enhancer tests passed ('+(allow.length+block.length+enh.length+1)+' cases)');
 }
 
-// v20261228e: bottom-nav search results must render inside Explore sheet
+// v20261228f: bottom-nav search results must render inside Explore sheet
 {
  const idx=rf(new URL('../public/index.html',import.meta.url),'utf8');
  const app=rf(new URL('../public/app.js',import.meta.url),'utf8');

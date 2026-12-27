@@ -15,10 +15,13 @@ declare
     nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'role');
   strong_n int; medium_n int; weak_n int; context_n int; blocked_n int;
   spam_n int; ai_score int; word_n int; ai_repeats int;
+  profanity_n int; sexual_n int; slang_n int; url_n int; hashtag_n int;
 begin
   if role_name is null or role_name = 'service_role' then
     return new; -- SQL editor / pipeline / admin only; API roles never null
   end if;
+  url_n := coalesce(array_length(array(select regexp_matches(txt, 'https?://\S+', 'g')),1),0);
+  hashtag_n := coalesce(array_length(array(select regexp_matches(txt, '#\S+', 'g')),1),0);
   txt := regexp_replace(txt, 'https?://\S+', ' ', 'g');
   select count(*) into strong_n  from unnest(array['artificial intelligence','generative ai','genai','large language model','language model','llm','llms','chatgpt','gpt','openai','claude','anthropic','gemini','llama','mistral','deepseek','grok','sora','perplexity','copilot','midjourney','stable diffusion','diffusion model','machine learning','deep learning','neural network','transformer','multimodal','ai agent','ai agents','agentic','voice ai','video ai','image generation','text to image','text to video','speech recognition','computer vision','natural language processing','nlp','retrieval augmented','embedding','embeddings','fine-tuning','finetuning','inference','ai model','ai models','foundation model','open weights','open-weight','ai safety','ai alignment','ai regulation','ai act','deepfake','deepfakes','ai chip','ai chips','nvidia','hugging face','ai tool','ai tools','ai assistant','ai chatbot','chatbot','prompt engineering','ai research','robotics','humanoid robot','ai video','ai voice','ai generated','ai-generated','synthetic media','c2pa','watermarking']) t where txt ~ ('\m'||t||'\M');
   select count(*) into medium_n  from unnest(array['agent','agents','model','models','prompt','prompts','robot','robots','automation','automated','dataset','datasets','benchmark','benchmarks','training data','token','tokens','context window','hallucination','hallucinations','alignment','gpu','gpus','chip','chips','semiconductor','semiconductors','open source','neural','algorithm','algorithms','data science','rag','quantization','latency','evals','eval','guardrails','workflow','workflows']) t where txt ~ ('\m'||t||'\M');
@@ -26,10 +29,30 @@ begin
   select count(*) into context_n from unnest(array['release','released','launch','launched','update','updates','research','study','studies','safety','policy','regulation','regulations','ethics','ethical','build','building','built','code','coding','generate','generated','generates','predict','predicts','prediction','predictions','analyse','analyze','analysis','detect','detection','train','training','deploy','deployed','tool','tools','app','apps','product','future','impact','transform','change','changes','vs','versus','compare','compared','better','faster','cheaper','accuracy','fail','fails','failure','trust','risk','risks','jobs','work','creator','creators','video','voice','image','images','language','hindi','india','improving','improve','improves','win','wins','guide','tips','how','why','what','data','compute','cost','costs','price','open','closed','local','on-device','privacy','consent','misinformation','fraud','hallucinated','tested','testing','review','workflow','task','tasks','delegate','autonomy','guardrails','sources','cited','reasoning','memory','context','multimodal','real-time','latency','scale','users','business','startup','startups','enterprise','developers','developer']) t where txt ~ ('\m'||t||'\M');
   select count(*) into blocked_n from unnest(array['cricket','ipl','football','soccer','tennis','basketball','baseball','olympics','wicket','batsman','bowler','goalkeeper','premier league','world cup','live score','match score','kohli','dhoni','messi','ronaldo','fifa','badminton','kabaddi','biryani','recipe','recipes','pizza','burger','restaurant','restaurants','cooking','chef','paneer','dosa','delicious','tasty','menu','diet plan','foodie','street food','election','elections','vote for','voting for','campaign rally','political party','bjp','congress party','modi','rahul gandhi','trump','biden','parliament','rally','manifesto','vote bank','bitcoin','crypto','cryptocurrency','ethereum','trading signal','trading signals','stock tip','stock tips','share market tip','forex','nft','memecoin','pump and dump','invest now','crypto coin','casino','betting','bet now','lottery','gambling','jackpot','betting tips','satta','bollywood','movie review','box office','celebrity','dating','girlfriend','boyfriend','horoscope','astrology','vastu','gossip','reality show','birthday wishes','good morning everyone','holiday photos','travel vlog','fashion sale','wedding photos','party tonight']) t where txt ~ ('\m'||t||'\M');
   select count(*) into spam_n    from unnest(array['buy now','order now','shop now','dm me','whatsapp me','whatsapp us','link in bio','promo code','discount code','guaranteed profit','guaranteed returns','double your money','free money','earn money online','make money fast','free followers','followers for sale','limited offer','sale ends','click the link','join my telegram','telegram channel for tips']) t where txt ~ ('\m'||t||'\M');
+  -- Professional line (28 Dec): slang/Hinglish AI posts welcome, but
+  -- profanity/gaali, sexual content and spam patterns blocked.
+  -- Client also catches obfuscated gaali (f*ck) and repeated-word
+  -- spam; those two are client-only (noted honestly), the rest mirror.
+  select count(*) into profanity_n from unnest(array['fuck','fucking','fucker','motherfucker','shit','bullshit','bitch','bastard','asshole','dickhead','whore','slut','nigger','nigga','faggot','madarchod','behenchod','bhenchod','chutiya','chutiye','gaandu','gandu','randi','bhosdi','bhosdike','bhosdika','lund','haramzada','haramzade','kill all','gas the','death to all','hang all']) t where txt ~ ('\m'||t||'\M');
+  profanity_n := profanity_n + (select count(*) from unnest(array['मादरचोद','बहनचोद','चूतिया','गांडू','रंडी','भोसड़ी','भोसडी','लंड','हरामज़ादा','हरामजादा']) t where position(t in txt) > 0);
+  select count(*) into sexual_n from unnest(array['porn','pornography','pornhub','onlyfans','nude','nudes','sex video','sex chat','xxx video','hot girls','escort service','call girl','call girls']) t where txt ~ ('\m'||t||'\M');
+  select count(*) into slang_n from unnest(array['mast','kamaal','kamal','ekdum','zabardast','badhiya','badiya','gazab','dhamaal','dhamaka','solid','sahi hai','bahut acha','bahut accha','bohot acha','acha hai','accha hai','best hai','top class','next level','game changer','game-changer','wow','amazing','awesome','great','superb','fantastic','brilliant','love it','impressive']) t where txt ~ ('\m'||t||'\M');
   ai_score := least(12, strong_n*3 + medium_n*2 + weak_n);
   word_n := coalesce(array_length(regexp_split_to_array(trim(txt), '\s+'),1),0);
   select count(*) into ai_repeats from regexp_matches(txt, '\mai\M', 'g');
 
+  if profanity_n > 0 then
+    raise exception 'AI_ONLY: Blocked: abuse / gaali is not allowed on Neural — slang is fine, gaali is not. Keep it professional.'
+      using errcode = '23514';
+  end if;
+  if sexual_n > 0 then
+    raise exception 'AI_ONLY: Blocked: sexual content is not allowed on Neural. Keep the feed professional.'
+      using errcode = '23514';
+  end if;
+  if url_n >= 3 or hashtag_n > 5 or txt ~ '(.)\1{6,}' or txt ~ '[!?.]{5,}' then
+    raise exception 'AI_ONLY: Blocked: too many links/hashtags or repeated characters — that reads as spam. Keep it clean and professional.'
+      using errcode = '23514';
+  end if;
   if spam_n > 0 then
     raise exception 'AI_ONLY: Blocked: spam / selling is not allowed on Neural. Remove the sales pitch and post the AI idea itself.'
       using errcode = '23514';
@@ -54,7 +77,7 @@ begin
     end if;
     return new;
   end if;
-  if not ((word_n <= 12 and ((strong_n >= 1 and word_n >= 2) or (weak_n >= 1 and word_n >= 3)))
+  if not ((word_n <= 12 and ((strong_n >= 1 and word_n >= 2) or (weak_n >= 1 and word_n >= 3) or (medium_n >= 1 and word_n >= 3 and slang_n >= 1)))
        or (strong_n >= 1 and (context_n >= 1 or medium_n >= 1 or word_n >= 7))
        or (ai_score >= 4 and context_n >= 1)
        or (strong_n+medium_n+weak_n >= 2 and context_n >= 1 and word_n >= 4)

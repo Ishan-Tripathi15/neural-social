@@ -1,0 +1,21 @@
+name: Stale-feed watchdog
+on:
+  schedule: [{cron: "45 6,12,18 * * *"}] # 12:15 / 18:15 / 00:15 IST checks
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node scripts/watchdog.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}

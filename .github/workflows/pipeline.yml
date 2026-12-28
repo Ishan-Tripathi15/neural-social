@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
 jobs:
   pipeline:
     runs-on: ubuntu-latest

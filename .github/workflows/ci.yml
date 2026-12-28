@@ -19,3 +19,6 @@ jobs:
           node --check public/lib.js
           node --check public/sw.js
           node --check public/boot.js
+          node --check src/worker.js
+          node --check scripts/watchdog.mjs
+          node --check scripts/restore-drill.mjs

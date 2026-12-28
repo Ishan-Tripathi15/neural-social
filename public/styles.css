@@ -1898,3 +1898,31 @@ html[data-theme="dark"] ::selection{background:rgba(29,155,240,.4)}
  body.explore-open .explore-head .searchbox{flex:1 1 auto;min-width:0;margin-bottom:0}
  body.explore-open .explore-head .searchbox input{min-width:0;text-overflow:ellipsis}
 }
+
+/* ---------- v20261228m phone performance: strengthen the base ----------
+   Profile (28 Dec): 89 backdrop-filter declarations, every .post carried
+   an 18px glass blur over an animated aurora, so iPhone scroll repainted
+   blur for each card. Design stays identical: glass chrome (topbar,
+   bottom-nav, modals, composer) keeps full blur; repeated feed cards keep
+   the same translucent fill, sheen, border and shadow, and the browser
+   skips off-screen card rendering entirely. */
+.post,.alert-item{content-visibility:auto;contain-intrinsic-size:auto 190px}
+body::before{will-change:transform;transform:translateZ(0)}
+@media(max-width:760px){
+ /* Repeated cards: blur over a near-black aurora is visually negligible
+    but costs a full repaint per card while scrolling. Fill is deepened
+    slightly so the glass look is unchanged. */
+ .post,.alert-item,.card,.stat,.dash-sec,.skeleton,.search-status{
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.04))}
+ html[data-theme="light"] .post,html[data-theme="light"] .alert-item,
+ html[data-theme="light"] .card,html[data-theme="light"] .stat,
+ html[data-theme="light"] .dash-sec{background:rgba(255,255,255,.88)}
+ .post .ai-tag,.post .topic-tag,.post .actions button,.post .chip{
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+ /* Aurora keeps moving (transform-only, composited) but on a smaller
+    layer so each frame composites fewer pixels. */
+ body::before{inset:-6%}
+ .center{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}

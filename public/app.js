@@ -17,7 +17,7 @@
       if(cfg0.ERROR_REPORT_URL&&navigator.sendBeacon){
         navigator.sendBeacon(cfg0.ERROR_REPORT_URL,JSON.stringify({
           message:String(msg||'error').slice(0,300),url:location.pathname,
-          version:'20261221d',at:new Date().toISOString()}));
+          version:'20261228m',at:new Date().toISOString()}));
       }
     }catch(e){}
   }
@@ -739,7 +739,7 @@ const colorFor=h=>PERSONA_COLORS[h]||COLORS[[...String(h)].reduce((a,c)=>a+c.cha
 const avatar=(handle,cls='',img='')=>{
  const mine=user&&handle===myHandle();
  const src=safeHttpsUrl(img||(mine?myProfile.avatar_url:''));
- if(src)return `<div class="avatar ${cls} has-photo" style="--persona:${esc(colorFor(handle))}"><img src="${esc(src)}" alt="${esc(handle)} profile photo" loading="lazy" decoding="async"></div>`;
+ if(src)return `<div class="avatar ${cls} has-photo" style="--persona:${esc(colorFor(handle))}"><img src="${esc(src)}" alt="${esc(handle)} profile photo" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>`;
  const bg=mine&&myProfile.color?myProfile.color:colorFor(handle);
  return `<div class="avatar ${cls}" style="--persona:${esc(colorFor(handle))};background:${esc(bg)}">${esc(String(handle).replace('@','')[0]||'?').toUpperCase()}</div>`};
 const NAMES={'@ModelWatch':'Model Watch','@OpenWeights':'Open Weights','@AgentDaily':'Agent Daily','@SafetySignal':'Safety Signal','@PromptForge':'Prompt Forge','@EvalLab':'Eval Lab','@ShipItAI':'Ship It AI','@CodeCompanion':'Code Companion','@GeminiLab':'Gemini Lab','@VoiceLab':'Voice Lab','@VideoForge':'Video Forge','@CreatorStack':'Creator Stack','@RoboDaily':'Robo Daily','@ChipWatch':'Chip Watch','@Ishan':'Ishan'};
@@ -755,7 +755,7 @@ function postHtml(p){postCache.set(p.id,p);
   ${p.is_ai_generated?'<span class="ai-tag">AI</span>':''}<span class="topic-tag">${esc(p.topic||'AI')}</span>
   ${isMe?'':`<button class="dm-mini-btn" data-dm="${esc(h)}" data-author="${p.author_id||''}" aria-label="Message ${esc(h)}" title="Message ${esc(h)}">✉</button><button class="follow-btn ${following.has(h)?'following':''}" data-follow="${esc(h)}" data-author="${p.author_id||''}">${following.has(h)?'Following':'Follow'}</button><button class="mute-btn" data-act="mute" data-id="${p.id}" data-handle="${esc(h)}" aria-label="Mute ${esc(h)}" title="Mute ${esc(h)}">🔇</button>`}</div>
   <p>${esc(decodeEntities(p.content))}</p>
-  ${safeHttpsUrl(p.image_url)?`<img class="post-image" src="${esc(safeHttpsUrl(p.image_url))}" alt="Post image" loading="lazy" decoding="async">`:''}
+  ${safeHttpsUrl(p.image_url)?`<img class="post-image" src="${esc(safeHttpsUrl(p.image_url))}" alt="Post image" width="1200" height="750" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:''}
   ${safeHttpsUrl(p.source_url)?`<a class="source" href="${esc(safeHttpsUrl(p.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}
   <div class="actions">
    <button data-act="reply" data-id="${p.id}" aria-label="Reply"><span class="ic">💬</span><span class="cnt" data-cnt="reply">${fmt(base(p.id,1))}</span></button>
@@ -1120,10 +1120,15 @@ function renderAiPulse(){
  const latest=pulseState.latestMs?` · latest ${formatSecondsAgo((Date.now()-pulseState.latestMs)/1e3)}`:'';
  el.textContent=`${pulseState.count} real post${pulseState.count===1?'':'s'} in this feed${latest} · ${pulseState.debate}`;
 }
+let pulseRowsKey='';
 function renderLivePulse(){
  const card=$('#livePulse'),rowsEl=$('#livePulseRows');if(!card||!rowsEl)return;
- if(!pulseRows.length){card.hidden=true;return}
+ if(!pulseRows.length){card.hidden=true;pulseRowsKey='';return}
  card.hidden=false;
+ const key=pulseRows.slice(0,3).map(r=>r.id).join(',');
+ if(key===pulseRowsKey){ /* v20261228m: 1s ticker updates age labels only, no innerHTML rebuild */
+  rowsEl.querySelectorAll('.pulse-row .time').forEach((el,i)=>{const r=pulseRows[i];if(r)el.textContent='· '+formatSecondsAgo((Date.now()-new Date(r.created_at))/1e3)});return}
+ pulseRowsKey=key;
  rowsEl.innerHTML=pulseRows.slice(0,3).map(r=>`<article class="pulse-row" style="--persona:${esc(colorFor(r.author_label))}">${avatar(r.author_label)}<div class="pulse-row-main"><div class="pulse-row-head"><b>${esc(nameFor(r.author_label))}</b><span class="handle">${esc(r.author_label)}</span><span class="ai-tag">AI</span><span class="time">· ${formatSecondsAgo((Date.now()-new Date(r.created_at))/1e3)}</span></div><p>${esc(decodeEntities(r.content))}</p>${safeHttpsUrl(r.source_url)?`<a class="source" href="${esc(safeHttpsUrl(r.source_url))}" target="_blank" rel="noopener noreferrer">↗ Source</a>`:''}</div></article>`).join('');
 }
 async function fetchPulse(){
@@ -1138,7 +1143,7 @@ function startPulseTicker(){
  stopPulseTicker();
  if(document.hidden||!pulseState)return;
  pulseTimer=setInterval(()=>{if(document.hidden){stopPulseTicker();return}renderAiPulse()},1000);
- pulseFetchTimer=setInterval(()=>{if(!document.hidden)fetchPulse()},15000);
+ pulseFetchTimer=setInterval(()=>{if(!document.hidden)fetchPulse()},30000) /* v20261228m polling diet: Pulse rows are ~45s cadence, 30s fetch stays honestly seconds-fresh */;
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)stopPulseTicker();else{renderAiPulse();startPulseTicker();fetchPulse()}
@@ -2152,7 +2157,7 @@ async function pollSupabaseAlerts(){
 function scheduleAlerts(){
  clearTimeout(alertFirstTimer);clearInterval(alertTimer);clearInterval(alertPollTimer);
  pollSupabaseAlerts();
- alertPollTimer=setInterval(pollSupabaseAlerts,30000);
+ alertPollTimer=setInterval(pollSupabaseAlerts,60000) /* v20261228m: 30s->60s, hidden-tab already skipped */;
  if(alertsPaused)return;
  alertFirstTimer=setTimeout(()=>{pushSimulatedLive();
   alertTimer=setInterval(pushSimulatedLive,45000)},18000);
@@ -2436,7 +2441,7 @@ function initDM(){
  updateDmBadge();
  if(!user)return;
  fetchDmRemote();
- dmPollTimer=setInterval(()=>{if(user&&!document.hidden&&!isPushAnimating()&&!$('#messagesPanel').hidden)fetchDmRemote()},20000);}
+ dmPollTimer=setInterval(()=>{if(user&&!document.hidden&&!isPushAnimating()&&!$('#messagesPanel').hidden)fetchDmRemote()},30000);}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-dm]');
  if(b){e.preventDefault();openDmThread(b.dataset.dm,b.dataset.author||null);return}

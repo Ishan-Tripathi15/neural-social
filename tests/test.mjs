@@ -166,8 +166,8 @@ assert(Array.isArray(manifest.shortcuts)&&manifest.shortcuts.length>=2,'app shor
 const index=read('index.html'),sw=read('sw.js'),headers=read('_headers'),app=read('app.js');
 assert(index.includes('rel="manifest" href="/manifest.json"'),'one manifest, referenced');
 assert(!index.includes('<script>'),'no inline executable scripts (CSP enforce)');
-assert(index.includes('/boot.js?v=20261228l'),'boot.js versioned');
-assert(index.includes('app.js?v=20261228l')&&sw.includes("VERSION='20261228l'"),'asset + SW version match');
+assert(index.includes('/boot.js?v=20261228m'),'boot.js versioned');
+assert(index.includes('app.js?v=20261228m')&&sw.includes("VERSION='20261228m'"),'asset + SW version match');
 assert(sw.includes("req.mode==='navigate'")&&sw.includes('fetch(req)'),'SW navigation network-first');
 assert(sw.includes('url.origin!==self.location.origin'),'SW never caches cross-origin/API');
 assert(!sw.includes("addEventListener('controllerchange'")&&!sw.includes('.navigate('),'SW never force-reloads clients');
@@ -256,7 +256,7 @@ assert(index.includes('content="#000000"'),'theme-color pitch black');
 assert.equal(manifest.theme_color,'#000000');assert.equal(manifest.background_color,'#000000');
 assert(css.includes('.post p{font-size:15px;line-height:1.4'),'X-like post text 15/1.4');
 assert(css.includes('font-variant-numeric:tabular-nums'),'tabular numbers');
-assert(index.includes('app.js?v=20261228l')&&sw.includes("VERSION='20261228l'"),'v20261222a asset + SW match');
+assert(index.includes('app.js?v=20261228m')&&sw.includes("VERSION='20261228m'"),'v20261222a asset + SW match');
 console.log('v20261221d design feedback tests passed');
 
 // v20261221e: AI Pulse live-activity engine (real 45s knowledge pulses)
@@ -343,7 +343,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appSrc2.includes("matchMedia('(min-width:901px)').matches"),'no mobile autofocus into explore sheet');
  assert(css.includes('body.explore-open .bottom-nav{z-index:85}'),'bottom nav stays above explore sheet');
  assert(css.includes('.top-search-results{position:fixed;left:12px;right:12px'),'mobile dropdown pinned inside viewport');
- assert(idx.includes('app.js?v=20261228l'),'v20261222c assets');
+ assert(idx.includes('app.js?v=20261228m'),'v20261222c assets');
  console.log('v20261222a search stuck-screen regression tests passed');
 }
 
@@ -477,7 +477,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appP.includes('✓ Worked')&&appP.includes('✗ Broke'),'pass/fail contrast labels');
  assert(appP.includes('TRIED_TOTAL_MAX'),'total cap guidance wired in form');
  assert(cssP.includes('.tried-prompt')&&cssP.includes('.tried-form textarea'),'prompt styles shipped');
- assert(idxP.includes('app.js?v=20261228l')&&swP.includes("VERSION='20261228l'"),'v20261222c asset + SW match');
+ assert(idxP.includes('app.js?v=20261228m')&&swP.includes("VERSION='20261228m'"),'v20261222c asset + SW match');
  console.log('v20261222c tried-it exact-prompt tests passed');
 }
 
@@ -510,7 +510,7 @@ console.log('pulse schema/seed refactor tests passed (schema '+Buffer.byteLength
  assert(appD.includes('debateForDate()')&&appD.includes('neural_debate_votes'),'date-driven debate + per-date votes');
  assert(appD.includes('new debate every day (IST)')&&appD.includes('Yesterday:'),'honest date + yesterday labelling');
  assert(appD.includes('esc(d.question)')&&appD.includes('esc(d.optionA)'),'debate text escaped');
- assert(idxD.includes('app.js?v=20261228l')&&swD.includes("VERSION='20261228l'"),'v20261228f asset + SW match');
+ assert(idxD.includes('app.js?v=20261228m')&&swD.includes("VERSION='20261228m'"),'v20261228f asset + SW match');
  console.log('v20261228f daily-debate rotation tests passed');
 }
 // v20261228f signup funnel: static guest hero + CTA, no subtitle duplication
@@ -598,7 +598,7 @@ console.log('v20261228f signup-funnel tests passed');
  assert(css.includes('body.explore-open .explore-head .searchbox{flex:1 1 auto;min-width:0'),'search flexes beside Back, no overlap');
  assert(css.includes('body.explore-open .explore-close{position:static'),'Back no longer sticky alone over search');
  assert(css.includes('padding:calc(10px + env(safe-area-inset-top)) 16px 12px'),'sticky header carries safe-area top spacing');
- assert(idx.includes('app.js?v=20261228l'),'v20261228h assets');
+ assert(idx.includes('app.js?v=20261228m'),'v20261228h assets');
  console.log('v20261228h explore header tests passed');
 }
 
@@ -619,11 +619,11 @@ console.log('v20261228f signup-funnel tests passed');
  assert(app.includes("Notification.permission==='denied'?'Blocked in browser'"),'denied state honest');
  assert(app.includes('blocked in your browser settings'),'denied guidance shown');
  assert(!app.includes("nb.disabled=!('Notification' in window)||Notification.permission!=='default'"),'old disabled-when-on button gone');
- assert(idx.includes('app.js?v=20261228l')&&sw.includes("VERSION='20261228l'"),'v20261228h assets');
+ assert(idx.includes('app.js?v=20261228m')&&sw.includes("VERSION='20261228m'"),'v20261228h assets');
  console.log('v20261228h browser-notification toggle tests passed');
 }
 
-// v20261228l: back to original clean feed — command deck removed
+// v20261228m: back to original clean feed — command deck removed
 // entirely (Ishan: remove last night's futuristic lobby), e-h kept
 {
  const idx=rf(new URL('../public/index.html',import.meta.url),'utf8');
@@ -638,6 +638,24 @@ console.log('v20261228f signup-funnel tests passed');
  assert(idx.includes('id="exploreResults"')&&app.includes('function runSearch(v)'),'search-in-sheet (e) kept');
  assert(css.includes('body.explore-open .explore-head{display:flex'),'header row (g) kept');
  assert(app.includes('async function toggleBrowserNotify()'),'notification toggle (h) kept');
- assert(idx.includes('app.js?v=20261228l')&&idx.includes('styles.css?v=20261228l')&&sw.includes("VERSION='20261228l'"),'v20261228l assets');
- console.log('v20261228l original-feed revert tests passed');
+ assert(idx.includes('app.js?v=20261228m')&&idx.includes('styles.css?v=20261228m')&&sw.includes("VERSION='20261228m'"),'v20261228m assets');
+ console.log('v20261228m original-feed revert tests passed');
+}
+
+// v20261228m: production-audit fixes + phone performance base
+{
+ const idx=rf(new URL('../public/index.html',import.meta.url),'utf8');
+ const css=rf(new URL('../public/styles.css',import.meta.url),'utf8');
+ const app=rf(new URL('../public/app.js',import.meta.url),'utf8');
+ const cfg=rf(new URL('../public/config.js',import.meta.url),'utf8');
+ const worker=rf(new URL('../src/worker.js',import.meta.url),'utf8');
+ const wrangler=rf(new URL('../wrangler.toml',import.meta.url),'utf8');
+ assert(cfg.includes("ERROR_REPORT_URL:'/api/error-report'"),'error tracking configured');
+ assert(worker.includes('/api/error-report')&&worker.includes('/api/moderate')&&worker.includes('rateLimited'),'worker api routes + rate limit');
+ assert(wrangler.includes('run_worker_first')&&wrangler.includes('[observability]'),'worker-first api + logs on');
+ assert(app.includes('fetchPulse()},30000')&&app.includes('pollSupabaseAlerts,60000'),'polling diet 30s/60s');
+ assert(app.includes('pulseRowsKey'),'pulse ticker no innerHTML churn');
+ assert(css.includes('content-visibility:auto'),'off-screen cards skipped');
+ assert(idx.includes('app.js?v=20261228m'),'v20261228m assets');
+ console.log('v20261228m audit-fix tests passed');
 }

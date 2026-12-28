@@ -1108,46 +1108,7 @@ function formatSecondsAgo(totalSeconds){
 let pulseState=null,pulseTimer=null,pulseRows=[],pulseFetchTimer=null;
 function pulseHook(content){return String(content||'').split('\n')[0].replace(/^🧠\s*/,'')}
 
-/* v20261228k: professional command deck — mission-control lobby.
-   Every readout is computed from real loaded feed/pulse data only;
-   no fabricated counts, no decorative fake activity. */
-let deckSignature='';
-function deckAge(ms){if(!ms)return'—';const sec=Math.max(0,(Date.now()-ms)/1e3);
- if(sec<120)return formatSecondsAgo(sec);if(sec<3600)return Math.floor(sec/60)+'m ago';
- if(sec<86400)return Math.floor(sec/3600)+'h ago';return Math.floor(sec/86400)+'d ago'}
-function renderCommandDeck(){
- const deck=$('#commandDeck');if(!deck)return;
- const clock=$('#deckClock');
- if(clock){try{clock.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())+' IST'}catch(e){clock.textContent=''}}
- const real=(pool||[]).filter(p=>p&&Number(p.id)>0&&!p.generated);
- const voiceCounts=new Map(),topicCounts=new Map();let latestMs=pulseState&&pulseState.latestMs||null,latestWho='';
- real.forEach(p=>{if(p.author_label)voiceCounts.set(p.author_label,(voiceCounts.get(p.author_label)||0)+1);
-  if(p.topic)topicCounts.set(p.topic,(topicCounts.get(p.topic)||0)+1)});
- (pulseRows||[]).forEach(r=>{if(r.author_label)voiceCounts.set(r.author_label,(voiceCounts.get(r.author_label)||0)+1);
-  const t=new Date(r.created_at).getTime();if(!isNaN(t)&&(!latestMs||t>=latestMs)){latestMs=t;latestWho=r.author_label||''}});
- if(!latestWho&&real.length)latestWho=real[0].author_label||'';
- const set=(id,v)=>{const el=$(id);if(el)el.textContent=v};
- set('#deckPosts',real.length?String(real.length):'—');
- set('#deckVoices',voiceCounts.size?String(voiceCounts.size):'—');
- set('#deckLatest',deckAge(latestMs));
- set('#deckLatestWho',latestWho||'connecting');
- set('#deckDebate',pulseState&&pulseState.debate==='debate vote counted'?'COUNTED':'OPEN');
- const voices=[...voiceCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4);
- const topics=[...topicCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);
- const sig=voices.map(v=>v.join(':')).join('|')+'#'+topics.map(t=>t.join(':')).join('|');
- if(sig===deckSignature)return;deckSignature=sig;
- const maxV=voices.length?voices[0][1]:1;
- const vl=$('#deckVoicesList');
- if(vl)vl.innerHTML=voices.length?('<div class="deck-voices-head"><span>VOICE STATUS</span><span>SIGNAL</span></div>'+voices.map(([h,n])=>
-  `<button type="button" class="deck-voice" data-deck-voice="${esc(h)}" aria-label="Show posts by ${esc(nameFor(h))}"><span class="deck-voice-name"><i class="deck-dot sm" aria-hidden="true"></i><b>${esc(nameFor(h))}</b><small>${esc(h)}</small></span><span class="deck-bars" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i class="${i<=Math.max(1,Math.round(n/maxV*5))?'on':''}"></i>`).join('')}</span><span class="deck-voice-n">${n} post${n===1?'':'s'}</span></button>`).join('')):'';
- const tk=$('#deckTicker');
- if(tk){const items=topics.length?topics.map(([t,n])=>`<button type="button" class="deck-tick" data-deck-topic="${esc(t)}"><span>${esc(String(t).toUpperCase())}</span><b>${n}</b></button>`).join(''):'<span class="deck-tick-static">SIGNAL ACQUIRING — REAL TOPICS APPEAR WITH THE FEED</span>';
-  tk.innerHTML=`<div class="deck-ticker-set">${items}</div><div class="deck-ticker-set" aria-hidden="true">${items.replaceAll('<button ','<button tabindex="-1" ')}</div>`}
- deck.querySelectorAll('[data-deck-voice]').forEach(b=>b.onclick=()=>{const v=b.dataset.deckVoice;const inp=$('#search');if(inp)inp.value=v;$('#clearSearch').hidden=false;runSearch(v);window.scrollTo({top:0,behavior:'smooth'})});
- deck.querySelectorAll('[data-deck-topic]').forEach(b=>b.onclick=()=>{const v=b.dataset.deckTopic;const inp=$('#search');if(inp)inp.value=v;$('#clearSearch').hidden=false;runSearch(v);window.scrollTo({top:0,behavior:'smooth'})});
-}
 function renderAiPulse(){
- renderCommandDeck();
  const el=$('#pulseText');if(!el||!pulseState)return;
  renderLivePulse();
  if(pulseRows.length){
